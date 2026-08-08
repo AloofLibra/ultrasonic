@@ -275,7 +275,7 @@
             a:title="@string/settings.default_albums"
             app:iconSpaceReserved="false"/>
         <ListPreference
-            a:defaultValue="20"
+            a:defaultValue="40"
             a:entries="@array/searchNames"
             a:entryValues="@array/searchValues"
             a:key="@string/setting_key.max_albums"

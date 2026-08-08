@@ -26,20 +26,24 @@ abstract class EndlessScrollListener : RecyclerView.OnScrollListener {
     private val startingPageIndex = 0
     private var thisManager: RecyclerView.LayoutManager
 
-    constructor(layoutManager: LinearLayoutManager) {
+    constructor(layoutManager: LinearLayoutManager, visibleThreshold: Int = VISIBLE_TRESHOLD) {
         thisManager = layoutManager
+        treshold = visibleThreshold
     }
 
     @Suppress("Unused")
-    constructor(layoutManager: GridLayoutManager) {
+    constructor(layoutManager: GridLayoutManager, visibleThreshold: Int = VISIBLE_TRESHOLD) {
         thisManager = layoutManager
-        treshold *= layoutManager.spanCount
+        treshold = visibleThreshold * layoutManager.spanCount
     }
 
     @Suppress("Unused")
-    constructor(layoutManager: StaggeredGridLayoutManager) {
+    constructor(
+        layoutManager: StaggeredGridLayoutManager,
+        visibleThreshold: Int = VISIBLE_TRESHOLD
+    ) {
         thisManager = layoutManager
-        treshold *= layoutManager.spanCount
+        treshold = visibleThreshold * layoutManager.spanCount
     }
 
     private fun getLastVisibleItem(lastVisibleItemPositions: IntArray): Int {

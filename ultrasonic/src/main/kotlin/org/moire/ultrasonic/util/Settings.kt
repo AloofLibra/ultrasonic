@@ -112,7 +112,7 @@ object Settings {
 
     @JvmStatic
     var maxAlbums
-        by StringIntSetting(getKey(R.string.setting_key_max_albums), 20)
+        by StringIntSetting(getKey(R.string.setting_key_max_albums), 40)
 
     @JvmStatic
     var defaultSongs
