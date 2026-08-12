@@ -167,7 +167,7 @@
             app:nullable="true" />
         <argument
             android:name="size"
-            android:defaultValue="20"
+            android:defaultValue="40"
             app:argType="integer" />
         <argument
             android:name="offset"
