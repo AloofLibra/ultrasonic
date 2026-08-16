@@ -1,12 +1,12 @@
 # Ultrasonic
 
 Ultrasonic is free and open-source music streaming Android client for
-[Subsonic][subsonic] [API][subapi] (version 1.7.0 or higher) compatible
+[OpenSubsonic API][subapi] (version 1.7.0 or higher) compatible
 servers.
 
 ## Help wanted
 
-We currently don't have that much time to spend developing Subsonic, so any
+We currently don't have that much time to spend developing Ultrasonic, so any
 contributions or active developers are always welcomed.
 Have a look at [CONTRIBUTING](docs/CONTRIBUTING.md) to get started.
 
@@ -39,15 +39,16 @@ See [documentation](docs/).
 
 See [CONTRIBUTING](docs/CONTRIBUTING.md).
 
-## Supported (tested) Subsonic API implementations
+## Supported (tested) OpenSubsonic API implementations
 
-- [Subsonic][subsonic]
-- [Airsonic-Advanced][airsonic]
-- [Supysonic][supysonic]
+- [Tocata][tocata]
+- [Navidrome][navidrome]
 - [Ampache][ampache]
+- [gonic][gonic]
+- [Supysonic][supysonic]
 
-Other *Subsonic API* implementations should work as well as long as they
-follow API [documentation][subapi].
+Other *OpenSubsonic API* implementations should work as well as long as
+they follow API [documentation][subapi].
 
 ## License
 
@@ -60,9 +61,10 @@ Full text of the license is available in the [LICENSE](LICENSE) file and
 [wikiaa]: https://gitlab.com/ultrasonic/ultrasonic/-/wikis/Using-Ultrasonic-with-Android-Auto
 [issues]: https://gitlab.com/ultrasonic/ultrasonic/-/issues
 [newissue]: https://gitlab.com/ultrasonic/ultrasonic/-/issues/new
-[subsonic]: http://www.subsonic.org/
-[subapi]: http://www.subsonic.org/pages/api.jsp
-[airsonic]: https://github.com/airsonic-advanced/airsonic-advanced
+[tocata]: https://github.com/ogarcia/tocata
+[navidrome]: https://github.com/navidrome/navidrome
+[ampache]: https://github.com/ampache/ampache
+[gonic]: https://github.com/sentriz/gonic
 [supysonic]: https://github.com/spl0k/supysonic
-[ampache]: https://ampache.org/
+[subapi]: https://opensubsonic.netlify.app
 [gpl3]: https://opensource.org/licenses/gpl-3.0.html
