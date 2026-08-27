@@ -2,7 +2,7 @@ plugins {
     alias libs.plugins.ksp
 }
 
-apply from: bootstrap.androidModule
+apply from: rootProject.ext.bootstrap.androidModule
 
 dependencies {
     implementation libs.core

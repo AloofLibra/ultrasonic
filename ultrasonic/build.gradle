@@ -3,7 +3,6 @@ plugins {
 }
 
 apply plugin: 'com.android.application'
-apply plugin: 'org.jetbrains.kotlin.android'
 apply plugin: "androidx.navigation.safeargs.kotlin"
 apply from: "../gradle_scripts/code_quality.gradle"
 
@@ -24,15 +23,15 @@ def getGitCommitHash() {
 }
 
 android {
-    compileSdkVersion versions.compileSdk
+    compileSdkVersion rootProject.ext.versions.compileSdk
 
     defaultConfig {
         applicationId "org.moire.ultrasonic"
         versionCode 131
         versionName "4.9.0"
 
-        minSdkVersion versions.minSdk
-        targetSdkVersion versions.targetSdk
+        minSdkVersion rootProject.ext.versions.minSdk
+        targetSdkVersion rootProject.ext.versions.targetSdk
         resourceConfigurations += ['cs', 'de', 'en', 'es', 'fr', 'gl', 'hu', 'it', 'ja', 'nb-rNO', 'nl', 'pl', 'pt', 'pt-rBR', 'ru', 'zh-rCN', 'zh-rTW']
         buildConfigField 'String', 'GIT_COMMIT', '""'
     }
@@ -54,7 +53,6 @@ android {
         }
         debug {
             minifyEnabled = false
-            multiDexEnabled = true
             applicationIdSuffix = '.debug'
             enableUnitTestCoverage = true
             enableAndroidTestCoverage = true
@@ -120,7 +118,6 @@ dependencies {
     implementation libs.core
     implementation libs.testCore
     implementation libs.design
-    implementation libs.multidex
     implementation libs.roomRuntime
     implementation libs.roomKtx
     implementation libs.viewModelKtx
@@ -171,4 +168,3 @@ dependencies {
 
     implementation libs.timber
 }
-
