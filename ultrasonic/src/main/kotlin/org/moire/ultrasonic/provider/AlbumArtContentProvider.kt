@@ -41,7 +41,7 @@ class AlbumArtContentProvider :
                     String.format(
                         Locale.ROOT,
                         "%s|%s",
-                        track!!.coverArt,
+                        track.coverArt,
                         FileUtil.getAlbumArtKey(track, true)
                     )
                 )
