@@ -2,17 +2,16 @@
  * This module provides a base for for submodules which depend on the Android runtime
  */
 apply plugin: 'com.android.library'
-apply plugin: 'org.jetbrains.kotlin.android'
 apply from: "${project.rootDir}/gradle_scripts/code_quality.gradle"
 apply plugin: 'com.google.devtools.ksp'
 
 android {
-    compileSdkVersion versions.compileSdk
+    compileSdkVersion rootProject.ext.versions.compileSdk
 
     defaultConfig {
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
-        minSdkVersion versions.minSdk
-        targetSdkVersion versions.targetSdk
+        minSdkVersion rootProject.ext.versions.minSdk
+        targetSdkVersion rootProject.ext.versions.targetSdk
     }
 
     compileOptions {
@@ -55,5 +54,4 @@ dependencies {
     testImplementation libs.junit
     testRuntimeOnly libs.junitVintage
 }
-
 

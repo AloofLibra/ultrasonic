@@ -1,6 +1,7 @@
 package org.moire.ultrasonic.app
 
 import android.app.ActivityManager
+import android.app.Application
 import android.content.Context
 import android.content.pm.ApplicationInfo
 import android.os.Build
@@ -8,7 +9,6 @@ import android.os.StrictMode
 import android.os.StrictMode.ThreadPolicy
 import android.os.StrictMode.VmPolicy
 import androidx.core.content.ContextCompat
-import androidx.multidex.MultiDexApplication
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
 import coil3.memory.MemoryCache
@@ -43,7 +43,7 @@ import timber.log.Timber.DebugTree
  */
 
 class UApp :
-    MultiDexApplication(),
+    Application(),
     SingletonImageLoader.Factory {
 
     private var ioScope = CoroutineScope(Dispatchers.IO)
