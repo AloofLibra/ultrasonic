@@ -252,7 +252,7 @@ class CacheCleaner :
     }
 
     companion object {
-        private val lock = Object()
+        private val lock = Any()
         private var cleaning = false
         private var spaceCleaning = false
         private var playlistCleaning = false

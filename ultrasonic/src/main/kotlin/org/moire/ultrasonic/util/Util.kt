@@ -592,7 +592,7 @@ object Util {
         if (currentFocusedView != null) {
             inputManager.hideSoftInputFromWindow(
                 currentFocusedView.windowToken,
-                InputMethodManager.HIDE_NOT_ALWAYS
+                0
             )
         }
     }
