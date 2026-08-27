@@ -53,10 +53,16 @@ up](https://docs.gitlab.com/ee/user/project/repository/gpg_signed_commits/).
 This programm checks if the source code is formatted correctly. You can run
 it yourself locally with
 ```
+./gradlew -Pqc ktlintCheck
+```
+The `-Pqc` flag enables the code-quality Gradle plugins, including KtLint.
+Without it, KtLint tasks are not registered.
+
+To fix common problems automatically, run
+```
 ./gradlew -Pqc ktlintFormat
 ```
-Running this command will fix common problems and will notify you of
-problems it couldn't fix automatically.
+This command will notify you of problems it couldn't fix automatically.
 
 #### Detekt
 
