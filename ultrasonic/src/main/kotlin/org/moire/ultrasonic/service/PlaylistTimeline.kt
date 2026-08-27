@@ -12,7 +12,6 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.Timeline
-import androidx.media3.common.util.Assertions
 import androidx.media3.common.util.Util
 import com.google.common.collect.ImmutableList
 
@@ -129,7 +128,7 @@ class PlaylistTimeline @JvmOverloads constructor(
     }
 
     init {
-        Assertions.checkState(mediaItems.size == shuffledIndices.size)
+        check(mediaItems.size == shuffledIndices.size)
         this.mediaItems = ImmutableList.copyOf(mediaItems)
         this.shuffledIndices = shuffledIndices.copyOf(shuffledIndices.size)
         indicesInShuffled = IntArray(shuffledIndices.size)

@@ -305,7 +305,13 @@ class MediaLibrarySessionCallback :
     }
 
     private fun getHeartCommandButton(sessionCommand: SessionCommand, willHeart: Boolean) =
-        CommandButton.Builder()
+        CommandButton.Builder(
+            if (willHeart) {
+                CommandButton.ICON_STAR_UNFILLED
+            } else {
+                CommandButton.ICON_STAR_FILLED
+            }
+        )
             .setDisplayName(
                 if (willHeart) {
                     "Love"
@@ -313,7 +319,7 @@ class MediaLibrarySessionCallback :
                     "Dislike"
                 }
             )
-            .setIconResId(
+            .setCustomIconResId(
                 if (willHeart) {
                     R.drawable.rating_star_hollow
                 } else {
@@ -324,16 +330,17 @@ class MediaLibrarySessionCallback :
             .setEnabled(true)
             .build()
 
-    private fun getShuffleCommandButton(sessionCommand: SessionCommand) = CommandButton.Builder()
-        .setDisplayName("Shuffle")
-        .setIconResId(R.drawable.media_shuffle)
-        .setSessionCommand(sessionCommand)
-        .setEnabled(true)
-        .build()
+    private fun getShuffleCommandButton(sessionCommand: SessionCommand) =
+        CommandButton.Builder(CommandButton.ICON_SHUFFLE_ON)
+            .setDisplayName("Shuffle")
+            .setCustomIconResId(R.drawable.media_shuffle)
+            .setSessionCommand(sessionCommand)
+            .setEnabled(true)
+            .build()
 
-    private fun getPlaceholderButton() = CommandButton.Builder()
+    private fun getPlaceholderButton() = CommandButton.Builder(CommandButton.ICON_UNDEFINED)
         .setDisplayName("Placeholder")
-        .setIconResId(android.R.color.transparent)
+        .setCustomIconResId(android.R.color.transparent)
         .setSessionCommand(
             SessionCommand(
                 PlaybackService.CUSTOM_COMMAND_PLACEHOLDER,
@@ -344,7 +351,13 @@ class MediaLibrarySessionCallback :
         .build()
 
     private fun getRepeatModeButton(sessionCommand: SessionCommand, repeatMode: Int) =
-        CommandButton.Builder()
+        CommandButton.Builder(
+            when (repeatMode) {
+                Player.REPEAT_MODE_ONE -> CommandButton.ICON_REPEAT_ONE
+                Player.REPEAT_MODE_ALL -> CommandButton.ICON_REPEAT_ALL
+                else -> CommandButton.ICON_REPEAT_OFF
+            }
+        )
             .setDisplayName(
                 when (repeatMode) {
                     Player.REPEAT_MODE_ONE -> "Repeat One"
@@ -352,7 +365,7 @@ class MediaLibrarySessionCallback :
                     else -> "Repeat None"
                 }
             )
-            .setIconResId(
+            .setCustomIconResId(
                 when (repeatMode) {
                     Player.REPEAT_MODE_ONE -> R.drawable.media_repeat_one
                     Player.REPEAT_MODE_ALL -> R.drawable.media_repeat_all
