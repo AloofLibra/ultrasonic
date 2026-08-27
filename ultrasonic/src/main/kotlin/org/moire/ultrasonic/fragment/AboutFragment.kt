@@ -17,6 +17,7 @@ import android.widget.TextView
 import androidx.core.net.toUri
 import androidx.fragment.app.Fragment
 import java.util.Locale
+import org.moire.ultrasonic.BuildConfig
 import org.moire.ultrasonic.R
 import org.moire.ultrasonic.util.Util.applyTheme
 import org.moire.ultrasonic.util.Util.getVersionName
@@ -46,12 +47,23 @@ class AboutFragment : Fragment() {
         reportBugButton = view.findViewById(R.id.help_report)
 
         val versionName = getVersionName(requireContext())
-        val title = String.format(
-            Locale.getDefault(),
-            "%s (%s)",
-            getString(R.string.common_appname),
-            versionName
-        )
+        val title = if (BuildConfig.DEBUG) {
+            String.format(
+                Locale.getDefault(),
+                "%s (%s)\n%s · %s",
+                getString(R.string.common_appname),
+                versionName,
+                BuildConfig.BUILD_TYPE,
+                BuildConfig.GIT_COMMIT
+            )
+        } else {
+            String.format(
+                Locale.getDefault(),
+                "%s (%s)",
+                getString(R.string.common_appname),
+                versionName
+            )
+        }
 
         FragmentTitle.setTitle(this@AboutFragment, getString(R.string.menu_about))
         titleText?.text = title

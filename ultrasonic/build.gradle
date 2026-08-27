@@ -7,6 +7,22 @@ apply plugin: 'org.jetbrains.kotlin.android'
 apply plugin: "androidx.navigation.safeargs.kotlin"
 apply from: "../gradle_scripts/code_quality.gradle"
 
+def getGitCommitHash() {
+    // CI_COMMIT_SHORT_SHA is set by GitLab CI; fall back to git for local builds
+    def ciSha = System.getenv('CI_COMMIT_SHORT_SHA')
+    if (ciSha) return ciSha
+    def stdout = new ByteArrayOutputStream()
+    try {
+        exec {
+            commandLine 'git', 'rev-parse', '--short', 'HEAD'
+            standardOutput = stdout
+        }
+        return stdout.toString().trim()
+    } catch (Exception ignored) {
+        return 'unknown'
+    }
+}
+
 android {
     compileSdkVersion versions.compileSdk
 
@@ -18,6 +34,7 @@ android {
         minSdkVersion versions.minSdk
         targetSdkVersion versions.targetSdk
         resourceConfigurations += ['cs', 'de', 'en', 'es', 'fr', 'gl', 'hu', 'it', 'ja', 'nb-rNO', 'nl', 'pl', 'pt', 'pt-rBR', 'ru', 'zh-rCN', 'zh-rTW']
+        buildConfigField 'String', 'GIT_COMMIT', '""'
     }
 
     bundle.language.enableSplit = false
@@ -41,6 +58,7 @@ android {
             applicationIdSuffix = '.debug'
             enableUnitTestCoverage = true
             enableAndroidTestCoverage = true
+            buildConfigField 'String', 'GIT_COMMIT', "\"${getGitCommitHash()}\""
         }
     }
 
