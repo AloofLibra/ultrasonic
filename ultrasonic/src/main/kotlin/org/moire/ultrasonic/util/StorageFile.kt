@@ -312,7 +312,7 @@ class StorageFile(
                         return null
                     }
 
-                    file = foundFile!!
+                    file = foundFile
                 }
             }
             return file

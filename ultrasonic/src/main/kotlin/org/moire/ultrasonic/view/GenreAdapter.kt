@@ -45,8 +45,8 @@ class GenreAdapter(context: Context, genres: List<Genre>) :
         if (rowView == null) {
             rowView = layoutInflater.inflate(R.layout.list_item_generic, parent, false)
         }
-        (rowView as TextView?)!!.text = getItem(position)!!.name
-        return rowView!!
+        (rowView as TextView).text = getItem(position)!!.name
+        return rowView
     }
 
     override fun getSections(): Array<Any> = sections
