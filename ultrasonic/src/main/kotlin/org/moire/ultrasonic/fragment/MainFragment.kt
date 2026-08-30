@@ -197,8 +197,22 @@ class MusicCollectionAdapter(fragment: Fragment, initialType: LayoutType = Layou
 
         val fragment = when (position) {
             0 -> ArtistListFragment()
-            1 -> AlbumListFragment(layoutType)
-            2 -> TrackCollectionFragment(SortOrder.RANDOM)
+
+            1 -> {
+                val savedOrder = Settings.lastAlbumSortOrder
+                    .takeIf { it.isNotEmpty() }
+                    ?.let { SortOrder.fromName(it) }
+                AlbumListFragment(layoutType, savedOrder)
+            }
+
+            2 -> {
+                val savedOrder = Settings.lastSongsSortOrder
+                    .takeIf { it.isNotEmpty() }
+                    ?.let { SortOrder.fromName(it) }
+                    ?: SortOrder.RANDOM
+                TrackCollectionFragment(savedOrder)
+            }
+
             else -> SelectGenreFragment()
         }
 

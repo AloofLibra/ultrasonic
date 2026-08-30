@@ -272,6 +272,16 @@ object Settings {
         0
     )
 
+    var lastAlbumSortOrder by StringSetting(
+        getKey(R.string.setting_key_last_album_sort_order),
+        ""
+    )
+
+    var lastSongsSortOrder by StringSetting(
+        getKey(R.string.setting_key_last_songs_sort_order),
+        ""
+    )
+
     fun hasKey(key: String): Boolean = preferences.contains(key)
 
     private fun getKey(key: Int): String = appContext.getString(key)

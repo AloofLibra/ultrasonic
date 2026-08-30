@@ -658,6 +658,7 @@ open class TrackCollectionFragment(initialOrder: SortOrder? = null) :
 
     override fun setOrderType(newOrder: SortOrder) {
         sortOrder = newOrder
+        Settings.lastSongsSortOrder = newOrder.name
         getLiveData(refresh = true)
     }
 

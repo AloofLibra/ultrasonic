@@ -20,5 +20,9 @@ enum class SortOrder(val typeName: String) {
     BY_ARTIST("alphabeticalByArtist"),
     BY_GENRE("byGenre"),
     STARRED("starred"),
-    BY_YEAR("byYear")
+    BY_YEAR("byYear");
+
+    companion object {
+        fun fromName(name: String): SortOrder? = runCatching { valueOf(name) }.getOrNull()
+    }
 }
