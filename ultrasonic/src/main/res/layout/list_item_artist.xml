@@ -49,9 +49,11 @@
         a:layout_marginEnd="12dp"
         a:layout_toEndOf="@+id/cover_art"
         a:drawablePadding="6dip"
+        a:ellipsize="end"
         a:gravity="center_vertical"
         a:minHeight="56dip"
         a:paddingStart="3dip"
+        a:singleLine="true"
         a:paddingEnd="3dip"
         a:textAppearance="?android:attr/textAppearanceMedium" />
 

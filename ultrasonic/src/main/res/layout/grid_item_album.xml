@@ -53,6 +53,7 @@
                 a:id="@+id/album_artist"
                 a:layout_width="match_parent"
                 a:layout_height="wrap_content"
+                a:ellipsize="end"
                 a:singleLine="true"
                 a:textAppearance="@style/TextAppearance.Material3.LabelSmall"
                 tools:text="Artist" />
