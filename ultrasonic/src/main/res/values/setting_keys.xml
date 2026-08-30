@@ -56,6 +56,8 @@
     <string name="setting_key.first_installed_version" translatable="false">firstInstalledVersion</string>
     <string name="setting_key.show_confirmation_dialog" translatable="false">showConfirmationDialog</string>
     <string name="setting_key.last_view_type" translatable="false">lastViewType</string>
+    <string name="setting_key.last_album_sort_order" translatable="false">lastAlbumSortOrder</string>
+    <string name="setting_key.last_songs_sort_order" translatable="false">lastSongsSortOrder</string>
     <string name="setting_key.replaygain" translatable="false">replayGain</string>
     <string name="setting_key.replaygain_disabled" translatable="false">replayGainDisabled</string>
     <string name="setting_key.replaygain_dynamic" translatable="false">replayGainDynamic</string>

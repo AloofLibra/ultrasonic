@@ -159,6 +159,11 @@ class AlbumListFragment(
     override fun setOrderType(newOrder: SortOrder) {
         orderType = newOrder
 
+        // Only persist the sort order for the main Albums tab (not artist-specific views)
+        if (!navArgs.byArtist) {
+            Settings.lastAlbumSortOrder = newOrder.name
+        }
+
         // If we are on an Artist page we just need to reorder the list. Otherwise refetch
         if (navArgs.byArtist) {
             listModel.sortListByOrder(newOrder.mapToAlbumListType())
