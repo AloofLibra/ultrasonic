@@ -295,6 +295,10 @@ class OfflineMusicService :
         throw OfflineException("Updating playlist not available in offline mode")
 
     @Throws(Exception::class)
+    override fun addSongToPlaylist(playlistId: String, songId: String): Unit =
+        throw OfflineException("Adding to playlist not available in offline mode")
+
+    @Throws(Exception::class)
     override fun getLyrics(artist: String, title: String): Lyrics =
         throw OfflineException("Lyrics not available in offline mode")
 

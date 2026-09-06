@@ -41,6 +41,7 @@ import androidx.core.view.MenuHost
 import androidx.core.view.MenuProvider
 import androidx.core.view.isVisible
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
 import androidx.media3.common.HeartRating
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
@@ -72,6 +73,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.koin.android.ext.android.inject
 import org.koin.androidx.scope.ScopeFragment
 import org.koin.core.component.KoinScopeComponent
@@ -86,6 +88,7 @@ import org.moire.ultrasonic.data.RatingUpdate
 import org.moire.ultrasonic.databinding.CurrentPlayingBinding
 import org.moire.ultrasonic.domain.Identifiable
 import org.moire.ultrasonic.domain.MusicDirectory
+import org.moire.ultrasonic.domain.Playlist
 import org.moire.ultrasonic.domain.Track
 import org.moire.ultrasonic.fragment.FragmentTitle.setTitle
 import org.moire.ultrasonic.service.MediaPlayerManager
@@ -138,6 +141,8 @@ class PlayerFragment :
     private var rxBusSubscription: CompositeDisposable = CompositeDisposable()
     private lateinit var executorService: ScheduledExecutorService
     private var ioScope = CoroutineScope(Dispatchers.IO)
+    private var pendingPlaylists: List<Playlist> = emptyList()
+    private var pendingTrackForPlaylist: Track? = null
 
     // Views and UI Elements
     private lateinit var playlistNameView: EditText
@@ -241,6 +246,10 @@ class PlayerFragment :
         if (this::playlistFlipper.isInitialized) {
             outState.putInt("playlistFlipper.displayedChild", playlistFlipper.displayedChild)
         }
+        pendingTrackForPlaylist?.let { outState.putSerializable("pendingTrack", it) }
+        if (pendingPlaylists.isNotEmpty()) {
+            outState.putSerializable("pendingPlaylists", ArrayList(pendingPlaylists))
+        }
         super.onSaveInstanceState(outState)
     }
 
@@ -274,6 +283,8 @@ class PlayerFragment :
             Lifecycle.State.RESUMED
         )
 
+        setupPlaylistSelectionListener()
+
         swipeDistance = (width + height) * PERCENTAGE_OF_SCREEN_FOR_SWIPE / 100
         swipeVelocity = swipeDistance
         gestureScanner = GestureDetector(context, this)
@@ -281,6 +292,8 @@ class PlayerFragment :
         findViews(view)
         playlistFlipper.displayedChild =
             savedInstanceState?.getInt("playlistFlipper.displayedChild") ?: 0
+
+        restorePlaylistSelectionState(savedInstanceState)
         val previousButton: AutoRepeatButton = view.findViewById(R.id.button_previous)
         val nextButton: AutoRepeatButton = view.findViewById(R.id.button_next)
         shuffleButton = view.findViewById(R.id.button_shuffle)
@@ -574,6 +587,7 @@ class PlayerFragment :
         val equalizerMenuItem = menu.findItem(R.id.menu_item_equalizer)
         val shareMenuItem = menu.findItem(R.id.menu_item_share)
         val shareSongMenuItem = menu.findItem(R.id.menu_item_share_song)
+        val addToPlaylistMenuItem = menu.findItem(R.id.menu_item_add_to_playlist)
         val bookmarkMenuItem = menu.findItem(R.id.menu_item_bookmark_set)
         val bookmarkRemoveMenuItem = menu.findItem(R.id.menu_item_bookmark_delete)
 
@@ -587,6 +601,7 @@ class PlayerFragment :
             if (bookmarkRemoveMenuItem != null) {
                 bookmarkRemoveMenuItem.isVisible = false
             }
+            addToPlaylistMenuItem?.isVisible = false
         }
         if (equalizerMenuItem != null) {
             equalizerMenuItem.isEnabled = isEqualizerAvailable
@@ -601,10 +616,12 @@ class PlayerFragment :
 
         if (currentSong != null) {
             shareSongMenuItem.isVisible = true
+            addToPlaylistMenuItem?.isVisible = !isOffline()
             goToAlbum.isVisible = true
             goToArtist.isVisible = true
         } else {
             shareSongMenuItem.isVisible = false
+            addToPlaylistMenuItem?.isVisible = false
             goToAlbum.isVisible = false
             goToArtist.isVisible = false
         }
@@ -807,6 +824,12 @@ class PlayerFragment :
                     this,
                     listOf(track)
                 )
+                return true
+            }
+
+            R.id.menu_item_add_to_playlist -> {
+                if (track == null) return true
+                showAddToPlaylistDialog(track)
                 return true
             }
 
@@ -1353,6 +1376,64 @@ class PlayerFragment :
                 HeartRating(currentSong?.starred ?: false)
             )
         )
+    }
+
+    @Suppress("DEPRECATION")
+    private fun restorePlaylistSelectionState(savedInstanceState: Bundle?) {
+        savedInstanceState ?: return
+        pendingTrackForPlaylist = savedInstanceState.getSerializable("pendingTrack") as? Track
+        @Suppress("UNCHECKED_CAST")
+        val saved = savedInstanceState.getSerializable("pendingPlaylists") as? ArrayList<Playlist>
+        pendingPlaylists = saved ?: emptyList()
+    }
+
+    private fun setupPlaylistSelectionListener() {
+        childFragmentManager.setFragmentResultListener(
+            ItemSelectionDialogFragment.REQUEST_KEY,
+            viewLifecycleOwner
+        ) { _, bundle ->
+            if (bundle.getBoolean(ItemSelectionDialogFragment.RESULT_CANCELLED)) {
+                return@setFragmentResultListener
+            }
+            val index = bundle.getInt(ItemSelectionDialogFragment.RESULT_SELECTED_INDEX, -1)
+            val playlist = pendingPlaylists.getOrNull(index) ?: return@setFragmentResultListener
+            val track = pendingTrackForPlaylist ?: return@setFragmentResultListener
+            viewLifecycleOwner.lifecycleScope.launch {
+                try {
+                    withContext(Dispatchers.IO) {
+                        getMusicService().addSongToPlaylist(playlist.id, track.id)
+                    }
+                    toast(R.string.download_add_to_playlist_success)
+                } catch (all: Exception) {
+                    Timber.e(all)
+                    toast(R.string.download_add_to_playlist_error)
+                }
+            }
+        }
+    }
+
+    private fun showAddToPlaylistDialog(track: Track) {
+        viewLifecycleOwner.lifecycleScope.launch {
+            val playlists = try {
+                withContext(Dispatchers.IO) { getMusicService().getPlaylists(false) }
+            } catch (all: Exception) {
+                Timber.e(all)
+                toast(R.string.download_load_playlists_error)
+                return@launch
+            }
+            if (playlists.isEmpty()) {
+                toast(R.string.select_playlist_empty)
+                return@launch
+            }
+            pendingPlaylists = playlists
+            pendingTrackForPlaylist = track
+            val names = playlists.map { it.name }.toTypedArray()
+            val tag = ItemSelectionDialogFragment.TAG
+            if (childFragmentManager.findFragmentByTag(tag) == null) {
+                ItemSelectionDialogFragment.create(R.string.download_add_to_playlist, names)
+                    .show(childFragmentManager, ItemSelectionDialogFragment.TAG)
+            }
+        }
     }
 
     @SuppressLint("InflateParams")

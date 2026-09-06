@@ -256,6 +256,12 @@ open class RESTMusicService(
     }
 
     @Throws(Exception::class)
+    override fun addSongToPlaylist(playlistId: String, songId: String) {
+        API.updatePlaylist(playlistId, null, null, null, listOf(songId), null)
+            .execute().throwOnFailure()
+    }
+
+    @Throws(Exception::class)
     override fun getPodcastsChannels(refresh: Boolean): List<PodcastsChannel> {
         val response = API.getPodcasts(false, null).execute().throwOnFailure()
 

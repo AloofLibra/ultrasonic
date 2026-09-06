@@ -373,6 +373,10 @@
     <string name="download_song_removed">\"%s\" was removed from playlist</string>
     <string name="download.share_playlist">Share Playlist</string>
     <string name="download.share_song">Share Current Song</string>
+    <string name="download.add_to_playlist">Add to Playlist</string>
+    <string name="download.add_to_playlist_success">Song added to playlist.</string>
+    <string name="download.add_to_playlist_error">Failed to add song to playlist.</string>
+    <string name="download.load_playlists_error">Failed to load playlists.</string>
     <string name="settings.share_greeting_default">Default Share Greeting</string>
     <string name="share_default_greeting">Check out this music I shared from %s</string>
     <string name="share_via">Share songs via</string>
