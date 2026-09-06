@@ -259,6 +259,12 @@ class CachedMusicService(private val musicService: MusicService) :
     }
 
     @Throws(Exception::class)
+    override fun addSongToPlaylist(playlistId: String, songId: String) {
+        cachedPlaylists.clear()
+        musicService.addSongToPlaylist(playlistId, songId)
+    }
+
+    @Throws(Exception::class)
     override fun getLyrics(artist: String, title: String): Lyrics? =
         musicService.getLyrics(artist, title)
 

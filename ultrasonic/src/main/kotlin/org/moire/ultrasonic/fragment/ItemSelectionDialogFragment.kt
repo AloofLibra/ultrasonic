@@ -27,6 +27,7 @@ class ItemSelectionDialogFragment : DialogFragment() {
             .setItems(items) { _, which ->
                 val result = Bundle()
                 result.putString(RESULT_SELECTED_ITEM, items[which])
+                result.putInt(RESULT_SELECTED_INDEX, which)
                 setFragmentResult(REQUEST_KEY, result)
             }
             .create()
@@ -43,6 +44,7 @@ class ItemSelectionDialogFragment : DialogFragment() {
         const val TAG = "ItemSelectionDialog"
         const val REQUEST_KEY = "ItemSelectionRequest"
         const val RESULT_SELECTED_ITEM = "SelectedItem"
+        const val RESULT_SELECTED_INDEX = "SelectedIndex"
         const val RESULT_CANCELLED = "Cancelled"
         const val ARGS_TITLE = "Title"
         const val ARGS_ITEMS = "Items"

@@ -23,6 +23,10 @@
         app:showAsAction="ifRoom|withText"
         a:title="@string/download.share_song"/>
     <item
+        a:id="@+id/menu_item_add_to_playlist"
+        app:showAsAction="never"
+        a:title="@string/download.add_to_playlist"/>
+    <item
         a:id="@+id/menu_item_share"
         a:icon="@drawable/ic_menu_share"
         app:showAsAction="ifRoom|withText"

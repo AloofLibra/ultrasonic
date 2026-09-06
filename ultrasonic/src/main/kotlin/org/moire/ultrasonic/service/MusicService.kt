@@ -89,6 +89,9 @@ interface MusicService {
     fun updatePlaylist(id: String, name: String?, comment: String?, pub: Boolean)
 
     @Throws(Exception::class)
+    fun addSongToPlaylist(playlistId: String, songId: String)
+
+    @Throws(Exception::class)
     fun getLyrics(artist: String, title: String): Lyrics?
 
     @Throws(Exception::class)
