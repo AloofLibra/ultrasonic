@@ -9,6 +9,7 @@ package org.moire.ultrasonic.util
 
 import android.content.Context
 import android.content.SharedPreferences
+import androidx.core.content.edit
 import androidx.preference.PreferenceManager
 import java.util.regex.Pattern
 import org.moire.ultrasonic.R
@@ -18,6 +19,7 @@ import org.moire.ultrasonic.app.UApp
  * Contains convenience functions for reading and writing preferences
  */
 object Settings {
+    private const val DEFAULT_CACHE_SIZE_MB = 5000
 
     @JvmStatic
     val preferences: SharedPreferences
@@ -66,10 +68,32 @@ object Settings {
         get() {
             val cacheSize = preferences.getString(
                 getKey(R.string.setting_key_cache_size),
-                "-1"
+                DEFAULT_CACHE_SIZE_MB.toString()
             )!!.toInt()
             return if (cacheSize == -1) Int.MAX_VALUE else cacheSize
         }
+
+    data class CacheSizeStep(val value: Int, val label: String)
+
+    fun nextCacheSizeStep(): CacheSizeStep? {
+        val currentSize = cacheSizeMB
+        val values = appContext.resources.getStringArray(R.array.cacheSizeValues)
+        val labels = appContext.resources.getStringArray(R.array.cacheSizeNames)
+
+        return values.mapIndexed { index, rawValue ->
+            CacheSizeStep(rawValue.toInt(), labels[index])
+        }.firstOrNull {
+            normalizeCacheSize(it.value) > currentSize
+        }
+    }
+
+    fun increaseCacheSizeOneStep(): CacheSizeStep? {
+        val nextStep = nextCacheSizeStep() ?: return null
+        preferences.edit {
+            putString(getKey(R.string.setting_key_cache_size), nextStep.value.toString())
+        }
+        return nextStep
+    }
 
     @JvmStatic
     var customCacheLocation by BooleanSetting(
@@ -287,6 +311,9 @@ object Settings {
     private fun getKey(key: Int): String = appContext.getString(key)
 
     fun getAllKeys(): List<String> = preferences.all.keys.toList()
+
+    private fun normalizeCacheSize(cacheSize: Int): Int =
+        if (cacheSize == -1) Int.MAX_VALUE else cacheSize
 
     private val appContext: Context
         get() = UApp.applicationContext()

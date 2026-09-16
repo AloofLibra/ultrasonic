@@ -207,7 +207,7 @@
         a:title="@string/settings.cache_title"
         app:iconSpaceReserved="false">
         <ListPreference
-            a:defaultValue="500"
+            a:defaultValue="5000"
             a:entries="@array/cacheSizeNames"
             a:entryValues="@array/cacheSizeValues"
             a:key="@string/setting_key.cache_size"

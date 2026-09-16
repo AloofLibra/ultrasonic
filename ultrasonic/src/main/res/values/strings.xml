@@ -55,6 +55,10 @@
     <string name="download.bookmark_removed" formatted="false">Bookmark removed.</string>
     <string name="download.bookmark_set_at_position" formatted="false">Bookmark set at %s.</string>
     <string name="download.empty">Nothing is downloading</string>
+    <string name="download.cache_cleanup_title">Cache limit reached</string>
+    <string name="download.cache_cleanup_confirmation">Downloading this media may remove %1$s from cached downloads to stay within the %2$s cache limit.</string>
+    <string name="download.cache_cleanup_download_anyway">Download anyway</string>
+    <string name="download.cache_cleanup_increase_cache">Increase to %1$s and download</string>
     <string name="playlist.empty">Playlist is empty</string>
     <string name="download.jukebox_not_authorized">Remote control is not allowed. Please enable jukebox mode in <b>Users &gt; Settings</b> on your Subsonic server.</string>
     <string name="download.jukebox_off">Turned off remote control. Music is played on phone.</string>

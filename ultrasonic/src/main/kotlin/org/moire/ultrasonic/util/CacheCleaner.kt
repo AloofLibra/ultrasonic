@@ -85,6 +85,22 @@ class CacheCleaner :
         }
     }
 
+    fun previewCleanupAfterDownload(tracks: List<Track>): CacheCleanupPreview {
+        val files: MutableList<AbstractFile> = ArrayList()
+        val dirs: MutableList<AbstractFile> = ArrayList()
+
+        findCandidatesForDeletion(musicDirectory, files, dirs)
+
+        return calculateCacheCleanupPreview(
+            currentCacheBytes = files.sumOf { it.length },
+            additionalCacheBytes = getEstimatedDownloadSize(tracks),
+            cacheSizeBytes = cacheSizeMB * 1024L * 1024L,
+            availableFilesystemBytes = files.firstOrNull()?.let(
+                ::getFilesystemStats
+            )?.availableBytes
+        )
+    }
+
     private fun backgroundCleanWholeDatabase() {
         val offlineDB = activeServerProvider.offlineMetaDatabase
 
@@ -251,6 +267,13 @@ class CacheCleaner :
         return filesToNotDelete
     }
 
+    private fun getEstimatedDownloadSize(tracks: List<Track>): Long =
+        tracks.filterNot(::isAlreadyCached)
+            .sumOf { it.size ?: 0L }
+
+    private fun isAlreadyCached(track: Track): Boolean =
+        Storage.isPathExists(track.getPinnedFile()) || Storage.isPathExists(track.getCompleteFile())
+
     companion object {
         private val lock = Any()
         private var cleaning = false
@@ -287,32 +310,65 @@ class CacheCleaner :
                 bytesUsedBySubsonic += file.length
             }
 
-            // Ensure that file system is not more than 95% full.
-            val descriptor = files[0].getDocumentFileDescriptor("r")!!
-            val stat = Os.fstatvfs(descriptor.fileDescriptor)
-
-            val bytesTotalFs: Long = stat.f_blocks * stat.f_bsize
-            val bytesAvailableFs: Long = stat.f_bfree * stat.f_bsize
-            val bytesUsedFs: Long = bytesTotalFs - bytesAvailableFs
-            val minFsAvailability: Long = bytesTotalFs - MIN_FREE_SPACE
-
-            descriptor.close()
-
-            val bytesToDeleteCacheLimit = (bytesUsedBySubsonic - cacheSizeBytes).coerceAtLeast(0L)
-            val bytesToDeleteFsLimit = (bytesUsedFs - minFsAvailability).coerceAtLeast(0L)
-            val bytesToDelete = bytesToDeleteCacheLimit.coerceAtLeast(bytesToDeleteFsLimit)
-
-            Timber.i(
-                "File system       : %s of %s available",
-                formatBytes(bytesAvailableFs),
-                formatBytes(bytesTotalFs)
+            val filesystemStats = getFilesystemStats(files[0])
+            val preview = calculateCacheCleanupPreview(
+                currentCacheBytes = bytesUsedBySubsonic,
+                additionalCacheBytes = 0L,
+                cacheSizeBytes = cacheSizeBytes,
+                availableFilesystemBytes = filesystemStats?.availableBytes
             )
+
+            filesystemStats?.let {
+                Timber.i(
+                    "File system       : %s of %s available",
+                    formatBytes(it.availableBytes),
+                    formatBytes(it.totalBytes)
+                )
+            } ?: Timber.i("File system availability could not be determined")
             Timber.i("Cache limit       : %s", formatBytes(cacheSizeBytes))
             Timber.i("Cache size before : %s", formatBytes(bytesUsedBySubsonic))
-            Timber.i("Minimum to delete : %s", formatBytes(bytesToDelete))
+            Timber.i("Minimum to delete : %s", formatBytes(preview.bytesToDelete))
 
-            return bytesToDelete
+            return preview.bytesToDelete
         }
+
+        internal fun calculateCacheCleanupPreview(
+            currentCacheBytes: Long,
+            additionalCacheBytes: Long,
+            cacheSizeBytes: Long,
+            availableFilesystemBytes: Long? = null
+        ): CacheCleanupPreview {
+            val projectedCacheBytes = currentCacheBytes + additionalCacheBytes
+            val bytesToDeleteCacheLimit = (projectedCacheBytes - cacheSizeBytes)
+                .coerceAtLeast(0L)
+            val bytesToDeleteFilesystemLimit = availableFilesystemBytes?.let {
+                (MIN_FREE_SPACE - (it - additionalCacheBytes)).coerceAtLeast(0L)
+            } ?: 0L
+            val bytesToDelete = maxOf(bytesToDeleteCacheLimit, bytesToDeleteFilesystemLimit)
+
+            return CacheCleanupPreview(
+                currentCacheBytes = currentCacheBytes,
+                additionalCacheBytes = additionalCacheBytes,
+                cacheSizeBytes = cacheSizeBytes,
+                bytesToDelete = bytesToDelete
+            )
+        }
+
+        @Suppress("TooGenericExceptionCaught")
+        private fun getFilesystemStats(file: AbstractFile): FilesystemStats? = try {
+            file.getDocumentFileDescriptor("r")?.use { descriptor ->
+                val stat = Os.fstatvfs(descriptor.fileDescriptor)
+                FilesystemStats(
+                    totalBytes = stat.f_blocks * stat.f_bsize,
+                    availableBytes = stat.f_bfree * stat.f_bsize
+                )
+            }
+        } catch (exception: Exception) {
+            Timber.w(exception, "Unable to determine filesystem availability")
+            null
+        }
+
+        private data class FilesystemStats(val totalBytes: Long, val availableBytes: Long)
 
         private fun isPartial(file: AbstractFile): Boolean =
             file.name.endsWith(".partial") || file.name.contains(".partial.")
@@ -334,7 +390,7 @@ class CacheCleaner :
 
             for (file in files) {
                 if (!deletePartials && bytesDeleted > bytesToDelete) break
-                if (bytesToDelete > bytesDeleted || deletePartials && isPartial(file)) {
+                if (bytesToDelete > bytesDeleted || (deletePartials && isPartial(file))) {
                     if (!doNotDelete.contains(file.path) && file.name != Constants.ALBUM_ART_FILE) {
                         val size = file.length
                         if (delete(file.path)) {
@@ -368,4 +424,14 @@ class CacheCleaner :
             }
         }
     }
+}
+
+data class CacheCleanupPreview(
+    val currentCacheBytes: Long,
+    val additionalCacheBytes: Long,
+    val cacheSizeBytes: Long,
+    val bytesToDelete: Long
+) {
+    val requiresCleanup: Boolean
+        get() = bytesToDelete > 0L
 }
