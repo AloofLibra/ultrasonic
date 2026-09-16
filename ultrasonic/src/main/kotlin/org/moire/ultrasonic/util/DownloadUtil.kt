@@ -11,6 +11,8 @@ import androidx.fragment.app.Fragment
 import java.util.LinkedList
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.koin.core.component.KoinComponent
+import org.koin.core.component.inject
 import org.moire.ultrasonic.R
 import org.moire.ultrasonic.data.ActiveServerProvider
 import org.moire.ultrasonic.domain.MusicDirectory
@@ -22,7 +24,9 @@ import org.moire.ultrasonic.service.MusicServiceFactory
  * Retrieves a list of songs and adds them to the now playing list
  */
 @Suppress("LongParameterList")
-object DownloadUtil {
+object DownloadUtil : KoinComponent {
+
+    private val cacheCleaner: CacheCleaner by inject()
 
     fun justDownload(
         action: DownloadAction,
@@ -39,24 +43,14 @@ object DownloadUtil {
             val tracksToDownload: List<Track> = tracks
                 ?: getTracksFromServerAsync(isArtist, id!!, isDirectory, name, isShare)
 
-            // If we are just downloading tracks we don't need to add them to the controller
-            when (action) {
-                DownloadAction.DOWNLOAD -> DownloadService.downloadAsync(
-                    tracksToDownload,
-                    save = false,
-                    updateSaveFlag = true
-                )
-
-                DownloadAction.PIN -> DownloadService.downloadAsync(
-                    tracksToDownload,
-                    save = true,
-                    updateSaveFlag = true
-                )
-
-                DownloadAction.UNPIN -> DownloadService.unpinAsync(tracksToDownload)
-
-                DownloadAction.DELETE -> DownloadService.deleteAsync(tracksToDownload)
+            if (action == DownloadAction.DOWNLOAD &&
+                showCacheCleanupConfirmationIfNeeded(fragment, tracksToDownload)
+            ) {
+                return@launchWithToast null
             }
+
+            // If we are just downloading tracks we don't need to add them to the controller
+            executeDownloadAction(action, tracksToDownload)
 
             // Return the string which should be displayed
             getToastString(action, fragment, tracksToDownload)
@@ -104,6 +98,86 @@ object DownloadUtil {
             getSongsRecursively(root, songs)
         }
         return songs
+    }
+
+    private suspend fun showCacheCleanupConfirmationIfNeeded(
+        fragment: Fragment,
+        tracksToDownload: List<Track>
+    ): Boolean {
+        val preview = withContext(Dispatchers.IO) {
+            cacheCleaner.previewCleanupAfterDownload(tracksToDownload)
+        }
+        if (!preview.requiresCleanup) return false
+
+        return withContext(Dispatchers.Main) {
+            showCacheCleanupConfirmation(fragment, tracksToDownload, preview)
+        }
+    }
+
+    private fun showCacheCleanupConfirmation(
+        fragment: Fragment,
+        tracksToDownload: List<Track>,
+        preview: CacheCleanupPreview
+    ): Boolean {
+        if (!fragment.isAdded) return true
+
+        val fragmentManager = fragment.parentFragmentManager
+        if (fragmentManager.isStateSaved ||
+            fragmentManager.findFragmentByTag(CacheCleanupConfirmationDialogFragment.TAG) != null
+        ) {
+            return true
+        }
+
+        val increaseCacheLabel = Settings.nextCacheSizeStep()?.let { nextStep ->
+            fragment.getString(R.string.download_cache_cleanup_increase_cache, nextStep.label)
+        }
+        val dialog = CacheCleanupConfirmationDialogFragment.create(preview, increaseCacheLabel)
+        dialog.setActionListener { action ->
+            if (!fragment.isAdded) return@setActionListener
+
+            when (action) {
+                CacheCleanupConfirmationDialogFragment.Action.DOWNLOAD ->
+                    enqueueDownloadWithToast(fragment, tracksToDownload)
+
+                CacheCleanupConfirmationDialogFragment.Action.INCREASE_CACHE -> {
+                    Settings.increaseCacheSizeOneStep()
+                    enqueueDownloadWithToast(fragment, tracksToDownload)
+                }
+            }
+        }
+        dialog.show(fragmentManager, CacheCleanupConfirmationDialogFragment.TAG)
+        return true
+    }
+
+    private fun enqueueDownloadWithToast(fragment: Fragment, tracksToDownload: List<Track>) {
+        if (!fragment.isAdded) return
+        fragment.launchWithToast {
+            executeDownloadAction(DownloadAction.DOWNLOAD, tracksToDownload)
+            getToastString(DownloadAction.DOWNLOAD, fragment, tracksToDownload)
+        }
+    }
+
+    private suspend fun executeDownloadAction(
+        action: DownloadAction,
+        tracksToDownload: List<Track>
+    ) {
+        when (action) {
+            DownloadAction.DOWNLOAD -> DownloadService.downloadAsync(
+                tracksToDownload,
+                save = false,
+                updateSaveFlag = true
+            )
+
+            DownloadAction.PIN -> DownloadService.downloadAsync(
+                tracksToDownload,
+                save = true,
+                updateSaveFlag = true
+            )
+
+            DownloadAction.UNPIN -> DownloadService.unpinAsync(tracksToDownload)
+
+            DownloadAction.DELETE -> DownloadService.deleteAsync(tracksToDownload)
+        }
     }
 
     @Suppress("DestructuringDeclarationWithTooManyEntries")
