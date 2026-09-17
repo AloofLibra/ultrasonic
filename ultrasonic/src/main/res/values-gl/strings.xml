@@ -337,7 +337,9 @@
     <string name="search.no_match">Sen resultados, inténtao outra vez</string>
     <string name="search.songs">Cancións</string>
     <string name="search.title">Buscar</string>
-    <string name="select_album.n_selected">%d pistas seleccionadas</string>
+    <plurals name="select_album.n_selected">
+        <item quantity="other">%d pistas seleccionadas</item>
+    </plurals>
     <string name="settings.increment_time_5">5 segundos</string>
     <string name="settings.cache_location_error">Localización non válida. Usando valor por defecto.</string>
     <string name="settings.cache_size_200">200 MB</string>

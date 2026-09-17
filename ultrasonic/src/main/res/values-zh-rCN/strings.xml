@@ -131,7 +131,9 @@
     <string name="search.songs">歌曲</string>
     <string name="search.title">搜索</string>
     <string name="select_album.empty">找不到歌曲</string>
-    <string name="select_album.n_selected">已选择 %d 首曲目</string>
+    <plurals name="select_album.n_selected">
+        <item quantity="other">已选择 %d 首曲目</item>
+    </plurals>
     <string name="select_album.no_network">警告：当前没有可用的网络。
 \n 如果您要使用移动数据，您需要在设置中允许使用流量进行下载。</string>
     <string name="select_album.no_sdcard">错误：没有SD卡。</string>

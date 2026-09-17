@@ -334,7 +334,9 @@
     <string name="main.welcome_cancel">Otwórz ustawienia</string>
     <string name="language.cs">Czeski</string>
     <string name="chat.send_button">Wyślij</string>
-    <string name="select_album.n_selected">Zaznaczono %d utworów</string>
+    <plurals name="select_album.n_selected">
+        <item quantity="other">Zaznaczono %d utworów</item>
+    </plurals>
     <string name="share_on_server">Stwórz udostępnienie na serwerze</string>
     <string name="language.de">Niemiecki</string>
     <string name="about.report">Zgłoś błąd</string>

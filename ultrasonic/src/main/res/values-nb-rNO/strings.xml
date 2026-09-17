@@ -86,7 +86,9 @@
     <string name="settings.increment_time_12">12 sekunder</string>
     <string name="settings.increment_time_2">2 sekunder</string>
     <string name="select_album.empty">Fant ingen mediefiler</string>
-    <string name="select_album.n_selected">%d spor valgt</string>
+    <plurals name="select_album.n_selected">
+        <item quantity="other">%d spor valgt</item>
+    </plurals>
     <string name="settings.increment_time_120">2 minutter</string>
     <string name="settings.increment_time_30">30 sekunder</string>
     <string name="settings.increment_time_5">5 sekunder</string>

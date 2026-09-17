@@ -355,7 +355,9 @@
     <string name="language.es">Espanhol</string>
     <string name="main.albums_by_year">Cronológico</string>
     <string name="menu.downloads">Descargas</string>
-    <string name="select_album.n_selected">%d trilhas selecionadas</string>
+    <plurals name="select_album.n_selected">
+        <item quantity="other">%d trilhas selecionadas</item>
+    </plurals>
     <string name="settings.custom_cache_location">Usar Localização Personalizada do Cache</string>
     <string name="settings.parallel_downloads">Quantas músicas descarregar em paralelo</string>
     <string name="settings.scrobble_summary">Lembre-se de configurar utilizador e palavra-passe nos serviços Scrobble do servidor</string>
