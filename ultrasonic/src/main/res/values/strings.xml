@@ -152,7 +152,10 @@
     <string name="search.songs">Songs</string>
     <string name="search.title">Search</string>
     <string name="select_album.empty">No media found</string>
-    <string name="select_album.n_selected">%d tracks selected</string>
+    <plurals name="select_album.n_selected">
+        <item quantity="one">%d track selected</item>
+        <item quantity="other">%d tracks selected</item>
+    </plurals>
     <string name="select_album.no_network">Warning: No usable network available.\n If you are using mobile data, you may need to allow downloads on metered connections in the settings.</string>
     <string name="select_album.no_sdcard">Error: No SD card available.</string>
     <string name="select_album.play_all">Play All</string>

@@ -360,7 +360,9 @@
     <string name="download.playerstate_loading">Загрузка…</string>
     <string name="language.fr">Французский</string>
     <string name="menu.rating_5">5 звёзд</string>
-    <string name="select_album.n_selected">Выбрано %d песен</string>
+    <plurals name="select_album.n_selected">
+        <item quantity="other">Выбрано %d песен</item>
+    </plurals>
     <string name="settings.custom_cache_location">Использовать пользовательское расположение кэша</string>
     <string name="settings.display_bitrate">Показать битрейт и расширение файла</string>
     <string name="settings.replaygain_title">Режим ReplayGain</string>

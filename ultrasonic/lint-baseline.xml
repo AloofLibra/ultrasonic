@@ -1,16 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<issues format="6" by="lint 8.0.1" type="baseline" client="gradle" dependencies="true" name="AGP (8.0.1)" variant="all" version="8.0.1">
-	
-    <issue
-        id="PluralsCandidate"
-        message="Formatting %d followed by words (&quot;tracks&quot;): This should probably be a plural rather than a string"
-        errorLine1="    &lt;string name=&quot;select_album.n_selected&quot;>%d tracks selected&lt;/string>"
-        errorLine2="    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings.xml"
-            line="151"
-            column="5"/>
-    </issue>
+<issues format="6" by="lint 9.3.2" type="baseline" client="gradle" dependencies="true" name="AGP (9.3.2)" variant="all" version="9.3.2">
 
     <issue
         id="TrustAllX509TrustManager"
@@ -27,80 +16,14 @@
     </issue>
 
     <issue
-        id="UnusedResources"
-        message="The resource `R.drawable.media3_notification_pause` appears to be unused"
-        errorLine1="&lt;vector android:height=&quot;48dp&quot;"
-        errorLine2="^">
+        id="ReportShortcutUsage"
+        message="Calling this method indicates use of dynamic shortcuts, but there are no calls to methods that track shortcut usage, such as `pushDynamicShortcut` or `reportShortcutUsed`. Calling these methods is recommended, as they track shortcut usage and allow launchers to adjust which shortcuts appear based on activation history. Please see https://developer.android.com/develop/ui/views/launch/shortcuts/managing-shortcuts#track-usage"
+        errorLine1="        shortcutManager?.dynamicShortcuts = listOf(shortcut)"
+        errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/res/drawable/media3_notification_pause.xml"
-            line="1"
-            column="1"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.drawable.media3_notification_play` appears to be unused"
-        errorLine1="&lt;vector android:height=&quot;48dp&quot;"
-        errorLine2="^">
-        <location
-            file="src/main/res/drawable/media3_notification_play.xml"
-            line="1"
-            column="1"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.drawable.media3_notification_seek_to_next` appears to be unused"
-        errorLine1="&lt;vector android:height=&quot;32dp&quot;"
-        errorLine2="^">
-        <location
-            file="src/main/res/drawable/media3_notification_seek_to_next.xml"
-            line="1"
-            column="1"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.drawable.media3_notification_seek_to_previous` appears to be unused"
-        errorLine1="&lt;vector android:height=&quot;32dp&quot;"
-        errorLine2="^">
-        <location
-            file="src/main/res/drawable/media3_notification_seek_to_previous.xml"
-            line="1"
-            column="1"/>
-    </issue>
-
-    <issue
-        id="LabelFor"
-        message="Missing accessibility label: provide either a view with an `android:labelFor` that references this view or provide an `android:hint`"
-        errorLine1="    &lt;EditText"
-        errorLine2="     ~~~~~~~~">
-        <location
-            file="src/main/res/layout/save_playlist.xml"
-            line="9"
-            column="6"/>
-    </issue>
-
-    <issue
-        id="LabelFor"
-        message="Missing accessibility label: provide either a view with an `android:labelFor` that references this view or provide an `android:hint`"
-        errorLine1="        &lt;EditText"
-        errorLine2="         ~~~~~~~~">
-        <location
-            file="src/main/res/layout/share_details.xml"
-            line="29"
-            column="10"/>
-    </issue>
-
-    <issue
-        id="LabelFor"
-        message="Missing accessibility label: provide either a view with an `android:labelFor` that references this view or provide an `android:hint`"
-        errorLine1="        &lt;EditText"
-        errorLine2="         ~~~~~~~~">
-        <location
-            file="src/main/res/layout/time_span_dialog.xml"
-            line="28"
-            column="10"/>
+            file="src/main/kotlin/org/moire/ultrasonic/util/ShortcutUtil.kt"
+            line="32"
+            column="9"/>
     </issue>
 
 </issues>

@@ -304,7 +304,7 @@ object FileUtil {
      * @return The filename with special characters replaced by hyphens.
      */
     private fun fileSystemSafe(name: String?): String {
-        val filename = name?.trim { it <= ' ' }
+        val filename = name?.trim()
         if (filename.isNullOrEmpty()) {
             return UNNAMED
         }
@@ -320,7 +320,7 @@ object FileUtil {
      * @return The the directory name with special characters replaced by hyphens.
      */
     private fun fileSystemSafeDir(path: String?): String {
-        val filepath = path?.trim { it <= ' ' }
+        val filepath = path?.trim()
         if (filepath.isNullOrEmpty()) {
             return ""
         }

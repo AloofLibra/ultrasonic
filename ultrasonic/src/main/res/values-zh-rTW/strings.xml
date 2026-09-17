@@ -200,7 +200,9 @@
     <string name="menu.deleted_playlist_error">播放清單刪除失敗 %s</string>
     <string name="search.no_match">沒有匹配的結果，請重試</string>
     <string name="select_album.empty">找不到媒體</string>
-    <string name="select_album.n_selected">已選取 %d 首曲目</string>
+    <plurals name="select_album.n_selected">
+        <item quantity="other">已選取 %d 首曲目</item>
+    </plurals>
     <string name="background_task.unsupported_api">伺服器 API v%1$s 不支援此功能。</string>
     <string name="download.playlist_done">已儲存播放清單。</string>
     <string name="playlist.updated_info">更新了 %s 的播放清單資訊</string>

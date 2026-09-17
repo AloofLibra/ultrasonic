@@ -407,8 +407,14 @@ open class TrackCollectionFragment(initialOrder: SortOrder? = null) :
         selectedCount += viewAdapter.setSelectionStatusOfAll(selected)
 
         // Display toast: N tracks selected
-        val toastResId = R.string.select_album_n_selected
-        toast(getString(toastResId, selectedCount.coerceAtLeast(0)))
+        val selectedTrackCount = selectedCount.coerceAtLeast(0)
+        toast(
+            resources.getQuantityString(
+                R.plurals.select_album_n_selected,
+                selectedTrackCount,
+                selectedTrackCount
+            )
+        )
     }
 
     @Synchronized
