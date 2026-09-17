@@ -664,7 +664,10 @@ open class TrackCollectionFragment(initialOrder: SortOrder? = null) :
 
     override fun setOrderType(newOrder: SortOrder) {
         sortOrder = newOrder
-        Settings.lastSongsSortOrder = newOrder.name
+        val isSongsTab = navArgs.playlistId == null &&
+            navArgs.podcastChannelId == null &&
+            navArgs.shareId == null
+        if (isSongsTab) Settings.lastSongsSortOrder = newOrder.name
         getLiveData(refresh = true)
     }
 
