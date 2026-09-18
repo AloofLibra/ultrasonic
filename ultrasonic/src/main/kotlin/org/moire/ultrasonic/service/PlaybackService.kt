@@ -11,6 +11,8 @@ import android.app.PendingIntent
 import android.app.PendingIntent.FLAG_IMMUTABLE
 import android.app.PendingIntent.FLAG_UPDATE_CURRENT
 import android.content.Intent
+import android.os.Handler
+import android.os.Looper
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.TaskStackBuilder
@@ -287,6 +289,53 @@ class PlaybackService :
                     )
                     .build()
             ).build()
+    }
+
+    // Inserts media items at insertAt in the flat list and, if shuffle is active,
+    // repositions them to play immediately after the current track in the shuffle order.
+    // Media3's default cloneAndInsert places new items at a random shuffle position,
+    // which breaks "Play Next" in shuffle mode.
+    fun insertMediaItemsAsNext(insertAt: Int, mediaItems: List<MediaItem>) {
+        val exo = player as? ExoPlayer ?: return
+        Handler(Looper.getMainLooper()).post {
+            exo.addMediaItems(insertAt, mediaItems)
+            if (!exo.shuffleModeEnabled) return@post
+            val timeline = exo.currentTimeline
+            val totalCount = timeline.windowCount
+            if (totalCount <= mediaItems.size) return@post
+
+            // Walk the shuffle order Media3 assigned after the insertion (new items at random pos)
+            val newShuffleArray = IntArray(totalCount)
+            var pos = 0
+            var idx = timeline.getFirstWindowIndex(true)
+            while (idx != C.INDEX_UNSET) {
+                newShuffleArray[pos++] = idx
+                idx = timeline.getNextWindowIndex(idx, Player.REPEAT_MODE_OFF, true)
+            }
+
+            val currentFlatIndex = exo.currentMediaItemIndex
+            val newItemRange = insertAt until insertAt + mediaItems.size
+
+            // Remove new items to find the current track's relative position among old items
+            val withoutNewItems = newShuffleArray.filter { it !in newItemRange }.toIntArray()
+            val currentPosInWithout = withoutNewItems.indexOfFirst { it == currentFlatIndex }
+            if (currentPosInWithout < 0) return@post
+
+            // Build desired order: old items in existing relative order, new items at +1 after current
+            val insertShufflePos = (currentPosInWithout + 1).coerceAtMost(withoutNewItems.size)
+            val desiredOrder = IntArray(totalCount)
+            var srcIdx = 0
+            for (i in desiredOrder.indices) {
+                if (i >= insertShufflePos && i < insertShufflePos + mediaItems.size) {
+                    desiredOrder[i] = newItemRange.first + (i - insertShufflePos)
+                } else {
+                    desiredOrder[i] = withoutNewItems[srcIdx++]
+                }
+            }
+
+            val seed = System.currentTimeMillis()
+            exo.shuffleOrder = ShuffleOrder.DefaultShuffleOrder(desiredOrder, seed)
+        }
     }
 
     private fun createShuffleListFromCurrentIndex(
