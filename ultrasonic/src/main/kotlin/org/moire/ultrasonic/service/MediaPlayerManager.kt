@@ -457,7 +457,17 @@ class MediaPlayerManager(
         }
 
         Timber.w("Adding ${mediaItems.size} media items")
-        controller?.addMediaItems(insertAt, mediaItems)
+        val useShuffleAwareInsert =
+            insertionMode == InsertionMode.AFTER_CURRENT && isShufflePlayEnabled
+        if (useShuffleAwareInsert) {
+            // In shuffle mode, Media3's default addMediaItems places new items at a random
+            // shuffle position. Delegate to PlaybackService which can access ExoPlayer
+            // directly to force the new items to play next in the shuffle order.
+            PlaybackService.instance?.insertMediaItemsAsNext(insertAt, mediaItems)
+                ?: controller?.addMediaItems(insertAt, mediaItems)
+        } else {
+            controller?.addMediaItems(insertAt, mediaItems)
+        }
 
         // There is a bug in media3 ( https://github.com/androidx/media/issues/480 ),
         // so we must first add the tracks, and then enable shuffle
