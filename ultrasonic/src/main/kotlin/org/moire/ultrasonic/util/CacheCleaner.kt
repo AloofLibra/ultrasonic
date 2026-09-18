@@ -16,6 +16,7 @@ import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 import org.koin.java.KoinJavaComponent.inject
 import org.moire.ultrasonic.data.ActiveServerProvider
+import org.moire.ultrasonic.data.TrackRef
 import org.moire.ultrasonic.domain.Playlist
 import org.moire.ultrasonic.domain.Track
 import org.moire.ultrasonic.service.RxBus
@@ -70,6 +71,7 @@ class CacheCleaner :
             spaceCleaning = true
             launch(exceptionHandler("cleanSpace")) {
                 backgroundSpaceCleanup()
+                backgroundCleanWholeDatabase()
             }
         }
     }
@@ -106,12 +108,28 @@ class CacheCleaner :
 
         Timber.i("Starting Database cleanup")
 
+        // The catalog is the authoritative source for offline search and playback. Keep it in
+        // sync with files removed by cache eviction or outside the app.
+        val catalog = offlineDB.localMediaCatalogDao()
+        val (existingCatalogEntries, orphanedCatalogEntries) = catalog.all().partition {
+            Storage.isPathExists(it.localPath)
+        }
+        orphanedCatalogEntries.forEach {
+            catalog.delete(it.sourceServerId, it.remoteTrackId)
+        }
+        val catalogPaths = existingCatalogEntries.associate {
+            TrackRef(it.sourceServerId, it.remoteTrackId) to it.localPath
+        }
+
         // Get all tracks in the db
         val tracks = offlineDB.trackDao().get().toMutableSet()
 
         // Check all tracks if they have files
         val orphanedTracks = tracks.filter {
-            !Storage.isPathExists(it.getPinnedFile()) && !Storage.isPathExists(it.getCompleteFile())
+            val catalogPath = catalogPaths[TrackRef(it.serverId, it.id)]
+            catalogPath == null &&
+                !Storage.isPathExists(it.getPinnedFile()) &&
+                !Storage.isPathExists(it.getCompleteFile())
         }
 
         // Delete orphaned tracks

@@ -20,6 +20,7 @@ import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 import org.moire.ultrasonic.data.ActiveServerProvider
 import org.moire.ultrasonic.data.MetaDatabase
+import org.moire.ultrasonic.data.toLocalMediaCatalogEntry
 import org.moire.ultrasonic.domain.Album
 import org.moire.ultrasonic.domain.Artist
 import org.moire.ultrasonic.domain.Track
@@ -27,6 +28,8 @@ import org.moire.ultrasonic.service.DownloadState.Companion.isFinalState
 import org.moire.ultrasonic.subsonic.ImageLoaderProvider
 import org.moire.ultrasonic.util.FileUtil
 import org.moire.ultrasonic.util.FileUtil.copyWithProgress
+import org.moire.ultrasonic.util.FileUtil.getCompleteFile
+import org.moire.ultrasonic.util.FileUtil.getPinnedFile
 import org.moire.ultrasonic.util.Settings
 import org.moire.ultrasonic.util.Storage
 import org.moire.ultrasonic.util.Util
@@ -59,6 +62,7 @@ class DownloadTask(
     private fun checkIfExists(): Boolean {
         if (Storage.isPathExists(downloadTrack.pinnedFile)) {
             Timber.i("%s already exists. Skipping.", downloadTrack.pinnedFile)
+            downloadTrack.track.cacheLocalMedia()
             setState(DownloadState.PINNED, null)
             return true
         }
@@ -77,6 +81,8 @@ class DownloadTask(
                     downloadTrack.completeFile
                 )
             }
+
+            downloadTrack.track.cacheLocalMedia()
 
             // Hidden feature: If track is toggled between pinned/saved, refresh the metadata..
             try {
@@ -148,12 +154,6 @@ class DownloadTask(
     }
 
     private fun afterDownload() {
-        try {
-            downloadTrack.track.cacheMetadataAndArtwork()
-        } catch (ignore: Exception) {
-            Timber.w(ignore)
-        }
-
         if (downloadTrack.pinned) {
             Storage.rename(
                 downloadTrack.partialFile,
@@ -169,6 +169,15 @@ class DownloadTask(
             )
             Timber.i("Renamed file to ${downloadTrack.completeFile}")
             setState(DownloadState.DONE, null)
+        }
+
+        // The local catalog is required for offline playback, unlike the best-effort remote
+        // metadata and artwork cache below. Write it only after the file has been finalized.
+        downloadTrack.track.cacheLocalMedia()
+        try {
+            downloadTrack.track.cacheMetadataAndArtwork()
+        } catch (ignore: Exception) {
+            Timber.w(ignore)
         }
     }
 
@@ -262,7 +271,6 @@ class DownloadTask(
 
         // Now cache the track data
         offlineDB.trackDao().insert(this)
-
         // Download the largest size that we can display in the UI
         imageLoaderProvider.executeOn { imageLoader ->
             imageLoader.downloadCoverArt(this@cacheMetadataAndArtwork)
@@ -270,6 +278,22 @@ class DownloadTask(
             directArtist?.let { imageLoader.cacheArtistPicture(it) }
             compilationArtist?.let { imageLoader.cacheArtistPicture(it) }
         }
+    }
+
+    private fun Track.cacheLocalMedia() {
+        val localPath = when {
+            Storage.isPathExists(getPinnedFile()) -> getPinnedFile()
+            Storage.isPathExists(getCompleteFile()) -> getCompleteFile()
+            else -> return
+        }
+        activeServerProvider.offlineMetaDatabase.localMediaCatalogDao().upsert(
+            toLocalMediaCatalogEntry(
+                sourceServerId = serverId.takeIf { it > 0 }
+                    ?: ActiveServerProvider.getActiveServerId(),
+                localPath = localPath,
+                pinned = localPath == getPinnedFile()
+            )
+        )
     }
 
     private fun cacheArtist(
