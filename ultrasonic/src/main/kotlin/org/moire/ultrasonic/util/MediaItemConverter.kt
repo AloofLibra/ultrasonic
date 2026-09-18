@@ -59,12 +59,15 @@ object MediaItemConverter {
  */
 @Suppress("LongMethod")
 fun Track.toMediaItem(mediaId: String = id): MediaItem {
-    // Check Cache
-    val cachedItem = MediaItemConverter.mediaItemCache[mediaId]?.get()
+    // Catalog-backed offline tracks carry their exact local location in path. Keep generated
+    // paths as the fallback for online and legacy tracks.
+    val localPath = path?.takeIf(Storage::isPathExists)
+    val cacheKey = mediaCacheKey(mediaId, serverId, localPath)
+    val cachedItem = MediaItemConverter.mediaItemCache[cacheKey]?.get()
     if (cachedItem != null) return cachedItem
 
     // No cache hit, generate it
-    val filePath = FileUtil.getSongFile(this)
+    val filePath = localPath ?: FileUtil.getSongFile(this)
     val bitrate = Settings.maxBitRate
     val uri = "$id|$bitrate|$filePath"
 
@@ -133,8 +136,8 @@ fun Track.toMediaItem(mediaId: String = id): MediaItem {
     val item = mediaItem.buildUpon().setMediaMetadata(metadataBuilder.build()).build()
 
     // Add MediaItem and Track to the cache
-    MediaItemConverter.addToCache(mediaId, item)
-    MediaItemConverter.addToCache(mediaId, this)
+    MediaItemConverter.addToCache(cacheKey, item)
+    MediaItemConverter.addToCache(cacheKey, this)
 
     return item
 }
@@ -149,8 +152,9 @@ fun MediaItem.getTrackId(): String = mediaId
  */
 fun MediaItem.setStarred(starred: Boolean) {
     mediaMetadata.extras?.putBoolean("starred", starred)
-    MediaItemConverter.trackCache[mediaId]?.clear()
-    MediaItemConverter.mediaItemCache[mediaId]?.clear()
+    val cacheKey = cacheKey()
+    MediaItemConverter.trackCache[cacheKey]?.clear()
+    MediaItemConverter.mediaItemCache[cacheKey]?.clear()
 }
 
 /**
@@ -158,8 +162,9 @@ fun MediaItem.setStarred(starred: Boolean) {
  */
 fun MediaItem.setRating(rating: Int) {
     mediaMetadata.extras?.putInt("userRating", rating)
-    MediaItemConverter.trackCache[mediaId]?.clear()
-    MediaItemConverter.mediaItemCache[mediaId]?.clear()
+    val cacheKey = cacheKey()
+    MediaItemConverter.trackCache[cacheKey]?.clear()
+    MediaItemConverter.mediaItemCache[cacheKey]?.clear()
 }
 
 /**
@@ -167,8 +172,10 @@ fun MediaItem.setRating(rating: Int) {
  */
 @Suppress("ComplexMethod", "LongMethod")
 fun MediaItem.toTrack(cacheResult: Boolean = true): Track {
+    val serverId = mediaMetadata.extras?.getInt("serverId") ?: -1
+    val cacheKey = cacheKey(serverId)
     // Check Cache
-    val cachedTrack = MediaItemConverter.trackCache[mediaId]?.get()
+    val cachedTrack = MediaItemConverter.trackCache[cacheKey]?.get()
     if (cachedTrack != null) return cachedTrack
 
     // No cache hit, generate it
@@ -177,7 +184,7 @@ fun MediaItem.toTrack(cacheResult: Boolean = true): Track {
 
     val track = Track(
         mediaId,
-        mediaMetadata.extras?.getInt("serverId") ?: -1,
+        serverId,
         mediaMetadata.extras?.getString("parent"),
         !(mediaMetadata.isPlayable ?: true),
         mediaMetadata.title as String?,
@@ -227,12 +234,23 @@ fun MediaItem.toTrack(cacheResult: Boolean = true): Track {
 
     if (cacheResult) {
         // Add MediaItem and Track to the cache
-        MediaItemConverter.addToCache(mediaId, track)
-        MediaItemConverter.addToCache(mediaId, this)
+        MediaItemConverter.addToCache(cacheKey, track)
+        MediaItemConverter.addToCache(cacheKey, this)
     }
 
     return track
 }
+
+private fun mediaCacheKey(mediaId: String, serverId: Int, localPath: String? = null): String =
+    "$serverId:$mediaId:${localPath.orEmpty()}"
+
+private fun MediaItem.cacheKey(
+    serverId: Int = mediaMetadata.extras?.getInt("serverId") ?: -1
+): String = mediaCacheKey(
+    mediaId,
+    serverId,
+    mediaMetadata.extras?.getString("path")?.takeIf(Storage::isPathExists)
+)
 
 private fun safeParseDate(created: String?): Date? = if (created != null) {
     try {

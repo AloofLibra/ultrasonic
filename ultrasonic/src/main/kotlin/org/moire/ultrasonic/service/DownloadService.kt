@@ -34,6 +34,8 @@ import org.koin.core.component.inject
 import org.koin.java.KoinJavaComponent.inject
 import org.moire.ultrasonic.R
 import org.moire.ultrasonic.app.UApp
+import org.moire.ultrasonic.data.ActiveServerProvider
+import org.moire.ultrasonic.data.toLocalMediaCatalogEntry
 import org.moire.ultrasonic.domain.Track
 import org.moire.ultrasonic.service.DownloadState.Companion.isFinalState
 import org.moire.ultrasonic.util.CacheCleaner
@@ -372,6 +374,12 @@ class DownloadService :
                         null
                     }
                 }
+                val localPath = when {
+                    Storage.isPathExists(track.getPinnedFile()) -> track.getPinnedFile()
+                    Storage.isPathExists(track.getCompleteFile()) -> track.getCompleteFile()
+                    else -> null
+                }
+                localPath?.let { updateLocalMediaCatalog(track, it) }
                 track
             }
 
@@ -407,12 +415,30 @@ class DownloadService :
                 cancelDownload(track)
 
                 Storage.delete(track.getPartialFile())
-                Storage.delete(track.getCompleteFile())
-                Storage.delete(track.getPinnedFile())
+                // A legacy filename can be shared by catalog rows from different servers.
+                // Delete the catalog record first and only remove a completed file when it has no owners.
+                val catalog = inject<ActiveServerProvider>(ActiveServerProvider::class.java)
+                    .value.offlineMetaDatabase.localMediaCatalogDao()
+                val sourceServerId = if (track.serverId > 0) {
+                    track.serverId
+                } else {
+                    ActiveServerProvider.getActiveServerId()
+                }
+                val catalogEntry = catalog.get(sourceServerId, track.id)
+                val pathsToDelete = if (catalogEntry != null) {
+                    listOf(catalogEntry.localPath)
+                } else {
+                    // Downloads created before the catalog may still need the legacy lookup.
+                    listOf(track.getCompleteFile(), track.getPinnedFile())
+                }
+                catalog.delete(sourceServerId, track.id)
+                pathsToDelete.distinct().forEach { path ->
+                    if (catalog.referencesToPath(path) == 0) Storage.delete(path)
+                }
                 postState(track, DownloadState.IDLE)
                 val cacheCleaner: CacheCleaner by inject(CacheCleaner::class.java)
                 cacheCleaner.cleanDatabaseSelective(track)
-                Util.scanMedia(track.getPinnedFile())
+                pathsToDelete.forEach(Util::scanMedia)
             }
         }
 
@@ -456,8 +482,28 @@ class DownloadService :
                     // Play console has revealed a crash when for some reason both files exist
                     Storage.delete(file.path)
                 }
+                if (Storage.isPathExists(track.getCompleteFile())) {
+                    updateLocalMediaCatalog(track, track.getCompleteFile())
+                }
                 postState(track, DownloadState.DONE)
             }
+        }
+
+        private fun updateLocalMediaCatalog(track: Track, localPath: String) {
+            val sourceServerId = if (track.serverId > 0) {
+                track.serverId
+            } else {
+                ActiveServerProvider.getActiveServerId()
+            }
+            inject<ActiveServerProvider>(ActiveServerProvider::class.java)
+                .value.offlineMetaDatabase.localMediaCatalogDao()
+                .upsert(
+                    track.toLocalMediaCatalogEntry(
+                        sourceServerId = sourceServerId,
+                        localPath = localPath,
+                        pinned = localPath == track.getPinnedFile()
+                    )
+                )
         }
 
         @Suppress("ReturnCount")

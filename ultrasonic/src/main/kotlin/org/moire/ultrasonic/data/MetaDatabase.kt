@@ -33,7 +33,8 @@ import org.moire.ultrasonic.domain.Track
         Album::class,
         Track::class,
         Index::class,
-        MusicFolder::class
+        MusicFolder::class,
+        LocalMediaCatalogEntry::class
     ],
     autoMigrations = [
         AutoMigration(
@@ -42,7 +43,7 @@ import org.moire.ultrasonic.domain.Track
         )
     ],
     exportSchema = true,
-    version = 3
+    version = 4
 )
 @TypeConverters(Converters::class)
 abstract class MetaDatabase : RoomDatabase() {
@@ -55,6 +56,8 @@ abstract class MetaDatabase : RoomDatabase() {
     abstract fun musicFoldersDao(): MusicFoldersDao
 
     abstract fun indexDao(): IndexDao
+
+    abstract fun localMediaCatalogDao(): LocalMediaCatalogDao
 }
 
 class Converters {
@@ -86,6 +89,23 @@ val META_MIGRATION_2_3: Migration = object : Migration(2, 3) {
         )
         db.execSQL(
             "CREATE TABLE IF NOT EXISTS `tracks` (`id` TEXT NOT NULL, `serverId` INTEGER NOT NULL DEFAULT -1, `parent` TEXT, `isDirectory` INTEGER NOT NULL, `title` TEXT, `album` TEXT, `albumId` TEXT, `artist` TEXT, `artistId` TEXT, `track` INTEGER, `year` INTEGER, `genre` TEXT, `contentType` TEXT, `suffix` TEXT, `transcodedContentType` TEXT, `transcodedSuffix` TEXT, `coverArt` TEXT, `size` INTEGER, `songCount` INTEGER, `duration` INTEGER, `bitRate` INTEGER, `path` TEXT, `isVideo` INTEGER NOT NULL, `starred` INTEGER NOT NULL, `discNumber` INTEGER, `type` TEXT, `created` INTEGER, `closeness` INTEGER NOT NULL, `bookmarkPosition` INTEGER NOT NULL, `userRating` INTEGER, `averageRating` REAL, `name` TEXT, PRIMARY KEY(`id`, `serverId`))"
+        )
+    }
+}
+
+val META_MIGRATION_3_4: Migration = object : Migration(3, 4) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `local_media_catalog` (`sourceServerId` INTEGER NOT NULL, `remoteTrackId` TEXT NOT NULL, `localPath` TEXT NOT NULL, `complete` INTEGER NOT NULL, `pinned` INTEGER NOT NULL, `title` TEXT, `artist` TEXT, `artistId` TEXT, `album` TEXT, `albumId` TEXT, `genre` TEXT, `trackNumber` INTEGER, `discNumber` INTEGER, `duration` INTEGER, `coverArt` TEXT, `artistSort` TEXT NOT NULL, `albumSort` TEXT NOT NULL, `titleSort` TEXT NOT NULL, `genreSort` TEXT NOT NULL, `lastReconciledAt` INTEGER NOT NULL, PRIMARY KEY(`sourceServerId`, `remoteTrackId`))"
+        )
+        db.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_local_media_catalog_localPath` ON `local_media_catalog` (`localPath`)"
+        )
+        db.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_local_media_catalog_artistSort_albumSort_titleSort` ON `local_media_catalog` (`artistSort`, `albumSort`, `titleSort`)"
+        )
+        db.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_local_media_catalog_genreSort` ON `local_media_catalog` (`genreSort`)"
         )
     }
 }

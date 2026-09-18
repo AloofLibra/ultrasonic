@@ -20,6 +20,9 @@ interface TrackDao : GenericDao<Track> {
     @Query("SELECT * FROM tracks")
     fun get(): List<Track>
 
+    @Query("SELECT * FROM tracks WHERE id = :id AND serverId = :serverId LIMIT 1")
+    fun byRef(serverId: Int, id: String): Track?
+
     /**
      * Get tracks by album
      */

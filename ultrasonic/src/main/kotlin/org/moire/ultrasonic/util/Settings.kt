@@ -203,6 +203,11 @@ object Settings {
 
     var activeServer by IntSetting(getKey(R.string.setting_key_server_instance), -1)
 
+    // Version 4 creates the local media catalog from the legacy metadata cache. This records
+    // that the one-time filesystem reconciliation completed successfully.
+    var localMediaCatalogLegacyDownloadsReconciled
+        by BooleanSetting("local_media_catalog_legacy_downloads_reconciled", false)
+
     var serverScaling by BooleanSetting(getKey(R.string.setting_key_server_scaling), false)
 
     var firstRunExecuted by BooleanSetting(getKey(R.string.setting_key_first_run_executed), false)

@@ -24,7 +24,9 @@ import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 import org.moire.ultrasonic.api.subsonic.models.AlbumListType
 import org.moire.ultrasonic.data.ActiveServerProvider
+import org.moire.ultrasonic.data.LocalMediaCatalogEntry
 import org.moire.ultrasonic.data.MetaDatabase
+import org.moire.ultrasonic.data.toLocalMediaCatalogEntry
 import org.moire.ultrasonic.domain.Album
 import org.moire.ultrasonic.domain.Artist
 import org.moire.ultrasonic.domain.ArtistOrIndex
@@ -47,6 +49,9 @@ import org.moire.ultrasonic.util.AbstractFile
 import org.moire.ultrasonic.util.Constants
 import org.moire.ultrasonic.util.EntryByDiscAndTrackComparator
 import org.moire.ultrasonic.util.FileUtil
+import org.moire.ultrasonic.util.FileUtil.getCompleteFile
+import org.moire.ultrasonic.util.FileUtil.getPinnedFile
+import org.moire.ultrasonic.util.Settings
 import org.moire.ultrasonic.util.Storage
 import org.moire.ultrasonic.util.Util.safeClose
 import timber.log.Timber
@@ -63,6 +68,12 @@ class OfflineMusicService :
     private var cachedArtists = metaDatabase.artistDao()
     private var cachedAlbums = metaDatabase.albumDao()
     private var cachedTracks = metaDatabase.trackDao()
+
+    init {
+        if (!Settings.localMediaCatalogLegacyDownloadsReconciled) {
+            reconcileLegacyDownloads()
+        }
+    }
 
     override fun getIndexes(musicFolderId: String?, refresh: Boolean): List<Index> {
         val indexes: MutableList<Index> = ArrayList()
@@ -138,6 +149,21 @@ class OfflineMusicService :
     }
 
     override fun search(criteria: SearchCriteria): SearchResult {
+        // The catalog is the authoritative offline index. This avoids walking the entire download
+        // tree (and opening media files) for every keystroke.
+        val query = criteria.query.orEmpty().trim().lowercase(Locale.ROOT)
+        if (query.isNotEmpty()) {
+            val songs = metaDatabase.localMediaCatalogDao().search(query).map(::catalogTrack)
+            val artists = cachedArtists.get().filter {
+                it.name?.lowercase(Locale.ROOT)?.contains(query) ==
+                    true
+            }
+            val albums = cachedAlbums.get().filter {
+                it.title?.lowercase(Locale.ROOT)?.contains(query) == true ||
+                    it.artist?.lowercase(Locale.ROOT)?.contains(query) == true
+            }
+            return SearchResult(artists, albums, songs)
+        }
         val artists: MutableList<ArtistOrIndex> = ArrayList()
         val albums: MutableList<Album> = ArrayList()
         val songs: MutableList<Track> = ArrayList()
@@ -270,19 +296,8 @@ class OfflineMusicService :
     }
 
     override fun getRandomSongs(size: Int): MusicDirectory {
-        val root = FileUtil.musicDirectory
-        val children: MutableList<AbstractFile> = LinkedList()
-        listFilesRecursively(root, children)
         val result = MusicDirectory()
-        if (children.isEmpty()) {
-            return result
-        }
-        children.shuffle()
-        val finalSize: Int = children.size.coerceAtMost(size)
-        for (i in 0 until finalSize) {
-            val file = children[i % children.size]
-            result.add(createEntry(file, getName(file.name, file.isDirectory)))
-        }
+        result.addAll(metaDatabase.localMediaCatalogDao().random(size).map(::catalogTrack))
         return result
     }
 
@@ -375,7 +390,7 @@ class OfflineMusicService :
 
     @Throws(Exception::class)
     override fun getGenres(refresh: Boolean): List<Genre> {
-        val genres = cachedAlbums.getGenres()
+        val genres = metaDatabase.localMediaCatalogDao().genres()
         return genres.map { Genre(it, it) }
     }
 
@@ -506,6 +521,54 @@ class OfflineMusicService :
     @Throws(OfflineException::class)
     override fun getPodcastsChannels(refresh: Boolean): List<PodcastsChannel> =
         throw OfflineException("getPodcastsChannels isn't available in offline mode")
+
+    private fun catalogTrack(entry: LocalMediaCatalogEntry): Track =
+        // The catalog owns the physical location. Metadata cache rows retain the remote path,
+        // which is not suitable for locating a downloaded file after a restart.
+        cachedTracks.byRef(entry.sourceServerId, entry.remoteTrackId)?.copy(
+            path = entry.localPath
+        ) ?: Track(
+            id = entry.remoteTrackId,
+            serverId = entry.sourceServerId,
+            title = entry.title,
+            artist = entry.artist,
+            artistId = entry.artistId,
+            album = entry.album,
+            albumId = entry.albumId,
+            genre = entry.genre,
+            track = entry.trackNumber,
+            discNumber = entry.discNumber,
+            duration = entry.duration,
+            coverArt = entry.coverArt,
+            path = entry.localPath
+        )
+
+    /**
+     * Version 4 introduces the catalog after downloads have already existed for years. Rebuild
+     * rows from the legacy metadata cache when its corresponding file is still present.
+     */
+    private fun reconcileLegacyDownloads() {
+        val catalog = metaDatabase.localMediaCatalogDao()
+        cachedTracks.get().forEach { track ->
+            val localPath = when {
+                Storage.isPathExists(track.getPinnedFile()) -> track.getPinnedFile()
+                Storage.isPathExists(track.getCompleteFile()) -> track.getCompleteFile()
+                else -> return@forEach
+            }
+            catalog.upsert(
+                track.toLocalMediaCatalogEntry(
+                    sourceServerId = if (track.serverId > 0) {
+                        track.serverId
+                    } else {
+                        ActiveServerProvider.getActiveServerId()
+                    },
+                    localPath = localPath,
+                    pinned = localPath == track.getPinnedFile()
+                )
+            )
+        }
+        Settings.localMediaCatalogLegacyDownloadsReconciled = true
+    }
 
     private fun getName(fileName: String, isDirectory: Boolean): String? {
         if (isDirectory) {
