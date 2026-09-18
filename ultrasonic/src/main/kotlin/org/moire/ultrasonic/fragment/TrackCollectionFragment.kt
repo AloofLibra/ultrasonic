@@ -520,7 +520,7 @@ open class TrackCollectionFragment(initialOrder: SortOrder? = null) :
         setTitle(this@TrackCollectionFragment, id)
     }
 
-    @Suppress("LongMethod")
+    @Suppress("LongMethod", "CyclomaticComplexMethod")
     override fun getLiveData(
         refresh: Boolean,
         append: Boolean
@@ -543,45 +543,47 @@ open class TrackCollectionFragment(initialOrder: SortOrder? = null) :
         val offset = navArgs.offset
         val refresh2 = navArgs.refresh || refresh
 
-        listModel.viewModelScope.launch(
-            toastingExceptionHandler()
-        ) {
-            swipeRefresh?.isRefreshing = true
+        if (refresh || append || listModel.currentList.value == null) {
+            listModel.viewModelScope.launch(
+                toastingExceptionHandler()
+            ) {
+                swipeRefresh?.isRefreshing = true
 
-            if (playlistId != null) {
-                setTitle(playlistName!!)
-                listModel.getPlaylist(playlistId, playlistName)
-            } else if (podcastChannelId != null) {
-                setTitle(getString(R.string.podcasts_label))
-                listModel.getPodcastEpisodes(podcastChannelId)
-            } else if (shareId != null) {
-                setTitle(shareName)
-                listModel.getShare(shareId)
-            } else if (genreName != null) {
-                setTitle(genreName)
-                listModel.getSongsForGenre(genreName, size, offset, append)
-            } else if (getStarredTracks) {
-                setTitle(getString(R.string.main_songs_starred))
-                listModel.getStarred()
-            } else if (getVideos) {
-                setTitle(R.string.main_videos)
-                listModel.getVideos(refresh2)
-            } else if (id == null || getRandomTracks) {
-                // There seems to be a bug in ViewPager when resuming the Activity that sub-fragments
-                // arguments are empty. If we have no id, just show some random tracks
-                setTitle(R.string.main_songs_random)
-                listModel.getRandom(size, append)
-            } else {
-                setTitle(name)
-
-                if (isAlbum && ActiveServerProvider.shouldUseId3Tags()) {
-                    listModel.getAlbum(refresh2, id, name)
+                if (playlistId != null) {
+                    setTitle(playlistName!!)
+                    listModel.getPlaylist(playlistId, playlistName)
+                } else if (podcastChannelId != null) {
+                    setTitle(getString(R.string.podcasts_label))
+                    listModel.getPodcastEpisodes(podcastChannelId)
+                } else if (shareId != null) {
+                    setTitle(shareName)
+                    listModel.getShare(shareId)
+                } else if (genreName != null) {
+                    setTitle(genreName)
+                    listModel.getSongsForGenre(genreName, size, offset, append)
+                } else if (getStarredTracks) {
+                    setTitle(getString(R.string.main_songs_starred))
+                    listModel.getStarred()
+                } else if (getVideos) {
+                    setTitle(R.string.main_videos)
+                    listModel.getVideos(refresh2)
+                } else if (id == null || getRandomTracks) {
+                    // There seems to be a bug in ViewPager when resuming the Activity that sub-fragments
+                    // arguments are empty. If we have no id, just show some random tracks
+                    setTitle(R.string.main_songs_random)
+                    listModel.getRandom(size, append)
                 } else {
-                    listModel.getMusicDirectory(refresh2, id, name)
-                }
-            }
+                    setTitle(name)
 
-            swipeRefresh?.isRefreshing = false
+                    if (isAlbum && ActiveServerProvider.shouldUseId3Tags()) {
+                        listModel.getAlbum(refresh2, id, name)
+                    } else {
+                        listModel.getMusicDirectory(refresh2, id, name)
+                    }
+                }
+
+                swipeRefresh?.isRefreshing = false
+            }
         }
         return listModel.currentList
     }
