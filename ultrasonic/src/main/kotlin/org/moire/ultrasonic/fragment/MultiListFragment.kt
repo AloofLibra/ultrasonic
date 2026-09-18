@@ -125,8 +125,9 @@ abstract class MultiListFragment<T : Identifiable> :
             listModel.refresh(swipeRefresh!!)
         }
 
-        // Populate the LiveData. This starts an API request in most cases
-        liveDataItems = getLiveData(refreshOnCreation)
+        // Populate the LiveData. Skip the fetch on config changes (e.g. rotation) when data
+        // is already in the ViewModel — the sticky LiveData value will re-deliver it.
+        liveDataItems = getLiveData(refreshOnCreation && savedInstanceState == null)
 
         // Link view to display text if the list is empty
         emptyView = view.findViewById(emptyViewId)
