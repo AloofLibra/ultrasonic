@@ -8,6 +8,10 @@
 package org.moire.ultrasonic.data
 
 import androidx.room.Room
+import java.io.IOException
+import java.net.ConnectException
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -34,12 +38,106 @@ class ActiveServerProvider(private val repository: ServerSettingDao) :
     private var cachedDatabase: MetaDatabase? = null
     private var cachedServerId: Int? = null
 
-    /**
-     * Get the settings of the current Active Server
-     * @return The Active Server Settings
-     */
-    @JvmOverloads
-    fun getActiveServer(serverId: Int = getActiveServerId()): ServerSetting {
+    @Volatile private var automaticOfflineReason: LibraryAccessState.AutomaticOfflineReason? = null
+
+    init {
+        accessState = LibraryAccessState(Settings.activeServer, Settings.explicitOffline)
+    }
+
+    fun getLibraryAccessState(): LibraryAccessState = accessState
+
+    // Selects manual offline mode without replacing the user's selected server.
+    fun setExplicitOffline(enabled: Boolean) {
+        val old = accessState
+        if (old.explicitOffline == enabled) return
+        Settings.explicitOffline = enabled
+        publishAccessState(
+            old.copy(explicitOffline = enabled, automaticOfflineReason = automaticOfflineReason)
+        )
+    }
+
+    // Called only for transport failures; auth and API failures must remain visible to the user.
+    fun enterAutomaticOffline(reason: LibraryAccessState.AutomaticOfflineReason) {
+        if (accessState.explicitOffline || automaticOfflineReason == reason) return
+        automaticOfflineReason = reason
+        publishAccessState(accessState.copy(automaticOfflineReason = reason))
+    }
+
+    fun restoreOnline() {
+        if (automaticOfflineReason == null) return
+        automaticOfflineReason = null
+        publishAccessState(accessState.copy(automaticOfflineReason = null))
+    }
+
+    // Converts only transport failures into automatic offline mode. HTTP and Subsonic API errors
+    // deliberately do not match this list: credentials and server-side errors need to be shown,
+    // not hidden behind offline browsing.
+    fun reportNetworkFailure(error: Throwable, playback: Boolean = false) {
+        if (accessState.explicitOffline || accessState.selectedServerId < 1) return
+        val reason = when {
+            error.causeChain().any { it is UnknownHostException } ->
+                LibraryAccessState.AutomaticOfflineReason.DNS
+
+            error.causeChain().any { it is SocketTimeoutException } ->
+                LibraryAccessState.AutomaticOfflineReason.TIMEOUT
+
+            error.causeChain().any { it is ConnectException } ->
+                LibraryAccessState.AutomaticOfflineReason.NO_CONNECTIVITY
+
+            // Retrofit represents transport errors as IOExceptions, while HTTP responses and
+            // Subsonic API errors use their own exception types.
+            error.causeChain().any { it is IOException } ->
+                if (playback) {
+                    LibraryAccessState.AutomaticOfflineReason.PLAYBACK_NETWORK_ERROR
+                } else {
+                    LibraryAccessState.AutomaticOfflineReason.IO
+                }
+
+            else -> null
+        }
+        reason?.let { automaticOfflineReason ->
+            // activeServerChanging is synchronous and its subscribers interact with Media3.
+            // Network callers commonly run on Dispatchers.IO, so move the whole transition to
+            // the main thread before publishing it.
+            launch {
+                withContext(Dispatchers.Main) {
+                    enterAutomaticOffline(automaticOfflineReason)
+                }
+            }
+        }
+    }
+
+    private fun Throwable.causeChain(): Sequence<Throwable> = sequence {
+        var current: Throwable? = this@causeChain
+        val seen = HashSet<Throwable>()
+        while (current != null && seen.add(current)) {
+            yield(current)
+            current = current.cause
+        }
+    }
+
+    private fun publishAccessState(newState: LibraryAccessState) {
+        val oldState = accessState
+        if (oldState == newState) return
+        // This event describes the server consumers are leaving. On reconnect the saved
+        // selection is already the online server, but the old effective server is Offline.
+        // Publishing the selection here makes MediaPlayerManager mistake reconnecting for a
+        // server switch and purge its queue of tracks that are not marked as downloads.
+        RxBus.activeServerChangingPublisher.onNext(oldState.effectiveServerId)
+        accessState = newState
+        resetMusicService()
+        RxBus.libraryAccessStateChangedPublisher.onNext(newState)
+        // Consumers receive the effective server. The selected server ID remains available
+        // through getSelectedServerId() while offline.
+        RxBus.activeServerChangedPublisher.onNext(getActiveServer())
+    }
+
+    // Effective server for UI and service capability checks.
+    fun getActiveServer(): ServerSetting =
+        if (isOffline()) OFFLINE_DB else getActiveServer(getSelectedServerId())
+
+    // Settings for a concrete server, irrespective of the current access state.
+    fun getActiveServer(serverId: Int): ServerSetting {
         if (serverId > OFFLINE_DB_ID) {
             if (cachedServer != null && cachedServer!!.id == serverId) return cachedServer!!
 
@@ -59,8 +157,8 @@ class ActiveServerProvider(private val repository: ServerSettingDao) :
                 return cachedServer!!
             }
 
-            // Fallback to Offline
-            setActiveServerById(OFFLINE_DB_ID)
+            // A deleted server has no meaningful online state to preserve.
+            clearSelectedServer()
         }
 
         return OFFLINE_DB
@@ -109,40 +207,73 @@ class ActiveServerProvider(private val repository: ServerSettingDao) :
      * @param serverId: The id of the desired server
      */
     fun setActiveServerById(serverId: Int) {
-        val oldServerId = Settings.activeServer
-        if (oldServerId == serverId) return
-
-        // Notify components about the change before actually resetting the MusicService
-        // so they can react by e.g. stopping playback on the old server
-        RxBus.activeServerChangingPublisher.onNext(oldServerId)
+        if (serverId == OFFLINE_DB_ID) {
+            setExplicitOffline(true)
+            return
+        }
+        val oldState = accessState
+        if (oldState.selectedServerId == serverId && !oldState.explicitOffline &&
+            oldState.automaticOfflineReason == null
+        ) {
+            return
+        }
 
         // Use a coroutine to post the server change to the end of the message queue
         launch {
             withContext(Dispatchers.Main) {
                 Settings.activeServer = serverId
-                resetMusicService()
-
-                RxBus.activeServerChangedPublisher.onNext(getActiveServer(serverId))
+                Settings.explicitOffline = false
+                automaticOfflineReason = null
+                publishAccessState(LibraryAccessState(serverId))
                 Timber.i("setActiveServerById done, new id: %s", serverId)
+            }
+        }
+    }
+
+    /** Clears a deleted selected server; unlike manual offline mode, there is nothing to restore. */
+    fun clearSelectedServer() {
+        launch {
+            withContext(Dispatchers.Main) {
+                if (accessState.selectedServerId == OFFLINE_DB_ID &&
+                    accessState.explicitOffline
+                ) {
+                    return@withContext
+                }
+                Settings.activeServer = OFFLINE_DB_ID
+                Settings.explicitOffline = true
+                automaticOfflineReason = null
+                publishAccessState(LibraryAccessState(OFFLINE_DB_ID, explicitOffline = true))
             }
         }
     }
 
     @Synchronized
     fun getActiveMetaDatabase(): MetaDatabase {
-        val activeServer = getActiveServerId()
+        if (isOffline()) return offlineMetaDatabase
 
-        if (activeServer == cachedServerId && cachedDatabase != null) {
+        return getSelectedMetaDatabase()
+    }
+
+    /**
+     * Metadata for the server selected by the user, even if it is temporarily unreachable.
+     * Background work that belongs to that server (for example a completed download) must use
+     * this rather than the effective, offline database.
+     */
+    @Synchronized
+    fun getSelectedMetaDatabase(): MetaDatabase {
+        val selectedServer = getSelectedServerId()
+
+        if (selectedServer == cachedServerId && cachedDatabase != null) {
             return cachedDatabase!!
         }
 
-        if (activeServer < 1) {
+        if (selectedServer < 1) {
             return offlineMetaDatabase
         }
 
-        Timber.i("Switching to new database, id:$activeServer")
-        cachedServerId = activeServer
-        cachedDatabase = initDatabase(activeServer)
+        Timber.i("Switching to new database, id:$selectedServer")
+        cachedServerId = selectedServer
+        cachedDatabase = initDatabase(selectedServer)
 
         return cachedDatabase!!
     }
@@ -243,12 +374,23 @@ class ActiveServerProvider(private val repository: ServerSettingDao) :
          * Queries if the Active Server is the "Offline" mode of Ultrasonic
          * @return True, if the "Offline" mode is selected
          */
-        fun isOffline(): Boolean = getActiveServerId() == OFFLINE_DB_ID
+        fun isOffline(): Boolean = accessState.isOffline
 
         /**
          * Queries the Id of the Active Server
          */
-        fun getActiveServerId(): Int = Settings.activeServer
+
+        // The server selected by the user; this is not the effective server while offline.
+        fun getSelectedServerId(): Int = Settings.activeServer
+
+        // Deprecated: use getSelectedServerId() when referring to the user's selected server.
+        // This name predates the separation between server selection and access state.
+        @Deprecated("Use getSelectedServerId()")
+        fun getActiveServerId(): Int = getSelectedServerId()
+
+        @Volatile
+        private var accessState =
+            LibraryAccessState(Settings.activeServer, Settings.explicitOffline)
 
         /**
          * Queries if Scrobbling is enabled

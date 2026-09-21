@@ -86,7 +86,7 @@ open class RESTMusicService(
         val response = API.getIndexes(musicFolderId, null).execute().throwOnFailure()
 
         return response.body()!!.indexes.toIndexList(
-            ActiveServerProvider.getActiveServerId(),
+            ActiveServerProvider.getSelectedServerId(),
             musicFolderId
         )
     }
@@ -597,7 +597,7 @@ open class RESTMusicService(
     }
 
     private val activeServerId: Int
-        get() = ActiveServerProvider.getActiveServerId()
+        get() = ActiveServerProvider.getSelectedServerId()
 
     init {
         // The client will notice if the minimum supported API version has changed

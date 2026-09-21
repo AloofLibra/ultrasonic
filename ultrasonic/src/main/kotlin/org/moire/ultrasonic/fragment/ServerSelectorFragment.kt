@@ -14,7 +14,6 @@ import org.koin.androidx.viewmodel.ext.android.viewModel
 import org.moire.ultrasonic.R
 import org.moire.ultrasonic.adapters.ServerRowAdapter
 import org.moire.ultrasonic.data.ActiveServerProvider
-import org.moire.ultrasonic.data.ActiveServerProvider.Companion.OFFLINE_DB_ID
 import org.moire.ultrasonic.data.ServerSetting
 import org.moire.ultrasonic.model.ServerSettingsModel
 import org.moire.ultrasonic.util.ErrorDialog
@@ -94,10 +93,10 @@ class ServerSelectorFragment : Fragment() {
                 dialog.dismiss()
 
                 // Get the id of the current active server
-                val activeServerId = ActiveServerProvider.getActiveServerId()
+                val activeServerId = ActiveServerProvider.getSelectedServerId()
 
                 // If the currently active server is deleted, go offline
-                if (id == activeServerId) activeServerProvider.setActiveServerById(OFFLINE_DB_ID)
+                if (id == activeServerId) activeServerProvider.clearSelectedServer()
 
                 serverSettingsModel.deleteItemById(id)
 

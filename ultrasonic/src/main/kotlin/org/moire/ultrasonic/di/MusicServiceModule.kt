@@ -27,7 +27,7 @@ internal const val OFFLINE_MUSIC_SERVICE = "OfflineMusicService"
 val musicServiceModule = module {
 
     single(named("ServerInstance")) {
-        return@single ActiveServerProvider.getActiveServerId()
+        return@single ActiveServerProvider.getSelectedServerId()
     }
 
     single(named("ServerID")) {

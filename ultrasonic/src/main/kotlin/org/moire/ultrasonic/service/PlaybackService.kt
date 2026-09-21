@@ -37,6 +37,7 @@ import java.util.Random
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import okhttp3.Credentials
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
@@ -55,8 +56,10 @@ import org.moire.ultrasonic.provider.UltrasonicAppWidgetProvider
 import org.moire.ultrasonic.service.MusicServiceFactory.getMusicService
 import org.moire.ultrasonic.util.Constants
 import org.moire.ultrasonic.util.Settings
+import org.moire.ultrasonic.util.Storage
 import org.moire.ultrasonic.util.Util
 import org.moire.ultrasonic.util.Util.stopForegroundRemoveNotification
+import org.moire.ultrasonic.util.toMediaItem
 import org.moire.ultrasonic.util.toTrack
 import timber.log.Timber
 
@@ -146,7 +149,9 @@ class PlaybackService :
     private fun initializeSessionAndPlayer() {
         if (isStarted) return
 
-        val desiredBackend = if (activeServerProvider.getActiveServer().jukeboxByDefault) {
+        val desiredBackend = if (!ActiveServerProvider.isOffline() &&
+            activeServerProvider.getActiveServer().jukeboxByDefault
+        ) {
             Timber.i("Jukebox enabled by default")
             MediaPlayerManager.PlayerBackend.JUKEBOX
         } else {
@@ -171,8 +176,16 @@ class PlaybackService :
 
         // Set a listener to update the API client when the active server has changed
         rxBusSubscription += RxBus.activeServerChangedObservable.subscribe {
-            // Recreate the player to ensure we use the correct OkHttpClient and settings
-            actualBackend?.let { updateBackend(it) }
+            val desiredBackend = if (!ActiveServerProvider.isOffline() &&
+                activeServerProvider.getActiveServer().jukeboxByDefault
+            ) {
+                MediaPlayerManager.PlayerBackend.JUKEBOX
+            } else {
+                MediaPlayerManager.PlayerBackend.LOCAL
+            }
+            // A transition to automatic offline normally keeps the LOCAL backend. Recreate it
+            // anyway so updateBackend can discard queued streams that are not downloaded.
+            updateBackend(desiredBackend)
             // Set the player wake mode
             (player as? ExoPlayer)?.setWakeMode(getWakeModeFlag())
         }
@@ -218,6 +231,52 @@ class PlaybackService :
 
     private fun updateBackend(newBackend: MediaPlayerManager.PlayerBackend) {
         Timber.i("Switching player backends")
+        val items = (0 until player.mediaItemCount).map(player::getMediaItemAt)
+        if (ActiveServerProvider.isOffline()) {
+            // Room rejects main-thread queries and this method is normally called from the
+            // main-thread server-change observable. Snapshot the queue here, filter it on IO,
+            // then return to the main thread for the Media3 operations.
+            launch {
+                val catalog = activeServerProvider.offlineMetaDatabase.localMediaCatalogDao()
+                val retainedItems = items.mapNotNull { item ->
+                    val track = item.toTrack()
+                    val serverId = if (track.serverId > 0) {
+                        track.serverId
+                    } else {
+                        ActiveServerProvider.getSelectedServerId()
+                    }
+                    catalog.get(serverId, track.id)?.let { entry ->
+                        if (entry.complete && Storage.isPathExists(entry.localPath)) {
+                            // Existing queue entries still contain a path generated while online.
+                            // Rebuild them so CachedDataSource receives the catalog's exact path.
+                            track.copy(path = entry.localPath).toMediaItem(item.mediaId)
+                        } else {
+                            null
+                        }
+                    }
+                }
+                withContext(Dispatchers.Main) {
+                    if (ActiveServerProvider.isOffline()) {
+                        replaceBackend(newBackend, items, retainedItems)
+                    }
+                }
+            }
+        } else {
+            replaceBackend(newBackend, items, items)
+        }
+    }
+
+    private fun replaceBackend(
+        newBackend: MediaPlayerManager.PlayerBackend,
+        items: List<MediaItem>,
+        retainedItems: List<MediaItem>
+    ) {
+        val currentIndex = player.currentMediaItemIndex.coerceAtLeast(0)
+        val currentPosition = player.currentPosition
+        val playWhenReady = player.playWhenReady
+        val repeatMode = player.repeatMode
+        val shuffleMode = player.shuffleModeEnabled
+
         // Remove old listeners
         player.removeListener(listener)
         player.release()
@@ -228,6 +287,29 @@ class PlaybackService :
         player.addListener(listener)
 
         mediaLibrarySession.player = player
+
+        if (retainedItems.isNotEmpty()) {
+            val oldCurrent = items.getOrNull(currentIndex)
+            val restoredCurrentIndex = retainedItems.indexOfFirst {
+                it.mediaId == oldCurrent?.mediaId &&
+                    it.mediaMetadata.extras?.getInt("serverId") ==
+                    oldCurrent.mediaMetadata.extras?.getInt("serverId")
+            }
+            val restoredIndex = restoredCurrentIndex.takeIf { it >= 0 } ?: 0
+            player.setMediaItems(
+                retainedItems,
+                restoredIndex,
+                if (restoredCurrentIndex >= 0) {
+                    currentPosition
+                } else {
+                    0
+                }
+            )
+            player.repeatMode = repeatMode
+            player.shuffleModeEnabled = shuffleMode
+            player.prepare()
+            player.playWhenReady = playWhenReady
+        }
 
         actualBackend = newBackend
     }

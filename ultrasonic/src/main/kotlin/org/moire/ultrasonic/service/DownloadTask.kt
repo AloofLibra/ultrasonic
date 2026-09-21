@@ -226,7 +226,7 @@ class DownloadTask(
     }
 
     private fun Track.cacheMetadataAndArtwork() {
-        val onlineDB = activeServerProvider.getActiveMetaDatabase()
+        val onlineDB = activeServerProvider.getSelectedMetaDatabase()
         val offlineDB = activeServerProvider.offlineMetaDatabase
 
         var artistId: String? = if (artistId.isNullOrEmpty()) null else artistId
@@ -289,7 +289,7 @@ class DownloadTask(
         activeServerProvider.offlineMetaDatabase.localMediaCatalogDao().upsert(
             toLocalMediaCatalogEntry(
                 sourceServerId = serverId.takeIf { it > 0 }
-                    ?: ActiveServerProvider.getActiveServerId(),
+                    ?: ActiveServerProvider.getSelectedServerId(),
                 localPath = localPath,
                 pinned = localPath == getPinnedFile()
             )

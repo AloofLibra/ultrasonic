@@ -422,7 +422,7 @@ class DownloadService :
                 val sourceServerId = if (track.serverId > 0) {
                     track.serverId
                 } else {
-                    ActiveServerProvider.getActiveServerId()
+                    ActiveServerProvider.getSelectedServerId()
                 }
                 val catalogEntry = catalog.get(sourceServerId, track.id)
                 val pathsToDelete = if (catalogEntry != null) {
@@ -493,7 +493,7 @@ class DownloadService :
             val sourceServerId = if (track.serverId > 0) {
                 track.serverId
             } else {
-                ActiveServerProvider.getActiveServerId()
+                ActiveServerProvider.getSelectedServerId()
             }
             inject<ActiveServerProvider>(ActiveServerProvider::class.java)
                 .value.offlineMetaDatabase.localMediaCatalogDao()

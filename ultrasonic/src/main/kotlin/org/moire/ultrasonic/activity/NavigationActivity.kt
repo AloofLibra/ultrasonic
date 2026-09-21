@@ -21,6 +21,7 @@ import android.view.MenuInflater
 import android.view.MenuItem
 import android.view.View
 import android.widget.ImageView
+import android.widget.TextView
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.widget.SearchView
 import androidx.appcompat.widget.Toolbar
@@ -46,6 +47,7 @@ import androidx.navigation.ui.setupWithNavController
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.navigation.NavigationView
 import io.reactivex.rxjava3.disposables.CompositeDisposable
+import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import org.koin.android.ext.android.inject
@@ -55,6 +57,7 @@ import org.moire.ultrasonic.NavigationGraphDirections
 import org.moire.ultrasonic.R
 import org.moire.ultrasonic.app.UApp
 import org.moire.ultrasonic.data.ActiveServerProvider
+import org.moire.ultrasonic.data.LibraryAccessState
 import org.moire.ultrasonic.data.ServerSettingDao
 import org.moire.ultrasonic.model.ServerSettingsModel
 import org.moire.ultrasonic.provider.SearchSuggestionProvider
@@ -97,6 +100,8 @@ class NavigationActivity : ScopeActivity() {
     private var selectServerButton: MaterialButton? = null
     private var selectServerDropdownImage: ImageView? = null
     private var headerBackgroundImage: ImageView? = null
+    private var automaticOfflineBanner: View? = null
+    private var automaticOfflineBannerText: TextView? = null
 
     // We store the last search string in this variable.
     // Seems a bit like a hack, is there a better way?
@@ -136,6 +141,11 @@ class NavigationActivity : ScopeActivity() {
         nowPlayingView = findViewById(R.id.now_playing_fragment)
         navigationView = findViewById(R.id.nav_view)
         drawerLayout = findViewById(R.id.drawer_layout)
+        automaticOfflineBanner = findViewById(R.id.automatic_offline_banner)
+        automaticOfflineBannerText = findViewById(R.id.automatic_offline_banner_text)
+        findViewById<MaterialButton>(R.id.automatic_offline_refresh).setOnClickListener {
+            retryAutomaticOfflineConnection()
+        }
 
         setupDrawerLayout(drawerLayout!!)
 
@@ -220,6 +230,10 @@ class NavigationActivity : ScopeActivity() {
             setMenuForServerCapabilities()
         }
 
+        rxBusSubscription +=
+            RxBus.libraryAccessStateChangedObservable.subscribe(::renderAccessState)
+        renderAccessState(activeServerProvider.getLibraryAccessState())
+
         serverRepository.liveServerCount().observe(this) { count ->
             cachedServerCount = count ?: 0
             updateNavigationHeaderForServer()
@@ -237,6 +251,28 @@ class NavigationActivity : ScopeActivity() {
             this,
             Lifecycle.State.RESUMED
         )
+    }
+
+    private fun renderAccessState(state: LibraryAccessState) {
+        val automaticFallback = state.automaticOfflineReason != null
+        automaticOfflineBanner?.visibility = if (automaticFallback) View.VISIBLE else View.GONE
+        if (automaticFallback) {
+            automaticOfflineBannerText?.setText(R.string.automatic_offline_banner)
+        }
+    }
+
+    private fun retryAutomaticOfflineConnection() {
+        if (activeServerProvider.getLibraryAccessState().automaticOfflineReason == null) return
+        // Make the selected online service available for this attempt. A transport failure will
+        // publish automatic-offline state again; API/auth failures intentionally do not.
+        activeServerProvider.restoreOnline()
+        lifecycleScope.launch(Dispatchers.IO) {
+            try {
+                MusicServiceFactory.getMusicService().ping()
+            } catch (error: IOException) {
+                activeServerProvider.reportNetworkFailure(error)
+            }
+        }
     }
 
     private val searchMenuProvider: MenuProvider = object : MenuProvider {

@@ -82,26 +82,24 @@ class AlbumListFragment(
         listModel.viewModelScope.launch(
             toastingExceptionHandler()
         ) {
-            swipeRefresh?.isRefreshing = true
-
-            if (navArgs.byArtist) {
-                listModel.getAlbumsOfArtist(
-                    refresh = refresh,
-                    id = navArgs.id!!,
-                    name = navArgs.title
-                )
-            } else if (orderType == SortOrder.BY_GENRE) {
-                fetchAlbumsByGenre(refresh, append, newSortOrderChosen)
-            } else {
-                listModel.getAlbums(
-                    albumListType = orderType?.mapToAlbumListType() ?: navArgs.type,
-                    size = navArgs.size,
-                    offset = navArgs.offset,
-                    append = append,
-                    refresh = refresh or append
-                )
+            listModel.withDelayedLoadingIndicator(swipeRefresh) {
+                if (navArgs.byArtist) {
+                    listModel.getAlbumsOfArtist(
+                        id = navArgs.id!!,
+                        name = navArgs.title
+                    )
+                } else if (orderType == SortOrder.BY_GENRE) {
+                    fetchAlbumsByGenre(refresh, append, newSortOrderChosen)
+                } else {
+                    listModel.getAlbums(
+                        albumListType = orderType?.mapToAlbumListType() ?: navArgs.type,
+                        size = navArgs.size,
+                        offset = navArgs.offset,
+                        append = append,
+                        refresh = refresh or append
+                    )
+                }
             }
-            swipeRefresh?.isRefreshing = false
         }
     }
 
