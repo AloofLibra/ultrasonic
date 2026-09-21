@@ -121,6 +121,8 @@
     <string name="main.artists_title">Artists</string>
     <string name="main.genres_title">Genres</string>
     <string name="main.offline">Offline</string>
+    <string name="automatic_offline_banner">Server is unavailable. Browsing downloaded media.</string>
+    <string name="automatic_offline_refresh">Refresh</string>
     <string name="main.setup_server">%s - Set up Server</string>
     <string name="main.songs_random">Random</string>
     <string name="main.songs_starred">Starred</string>

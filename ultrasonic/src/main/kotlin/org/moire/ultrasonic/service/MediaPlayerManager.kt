@@ -31,8 +31,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.koin.core.component.KoinComponent
+import org.koin.core.component.inject
 import org.moire.ultrasonic.R
 import org.moire.ultrasonic.app.UApp
+import org.moire.ultrasonic.data.ActiveServerProvider
 import org.moire.ultrasonic.data.ActiveServerProvider.Companion.OFFLINE_DB_ID
 import org.moire.ultrasonic.data.RatingUpdate
 import org.moire.ultrasonic.domain.Track
@@ -53,6 +55,10 @@ import timber.log.Timber
 private const val CONTROLLER_SWITCH_DELAY = 500L
 private const val VOLUME_DELTA = 0.05f
 
+internal fun isPlaybackConnectivityError(errorCode: Int): Boolean =
+    errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED ||
+        errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT
+
 /**
  * The Media Player Manager can forward commands to the Media3 controller as
  * well as switch between different player interfaces (local, remote, cast etc).
@@ -64,6 +70,7 @@ class MediaPlayerManager(
     private val playbackStateSerializer: PlaybackStateSerializer,
     private val externalStorageMonitor: ExternalStorageMonitor
 ) : KoinComponent {
+    private val activeServerProvider: ActiveServerProvider by inject()
 
     private var created = false
     var suggestedPlaylistName: String? = null
@@ -148,6 +155,11 @@ class MediaPlayerManager(
 
         override fun onPlayerError(error: PlaybackException) {
             Timber.w(error.toString())
+            // Media3 also wraps HTTP status and local-file failures in IOException. Only its
+            // explicit connectivity errors are evidence that the server is unreachable.
+            if (isPlaybackConnectivityError(error.errorCode)) {
+                activeServerProvider.reportNetworkFailure(error, playback = true)
+            }
             if (!isJukeboxEnabled) return
 
             mainScope.launch {

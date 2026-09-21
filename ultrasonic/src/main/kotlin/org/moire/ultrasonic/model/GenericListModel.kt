@@ -16,6 +16,8 @@ import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.viewModelScope
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.koin.core.component.KoinComponent
@@ -66,9 +68,33 @@ open class GenericListModel(application: Application) :
      */
     fun backgroundLoadFromServer(refresh: Boolean, swipe: SwipeRefreshLayout) {
         viewModelScope.launch {
-            swipe.isRefreshing = true
-            loadFromServer(refresh, swipe)
-            swipe.isRefreshing = false
+            withDelayedLoadingIndicator(swipe) {
+                loadFromServer(refresh, swipe)
+            }
+        }
+    }
+
+    /**
+     * Avoid showing a loading indicator for requests that complete quickly, such as Room reads.
+     * A pull-to-refresh gesture may already have made the indicator visible; this preserves that.
+     */
+    suspend fun <T> withDelayedLoadingIndicator(
+        swipe: SwipeRefreshLayout?,
+        block: suspend () -> T
+    ): T {
+        var indicatorJob: Job? = null
+        if (swipe != null && !swipe.isRefreshing) {
+            indicatorJob = viewModelScope.launch {
+                delay(LOADING_INDICATOR_DELAY_MS)
+                swipe.isRefreshing = true
+            }
+        }
+
+        return try {
+            block()
+        } finally {
+            indicatorJob?.cancel()
+            swipe?.isRefreshing = false
         }
     }
 
@@ -84,6 +110,9 @@ open class GenericListModel(application: Application) :
             try {
                 load(isOffline, useId3Tags, musicService, refresh)
             } catch (all: Exception) {
+                // A transport failure switches subsequent loads to the local catalog. API and
+                // authentication failures are deliberately ignored by the provider.
+                activeServerProvider.reportNetworkFailure(all)
                 handleException(all, swipe.context)
             }
         }
@@ -111,5 +140,9 @@ open class GenericListModel(application: Application) :
                 musicService.getMusicFolders(refresh)
             )
         }
+    }
+
+    private companion object {
+        const val LOADING_INDICATOR_DELAY_MS = 800L
     }
 }

@@ -15,6 +15,8 @@ import org.moire.ultrasonic.api.subsonic.models.AlbumListType
 import org.moire.ultrasonic.data.ActiveServerProvider
 import org.moire.ultrasonic.domain.Album
 import org.moire.ultrasonic.domain.Genre
+import org.moire.ultrasonic.service.CachedMusicService
+import org.moire.ultrasonic.service.MusicService
 import org.moire.ultrasonic.service.MusicServiceFactory
 
 class AlbumListModel(application: Application) : GenericListModel(application) {
@@ -23,14 +25,18 @@ class AlbumListModel(application: Application) : GenericListModel(application) {
     private var lastType: AlbumListType? = null
     private var loadedUntil: Int = 0
 
-    suspend fun getAlbumsOfArtist(refresh: Boolean, id: String, name: String?) {
+    suspend fun getAlbumsOfArtist(id: String, name: String?) {
         withContext(Dispatchers.IO) {
             val service = MusicServiceFactory.getMusicService()
-            list.postValue(service.getAlbumsOfArtist(id, name, refresh))
+            // Render the Room cache first, then replace it with a fresh server response.
+            // Keeping this independent of `refresh` also makes manual refreshes responsive.
+            list.postValue(service.getAlbumsOfArtist(id, name, false))
+            if (!ActiveServerProvider.isOffline()) {
+                list.postValue(service.getAlbumsOfArtist(id, name, true))
+            }
         }
     }
 
-    @Suppress("NAME_SHADOWING")
     suspend fun getAlbums(
         albumListType: AlbumListType,
         size: Int = 0,
@@ -41,16 +47,14 @@ class AlbumListModel(application: Application) : GenericListModel(application) {
     ) {
         // Don't reload the data if navigating back to the view that was active before.
         // This way, we keep the scroll position
-        if ((!refresh && list.value?.isEmpty() == false && albumListType == lastType)) {
+        if (!refresh && list.value?.isEmpty() == false && albumListType == lastType) {
             return
         }
         lastType = albumListType
 
         withContext(Dispatchers.IO) {
             val service = MusicServiceFactory.getMusicService()
-            var offset = offset
-
-            val musicDirectory: List<Album>
+            val effectiveOffset = if (append) offset + size + loadedUntil else offset
             val musicFolderId = if (showSelectFolderHeader()) {
                 activeServerProvider.getActiveServer().musicFolderId
             } else {
@@ -63,40 +67,83 @@ class AlbumListModel(application: Application) : GenericListModel(application) {
                 list.postValue(listOf())
             }
 
-            // Handle the logic for endless scrolling:
-            // If appending the existing list, set the offset from where to load
-            if (append) offset += (size + loadedUntil)
-
-            musicDirectory = if (ActiveServerProvider.shouldUseId3Tags()) {
-                service.getAlbumList2(
-                    albumListType,
-                    size,
-                    offset,
-                    genre,
-                    musicFolderId
-                )
-            } else {
-                service.getAlbumList(
-                    albumListType,
-                    size,
-                    offset,
-                    musicFolderId
-                )
-            }
+            val musicDirectory = getAlbumList(
+                service,
+                albumListType,
+                size,
+                effectiveOffset,
+                genre,
+                musicFolderId
+            )
 
             currentListIsSortable = isCollectionSortable(albumListType)
+            postAlbumList(musicDirectory, append)
 
-            if (append && list.value != null) {
-                val newList = ArrayList<Album>()
-                newList.addAll(list.value!!)
-                newList.addAll(musicDirectory)
-                list.postValue(newList)
-            } else {
-                list.postValue(musicDirectory)
+            // CachedMusicService returns Room data for the initial request. Revalidate it without
+            // clearing the visible list, so a slow server only replaces already-visible content.
+            if (!ActiveServerProvider.isOffline() && !append) {
+                list.postValue(
+                    refreshAlbumList(
+                        service,
+                        albumListType,
+                        size,
+                        effectiveOffset,
+                        genre,
+                        musicFolderId
+                    )
+                )
             }
 
-            loadedUntil = offset
+            loadedUntil = effectiveOffset
         }
+    }
+
+    @Suppress("LongParameterList")
+    private fun getAlbumList(
+        service: MusicService,
+        albumListType: AlbumListType,
+        size: Int,
+        offset: Int,
+        genre: String?,
+        musicFolderId: String?
+    ): List<Album> = if (ActiveServerProvider.shouldUseId3Tags()) {
+        service.getAlbumList2(albumListType, size, offset, genre, musicFolderId)
+    } else {
+        service.getAlbumList(albumListType, size, offset, musicFolderId)
+    }
+
+    private fun postAlbumList(musicDirectory: List<Album>, append: Boolean) {
+        val currentAlbums = list.value
+        if (append && currentAlbums != null) {
+            list.postValue(currentAlbums + musicDirectory)
+        } else {
+            list.postValue(musicDirectory)
+        }
+    }
+
+    @Suppress("LongParameterList")
+    private fun refreshAlbumList(
+        service: MusicService,
+        albumListType: AlbumListType,
+        size: Int,
+        offset: Int,
+        genre: String?,
+        musicFolderId: String?
+    ): List<Album> = if (ActiveServerProvider.shouldUseId3Tags()) {
+        (service as? CachedMusicService)?.refreshAlbumList2(
+            albumListType,
+            size,
+            offset,
+            genre,
+            musicFolderId
+        ) ?: service.getAlbumList2(albumListType, size, offset, genre, musicFolderId)
+    } else {
+        (service as? CachedMusicService)?.refreshAlbumList(
+            albumListType,
+            size,
+            offset,
+            musicFolderId
+        ) ?: service.getAlbumList(albumListType, size, offset, musicFolderId)
     }
 
     suspend fun getGenres(refresh: Boolean): List<Genre> = withContext(Dispatchers.IO) {

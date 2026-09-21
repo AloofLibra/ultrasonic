@@ -30,6 +30,12 @@ interface TrackDao : GenericDao<Track> {
     fun byAlbum(id: String): List<Track>
 
     /**
+     * Get tracks by their containing music directory.
+     */
+    @Query("SELECT * FROM tracks WHERE parent LIKE :id")
+    fun byParent(id: String): List<Track>
+
+    /**
      * Get tracks by artist
      */
     @Query("SELECT * FROM tracks WHERE artistId LIKE :id")

@@ -44,12 +44,22 @@ class ArtistListModel(application: Application) : GenericListModel(application) 
         val musicFolderId = activeServer.musicFolderId
 
         val result = if (ActiveServerProvider.shouldUseId3Tags()) {
-            musicService.getArtists(refresh)
+            musicService.getArtists(false)
         } else {
-            musicService.getIndexes(musicFolderId, refresh)
+            musicService.getIndexes(musicFolderId, false)
         }
 
         artists.postValue(result.toMutableList().sortedWith(comparator))
+
+        // Show the database result immediately and revalidate it in the background when online.
+        if (!isOffline) {
+            val updated = if (ActiveServerProvider.shouldUseId3Tags()) {
+                musicService.getArtists(true)
+            } else {
+                musicService.getIndexes(musicFolderId, true)
+            }
+            artists.postValue(updated.toMutableList().sortedWith(comparator))
+        }
     }
 
     override fun showSelectFolderHeader(): Boolean = true

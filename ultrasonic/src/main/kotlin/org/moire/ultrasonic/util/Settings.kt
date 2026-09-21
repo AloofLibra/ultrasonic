@@ -208,6 +208,10 @@ object Settings {
     var localMediaCatalogLegacyDownloadsReconciled
         by BooleanSetting("local_media_catalog_legacy_downloads_reconciled", false)
 
+    // Kept outside the preference XML on purpose: this is application state, not a user-facing
+    // preference.  The selected server remains in activeServer while offline is explicitly set.
+    var explicitOffline by BooleanSetting("library_explicit_offline", false)
+
     var serverScaling by BooleanSetting(getKey(R.string.setting_key_server_scaling), false)
 
     var firstRunExecuted by BooleanSetting(getKey(R.string.setting_key_first_run_executed), false)

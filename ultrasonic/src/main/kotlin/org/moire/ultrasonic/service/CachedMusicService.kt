@@ -31,6 +31,7 @@ import org.moire.ultrasonic.domain.SearchResult
 import org.moire.ultrasonic.domain.Share
 import org.moire.ultrasonic.domain.Track
 import org.moire.ultrasonic.domain.UserInfo
+import org.moire.ultrasonic.util.EntryByDiscAndTrackComparator
 import org.moire.ultrasonic.util.LRUCache
 import org.moire.ultrasonic.util.Settings
 import org.moire.ultrasonic.util.TimeLimitedCache
@@ -56,6 +57,7 @@ class CachedMusicService(private val musicService: MusicService) :
     // New Room Database
     private var cachedArtists = metaDatabase.artistDao()
     private var cachedAlbums = metaDatabase.albumDao()
+    private var cachedTracks = metaDatabase.trackDao()
     private var cachedIndexes = metaDatabase.indexDao()
     private val cachedMusicFolders = metaDatabase.musicFoldersDao()
 
@@ -99,7 +101,6 @@ class CachedMusicService(private val musicService: MusicService) :
         checkSettingsChanged()
 
         if (refresh) {
-            cachedIndexes.clear()
             cachedMusicDirectories.clear()
         }
 
@@ -111,8 +112,9 @@ class CachedMusicService(private val musicService: MusicService) :
             cachedIndexes.get(musicFolderId)
         }
 
-        if (indexes.isEmpty()) {
+        if (indexes.isEmpty() || refresh) {
             indexes = musicService.getIndexes(musicFolderId, refresh)
+            if (refresh) cachedIndexes.clear()
             cachedIndexes.upsert(indexes)
         }
 
@@ -123,14 +125,11 @@ class CachedMusicService(private val musicService: MusicService) :
     override fun getArtists(refresh: Boolean): List<Artist> {
         checkSettingsChanged()
 
-        if (refresh) {
-            cachedArtists.clear()
-        }
-
         var result = cachedArtists.get()
 
-        if (result.isEmpty()) {
+        if (result.isEmpty() || refresh) {
             result = musicService.getArtists(refresh)
+            if (refresh) cachedArtists.clear()
             cachedArtists.set(result)
         }
         return result
@@ -142,7 +141,16 @@ class CachedMusicService(private val musicService: MusicService) :
         var cache = if (refresh) null else cachedMusicDirectories[id]
         var dir = cache?.get()
         if (dir == null) {
-            dir = musicService.getMusicDirectory(id, name, refresh)
+            val cached = if (refresh) emptyList() else cachedTracks.byParent(id)
+            dir = if (cached.isNotEmpty()) {
+                MusicDirectory().apply {
+                    addAll(cached.sortedWith(EntryByDiscAndTrackComparator()))
+                }
+            } else {
+                musicService.getMusicDirectory(id, name, refresh).also {
+                    cachedTracks.upsert(it.getTracks())
+                }
+            }
             cache = TimeLimitedCache(
                 Settings.directoryCacheTime.toLong(),
                 TimeUnit.SECONDS
@@ -163,15 +171,11 @@ class CachedMusicService(private val musicService: MusicService) :
 
         var result: List<Album>
 
-        result = if (refresh) {
-            cachedAlbums.clearByArtist(id)
-            listOf()
-        } else {
-            cachedAlbums.byArtist(id)
-        }
+        result = cachedAlbums.byArtist(id)
 
-        if (result.isEmpty()) {
+        if (result.isEmpty() || refresh) {
             result = musicService.getAlbumsOfArtist(id, name, refresh)
+            if (refresh) cachedAlbums.clearByArtist(id)
             cachedAlbums.upsert(result)
         }
         return result
@@ -183,7 +187,16 @@ class CachedMusicService(private val musicService: MusicService) :
         var cache = if (refresh) null else cachedAlbum[id]
         var dir = cache?.get()
         if (dir == null) {
-            dir = musicService.getAlbumAsDir(id, name, refresh)
+            val cached = if (refresh) emptyList() else cachedTracks.byAlbum(id)
+            dir = if (cached.isNotEmpty()) {
+                MusicDirectory().apply {
+                    addAll(cached.sortedWith(EntryByDiscAndTrackComparator()))
+                }
+            } else {
+                musicService.getAlbumAsDir(id, name, refresh).also {
+                    cachedTracks.upsert(it.getTracks())
+                }
+            }
             cache = TimeLimitedCache(
                 Settings.directoryCacheTime.toLong(),
                 TimeUnit.SECONDS
@@ -279,7 +292,14 @@ class CachedMusicService(private val musicService: MusicService) :
         size: Int,
         offset: Int,
         musicFolderId: String?
-    ): List<Album> = musicService.getAlbumList(type, size, offset, musicFolderId)
+    ): List<Album> {
+        val cached = cachedAlbumList(type, size, offset)
+        if (cached.isNotEmpty()) return cached
+
+        return musicService.getAlbumList(type, size, offset, musicFolderId).also {
+            cachedAlbums.upsert(it)
+        }
+    }
 
     @Throws(Exception::class)
     override fun getAlbumList2(
@@ -288,7 +308,56 @@ class CachedMusicService(private val musicService: MusicService) :
         offset: Int,
         genre: String?,
         musicFolderId: String?
-    ): List<Album> = musicService.getAlbumList2(type, size, offset, genre, musicFolderId)
+    ): List<Album> {
+        val cached = cachedAlbumList(type, size, offset, genre)
+        if (cached.isNotEmpty()) return cached
+
+        return musicService.getAlbumList2(type, size, offset, genre, musicFolderId).also {
+            cachedAlbums.upsert(it)
+        }
+    }
+
+    fun refreshAlbumList(
+        type: AlbumListType,
+        size: Int,
+        offset: Int,
+        musicFolderId: String?
+    ): List<Album> = musicService.getAlbumList(type, size, offset, musicFolderId).also {
+        cachedAlbums.upsert(it)
+    }
+
+    fun refreshAlbumList2(
+        type: AlbumListType,
+        size: Int,
+        offset: Int,
+        genre: String?,
+        musicFolderId: String?
+    ): List<Album> = musicService.getAlbumList2(type, size, offset, genre, musicFolderId).also {
+        cachedAlbums.upsert(it)
+    }
+
+    private fun cachedAlbumList(
+        type: AlbumListType,
+        size: Int,
+        offset: Int,
+        genre: String? = null
+    ): List<Album> {
+        val albums = when (type) {
+            AlbumListType.SORTED_BY_ARTIST -> cachedAlbums.orderedByArtist(Int.MAX_VALUE)
+
+            AlbumListType.NEWEST -> cachedAlbums.orderedByAge(Int.MAX_VALUE)
+
+            AlbumListType.BY_GENRE -> genre?.let {
+                cachedAlbums.byGenre(it, Int.MAX_VALUE)
+            }.orEmpty()
+
+            AlbumListType.SORTED_BY_NAME -> cachedAlbums.orderedByName(Int.MAX_VALUE)
+
+            else -> emptyList()
+        }
+
+        return albums.drop(offset).let { if (size > 0) it.take(size) else it }
+    }
 
     @Throws(Exception::class)
     override fun getRandomSongs(size: Int): MusicDirectory = musicService.getRandomSongs(size)
@@ -346,6 +415,7 @@ class CachedMusicService(private val musicService: MusicService) :
             metaDatabase = activeServerProvider.getActiveMetaDatabase()
             cachedArtists = metaDatabase.artistDao()
             cachedAlbums = metaDatabase.albumDao()
+            cachedTracks = metaDatabase.trackDao()
             cachedIndexes = metaDatabase.indexDao()
 
             // Clear in memory caches

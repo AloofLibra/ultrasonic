@@ -7,6 +7,7 @@ import io.reactivex.rxjava3.disposables.CompositeDisposable
 import io.reactivex.rxjava3.disposables.Disposable
 import io.reactivex.rxjava3.subjects.PublishSubject
 import java.util.concurrent.TimeUnit
+import org.moire.ultrasonic.data.LibraryAccessState
 import org.moire.ultrasonic.data.RatingUpdate
 import org.moire.ultrasonic.data.ServerSetting
 import org.moire.ultrasonic.domain.Track
@@ -38,6 +39,11 @@ class RxBus {
             PublishSubject.create()
         var activeServerChangedObservable: Observable<ServerSetting> =
             activeServerChangedPublisher.observeOn(mainThread())
+
+        val libraryAccessStateChangedPublisher: PublishSubject<LibraryAccessState> =
+            PublishSubject.create()
+        val libraryAccessStateChangedObservable: Observable<LibraryAccessState> =
+            libraryAccessStateChangedPublisher.observeOn(mainThread())
 
         val themeChangedEventPublisher: PublishSubject<Unit> =
             PublishSubject.create()
