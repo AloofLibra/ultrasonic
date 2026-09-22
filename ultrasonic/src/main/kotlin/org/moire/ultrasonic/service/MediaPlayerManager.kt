@@ -186,6 +186,11 @@ class MediaPlayerManager(
                 )
                 Timber.d("Shuffle: windowIndex: $windowIndex, at: $count")
             }
+
+            // Shuffle-mode changes do not trigger onTimelineChanged. Republish the playlist so
+            // queue views can rebuild themselves in the newly selected play order.
+            val playlist = Util.getPlayListFromTimeline(timeline, false).map(MediaItem::toTrack)
+            RxBus.playlistPublisher.onNext(playlist)
         }
     }
 
@@ -825,6 +830,9 @@ class MediaPlayerManager(
 
     val currentMediaItemIndex: Int
         get() = controller?.currentMediaItemIndex ?: -1
+
+    val currentPlayOrderIndex: Int
+        get() = if (isShufflePlayEnabled) getCurrentShuffleIndex() else currentMediaItemIndex
 
     private fun getCurrentShuffleIndex(): Int {
         val currentMediaItemIndex = controller?.currentMediaItemIndex ?: return -1
