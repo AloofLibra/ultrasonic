@@ -9,8 +9,6 @@ package org.moire.ultrasonic.model
 
 import android.app.Application
 import android.content.Context
-import android.os.Handler
-import android.os.Looper
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.viewModelScope
@@ -110,17 +108,11 @@ open class GenericListModel(application: Application) :
             try {
                 load(isOffline, useId3Tags, musicService, refresh)
             } catch (all: Exception) {
-                // A transport failure switches subsequent loads to the local catalog. API and
-                // authentication failures are deliberately ignored by the provider.
-                activeServerProvider.reportNetworkFailure(all)
-                handleException(all, swipe.context)
+                // CommunicationError reports transport failures to the provider, which switches
+                // subsequent loads to the local catalog, and shows a unified message. API and
+                // authentication failures are deliberately left fully visible to the user.
+                CommunicationError.handleError(all, swipe.context)
             }
-        }
-    }
-
-    private fun handleException(exception: Exception, context: Context) {
-        Handler(Looper.getMainLooper()).post {
-            CommunicationError.handleError(exception, context)
         }
     }
 

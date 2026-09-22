@@ -8,10 +8,6 @@
 package org.moire.ultrasonic.data
 
 import androidx.room.Room
-import java.io.IOException
-import java.net.ConnectException
-import java.net.SocketTimeoutException
-import java.net.UnknownHostException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -72,48 +68,20 @@ class ActiveServerProvider(private val repository: ServerSettingDao) :
     // Converts only transport failures into automatic offline mode. HTTP and Subsonic API errors
     // deliberately do not match this list: credentials and server-side errors need to be shown,
     // not hidden behind offline browsing.
-    fun reportNetworkFailure(error: Throwable, playback: Boolean = false) {
-        if (accessState.explicitOffline || accessState.selectedServerId < 1) return
-        val reason = when {
-            error.causeChain().any { it is UnknownHostException } ->
-                LibraryAccessState.AutomaticOfflineReason.DNS
-
-            error.causeChain().any { it is SocketTimeoutException } ->
-                LibraryAccessState.AutomaticOfflineReason.TIMEOUT
-
-            error.causeChain().any { it is ConnectException } ->
-                LibraryAccessState.AutomaticOfflineReason.NO_CONNECTIVITY
-
-            // Retrofit represents transport errors as IOExceptions, while HTTP responses and
-            // Subsonic API errors use their own exception types.
-            error.causeChain().any { it is IOException } ->
-                if (playback) {
-                    LibraryAccessState.AutomaticOfflineReason.PLAYBACK_NETWORK_ERROR
-                } else {
-                    LibraryAccessState.AutomaticOfflineReason.IO
-                }
-
-            else -> null
-        }
-        reason?.let { automaticOfflineReason ->
-            // activeServerChanging is synchronous and its subscribers interact with Media3.
-            // Network callers commonly run on Dispatchers.IO, so move the whole transition to
-            // the main thread before publishing it.
-            launch {
-                withContext(Dispatchers.Main) {
-                    enterAutomaticOffline(automaticOfflineReason)
-                }
+    // Returns true if a transport failure was recognized, i.e. the library is (or is about to
+    // be) browsed from the local catalog because of it.
+    fun reportNetworkFailure(error: Throwable, playback: Boolean = false): Boolean {
+        if (accessState.explicitOffline || accessState.selectedServerId < 1) return false
+        val reason = classifyTransportFailure(error, playback) ?: return false
+        // activeServerChanging is synchronous and its subscribers interact with Media3.
+        // Network callers commonly run on Dispatchers.IO, so move the whole transition to
+        // the main thread before publishing it.
+        launch {
+            withContext(Dispatchers.Main) {
+                enterAutomaticOffline(reason)
             }
         }
-    }
-
-    private fun Throwable.causeChain(): Sequence<Throwable> = sequence {
-        var current: Throwable? = this@causeChain
-        val seen = HashSet<Throwable>()
-        while (current != null && seen.add(current)) {
-            yield(current)
-            current = current.cause
-        }
+        return true
     }
 
     private fun publishAccessState(newState: LibraryAccessState) {

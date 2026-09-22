@@ -17,7 +17,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
-import org.moire.ultrasonic.util.CommunicationError.getErrorMessage
 import org.moire.ultrasonic.util.Util.toast
 import timber.log.Timber
 
@@ -40,7 +39,12 @@ fun Fragment.toastingExceptionHandler(prefix: String = ""): CoroutineExceptionHa
         if (this is RefreshableFragment) {
             this.swipeRefresh?.isRefreshing = false
         }
-        toast("$prefix ${getErrorMessage(exception)}", shortDuration = false)
+        CommunicationError.handleError(
+            exception,
+            context,
+            showToast = true,
+            messagePrefix = prefix
+        )
     }
 
 /*
@@ -57,15 +61,14 @@ fun Fragment.launchWithToast(block: suspend CoroutineScope.() -> String?) {
 
     // Setup a handler when the job is done
     deferred.invokeOnCompletion {
-        val toastString = if (it != null && it !is CancellationException) {
-            getErrorMessage(it)
+        if (it != null && it !is CancellationException) {
+            CommunicationError.handleError(it, context, showToast = true)
         } else {
-            null
-        }
-        scope.launch(Dispatchers.Main) {
-            val successString = toastString ?: deferred.await()
-            if (successString != null) {
-                this@launchWithToast.toast(successString)
+            scope.launch(Dispatchers.Main) {
+                val successString = deferred.await()
+                if (successString != null) {
+                    this@launchWithToast.toast(successString)
+                }
             }
         }
     }
