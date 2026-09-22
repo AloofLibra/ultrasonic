@@ -436,6 +436,10 @@ class PlayerFragment :
             updateSeekBar()
         }
 
+        rxBusSubscription += RxBus.shufflePlayObservable.subscribe {
+            updateShuffleButtonState(it)
+        }
+
         rxBusSubscription += RxBus.playerStateObservable.subscribe {
             update()
             updateTitle(it.state)
@@ -544,7 +548,7 @@ class PlayerFragment :
 
     // Scroll to current playing.
     private fun scrollToCurrent() {
-        val index = mediaPlayerManager.currentMediaItemIndex
+        val index = mediaPlayerManager.currentPlayOrderIndex
 
         if (index != -1) {
             viewManager.scrollToPosition(index)
@@ -972,9 +976,9 @@ class PlayerFragment :
 
                 // Remove the item from the list quickly
                 val items = viewAdapter.getCurrentList().toMutableList()
-                items.removeAt(pos)
+                items.removeAt(viewPos)
                 viewAdapter.setList(items)
-                viewAdapter.notifyItemRemoved(pos)
+                viewAdapter.notifyItemRemoved(viewPos)
 
                 val songRemoved = String.format(
                     resources.getString(R.string.download_song_removed),
@@ -1103,7 +1107,7 @@ class PlayerFragment :
         scrollToCurrent()
         val totalDuration = mediaPlayerManager.playListDuration
         val totalSongs = mediaPlayerManager.playlistSize
-        val currentSongIndex = mediaPlayerManager.currentMediaItemIndex + 1
+        val currentSongIndex = mediaPlayerManager.currentPlayOrderIndex + 1
         val duration = Util.formatTotalDuration(totalDuration)
         val trackFormat =
             String.format(Locale.getDefault(), "%d / %d", currentSongIndex, totalSongs)

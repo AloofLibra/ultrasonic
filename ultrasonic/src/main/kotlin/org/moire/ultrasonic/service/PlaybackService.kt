@@ -441,6 +441,7 @@ class PlaybackService :
     private val listener: Player.Listener = object : Player.Listener {
         override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) {
             cacheNextSongs()
+            librarySessionCallback.updateCustomShuffleButton(mediaLibrarySession)
         }
 
         override fun onTimelineChanged(timeline: Timeline, reason: Int) {

@@ -144,7 +144,8 @@ class MediaLibrarySessionCallback :
             willHeart = false
         )
 
-    private val shuffleButton: CommandButton
+    private val shuffleOffButton: CommandButton
+    private val shuffleOnButton: CommandButton
 
     private val repeatOffButton: CommandButton
     private val repeatOneButton: CommandButton
@@ -156,7 +157,8 @@ class MediaLibrarySessionCallback :
 
     init {
         val shuffleCommand = SessionCommand(PlaybackService.CUSTOM_COMMAND_SHUFFLE, Bundle.EMPTY)
-        shuffleButton = getShuffleCommandButton(shuffleCommand)
+        shuffleOffButton = getShuffleCommandButton(shuffleCommand, enabled = false)
+        shuffleOnButton = getShuffleCommandButton(shuffleCommand, enabled = true)
 
         val repeatCommand = SessionCommand(PlaybackService.CUSTOM_COMMAND_REPEAT_MODE, Bundle.EMPTY)
         repeatOffButton = getRepeatModeButton(repeatCommand, Player.REPEAT_MODE_OFF)
@@ -166,13 +168,14 @@ class MediaLibrarySessionCallback :
         allCustomCommands = listOf(
             heartButtonToggleOn,
             heartButtonToggleOff,
-            shuffleButton,
+            shuffleOffButton,
+            shuffleOnButton,
             repeatOffButton,
             repeatOneButton,
             repeatAllButton
         )
 
-        defaultCustomCommands = listOf(heartButtonToggleOn, shuffleButton, repeatOffButton)
+        defaultCustomCommands = listOf(heartButtonToggleOn, shuffleOffButton, repeatOffButton)
     }
 
     /**
@@ -330,10 +333,11 @@ class MediaLibrarySessionCallback :
             .setEnabled(true)
             .build()
 
-    private fun getShuffleCommandButton(sessionCommand: SessionCommand) =
-        CommandButton.Builder(CommandButton.ICON_SHUFFLE_ON)
-            .setDisplayName("Shuffle")
-            .setCustomIconResId(R.drawable.media_shuffle)
+    private fun getShuffleCommandButton(sessionCommand: SessionCommand, enabled: Boolean) =
+        CommandButton.Builder(
+            if (enabled) CommandButton.ICON_SHUFFLE_ON else CommandButton.ICON_SHUFFLE_OFF
+        )
+            .setDisplayName(if (enabled) "Disable shuffle" else "Enable shuffle")
             .setSessionCommand(sessionCommand)
             .setEnabled(true)
             .build()
@@ -435,7 +439,10 @@ class MediaLibrarySessionCallback :
 
             PlaybackService.CUSTOM_COMMAND_SHUFFLE -> {
                 customCommandFuture = Futures.immediateFuture(SessionResult(RESULT_SUCCESS))
-                shuffleCurrentPlaylist(session.player)
+                val enabled = !session.player.shuffleModeEnabled
+                RxBus.shufflePlayPublisher.onNext(enabled)
+                session.player.shuffleModeEnabled = enabled
+                session.updateCustomCommands()
             }
 
             PlaybackService.CUSTOM_COMMAND_REPEAT_MODE -> {
@@ -1623,7 +1630,7 @@ class MediaLibrarySessionCallback :
                 // both the shuffle and the active repeat mode button will end up in the overflow
                 // menu if both are available at the same time
                 if (canShuffle) {
-                    add(shuffleButton)
+                    add(if (player.shuffleModeEnabled) shuffleOnButton else shuffleOffButton)
                 }
 
                 add(
@@ -1637,28 +1644,7 @@ class MediaLibrarySessionCallback :
         )
     }
 
-    private fun shuffleCurrentPlaylist(player: Player) {
-        Timber.d("shuffleCurrentPlaylist")
-
-        // 3 was chosen because that leaves at least two other songs to be shuffled around
-        @Suppress("MagicNumber")
-        if (player.mediaItemCount < 3) {
-            return
-        }
-
-        val mediaItemsToShuffle = mutableListOf<MediaItem>()
-
-        for (i in 0 until player.currentMediaItemIndex) {
-            mediaItemsToShuffle += player.getMediaItemAt(i)
-        }
-
-        for (i in player.currentMediaItemIndex + 1 until player.mediaItemCount) {
-            mediaItemsToShuffle += player.getMediaItemAt(i)
-        }
-
-        player.removeMediaItems(player.currentMediaItemIndex + 1, player.mediaItemCount)
-        player.removeMediaItems(0, player.currentMediaItemIndex)
-
-        player.addMediaItems(mediaItemsToShuffle.shuffled())
+    fun updateCustomShuffleButton(session: MediaSession) {
+        session.updateCustomCommands()
     }
 }
