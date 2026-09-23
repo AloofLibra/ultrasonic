@@ -14,10 +14,13 @@ import org.koin.core.component.inject
 import org.moire.ultrasonic.R
 import org.moire.ultrasonic.domain.Identifiable
 import org.moire.ultrasonic.domain.Track
-import org.moire.ultrasonic.service.MediaPlayerManager
+import org.moire.ultrasonic.service.PlaybackQueueActions
+import org.moire.ultrasonic.service.QueueInsertionMode
 import org.moire.ultrasonic.subsonic.ShareHandler
+import org.moire.ultrasonic.util.Util.navigateToCurrent
 
 object ContextMenuUtil : KoinComponent {
+    private val playbackQueue: PlaybackQueueActions by inject()
 
     /*
      * Callback for menu items of collections (albums, artists etc)
@@ -26,30 +29,29 @@ object ContextMenuUtil : KoinComponent {
         menuItem: MenuItem,
         item: Identifiable,
         isArtist: Boolean,
-        mediaPlayerManager: MediaPlayerManager,
         fragment: Fragment
     ): Boolean {
         when (menuItem.itemId) {
             R.id.menu_play_now ->
-                mediaPlayerManager.playTracksAndToast(
+                playTracksAndToast(
                     fragment = fragment,
-                    insertionMode = MediaPlayerManager.InsertionMode.CLEAR,
+                    insertionMode = QueueInsertionMode.CLEAR,
                     id = item.id,
                     isArtist = isArtist
                 )
 
             R.id.menu_play_next ->
-                mediaPlayerManager.playTracksAndToast(
+                playTracksAndToast(
                     fragment = fragment,
-                    insertionMode = MediaPlayerManager.InsertionMode.AFTER_CURRENT,
+                    insertionMode = QueueInsertionMode.AFTER_CURRENT,
                     id = item.id,
                     isArtist = isArtist
                 )
 
             R.id.menu_play_last ->
-                mediaPlayerManager.playTracksAndToast(
+                playTracksAndToast(
                     fragment = fragment,
-                    insertionMode = MediaPlayerManager.InsertionMode.APPEND,
+                    insertionMode = QueueInsertionMode.APPEND,
                     id = item.id,
                     isArtist = isArtist
                 )
@@ -86,30 +88,29 @@ object ContextMenuUtil : KoinComponent {
     fun handleContextMenuTracks(
         menuItem: MenuItem,
         tracks: List<Track>,
-        mediaPlayerManager: MediaPlayerManager,
         fragment: Fragment
     ): Boolean {
         when (menuItem.itemId) {
             R.id.song_menu_play_now -> {
-                mediaPlayerManager.playTracksAndToast(
+                playTracksAndToast(
                     fragment = fragment,
-                    insertionMode = MediaPlayerManager.InsertionMode.CLEAR,
+                    insertionMode = QueueInsertionMode.CLEAR,
                     tracks = tracks
                 )
             }
 
             R.id.song_menu_play_next -> {
-                mediaPlayerManager.playTracksAndToast(
+                playTracksAndToast(
                     fragment = fragment,
-                    insertionMode = MediaPlayerManager.InsertionMode.AFTER_CURRENT,
+                    insertionMode = QueueInsertionMode.AFTER_CURRENT,
                     tracks = tracks
                 )
             }
 
             R.id.song_menu_play_last -> {
-                mediaPlayerManager.playTracksAndToast(
+                playTracksAndToast(
                     fragment = fragment,
-                    insertionMode = MediaPlayerManager.InsertionMode.APPEND,
+                    insertionMode = QueueInsertionMode.APPEND,
                     tracks = tracks
                 )
             }
@@ -149,5 +150,48 @@ object ContextMenuUtil : KoinComponent {
             else -> return false
         }
         return true
+    }
+
+    fun playTracksAndToast(
+        fragment: Fragment,
+        insertionMode: QueueInsertionMode,
+        tracks: List<Track> = emptyList(),
+        id: String? = null,
+        name: String? = "",
+        isShare: Boolean = false,
+        isDirectory: Boolean = true,
+        shuffle: Boolean = false,
+        isArtist: Boolean = false
+    ) {
+        fragment.launchWithToast {
+            val list = tracks.ifEmpty {
+                DownloadUtil.getTracksFromServerAsync(
+                    isArtist,
+                    requireNotNull(id),
+                    isDirectory,
+                    name,
+                    isShare
+                )
+            }
+            playbackQueue.add(
+                tracks = list,
+                insertionMode = insertionMode,
+                autoPlay = insertionMode == QueueInsertionMode.CLEAR,
+                shuffle = shuffle
+            )
+            if (insertionMode == QueueInsertionMode.CLEAR) fragment.navigateToCurrent()
+            val resource = when (insertionMode) {
+                QueueInsertionMode.AFTER_CURRENT -> R.plurals.n_songs_added_after_current
+
+                QueueInsertionMode.APPEND -> R.plurals.n_songs_added_to_end
+
+                QueueInsertionMode.CLEAR -> if (Settings.shouldTransitionOnPlayback) {
+                    return@launchWithToast null
+                } else {
+                    R.plurals.n_songs_added_play_now
+                }
+            }
+            fragment.resources.getQuantityString(resource, list.size, list.size)
+        }
     }
 }

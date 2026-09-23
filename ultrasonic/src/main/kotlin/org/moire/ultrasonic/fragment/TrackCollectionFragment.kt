@@ -44,7 +44,8 @@ import org.moire.ultrasonic.domain.MusicDirectory
 import org.moire.ultrasonic.domain.Track
 import org.moire.ultrasonic.fragment.FragmentTitle.setTitle
 import org.moire.ultrasonic.model.TrackCollectionModel
-import org.moire.ultrasonic.service.MediaPlayerManager
+import org.moire.ultrasonic.service.PlaybackQueueActions
+import org.moire.ultrasonic.service.QueueInsertionMode
 import org.moire.ultrasonic.service.RxBus
 import org.moire.ultrasonic.service.plusAssign
 import org.moire.ultrasonic.subsonic.ShareHandler
@@ -88,7 +89,7 @@ open class TrackCollectionFragment(initialOrder: SortOrder? = null) :
     private var playAllButton: MenuItem? = null
     private var shareButton: MenuItem? = null
 
-    internal val mediaPlayerManager: MediaPlayerManager by inject()
+    internal val playbackQueue: PlaybackQueueActions by inject()
     private val shareHandler: ShareHandler by inject()
 
     override val listModel: TrackCollectionModel by viewModels()
@@ -227,15 +228,15 @@ open class TrackCollectionFragment(initialOrder: SortOrder? = null) :
         }
 
         playNowButton?.setOnClickListener {
-            playSelectedOrAllTracks(MediaPlayerManager.InsertionMode.CLEAR)
+            playSelectedOrAllTracks(QueueInsertionMode.CLEAR)
         }
 
         playNextButton?.setOnClickListener {
-            playSelectedOrAllTracks(MediaPlayerManager.InsertionMode.AFTER_CURRENT)
+            playSelectedOrAllTracks(QueueInsertionMode.AFTER_CURRENT)
         }
 
         playLastButton!!.setOnClickListener {
-            playSelectedOrAllTracks(MediaPlayerManager.InsertionMode.APPEND)
+            playSelectedOrAllTracks(QueueInsertionMode.APPEND)
         }
 
         pinButton?.setOnClickListener {
@@ -329,7 +330,7 @@ open class TrackCollectionFragment(initialOrder: SortOrder? = null) :
 
     private fun playAll(
         shuffle: Boolean = false,
-        insertionMode: MediaPlayerManager.InsertionMode = MediaPlayerManager.InsertionMode.CLEAR
+        insertionMode: QueueInsertionMode = QueueInsertionMode.CLEAR
     ) {
         var hasSubFolders = false
 
@@ -344,7 +345,7 @@ open class TrackCollectionFragment(initialOrder: SortOrder? = null) :
 
         // Need a valid id to recurse sub directories stuff
         if (hasSubFolders && navArgs.id != null) {
-            mediaPlayerManager.playTracksAndToast(
+            ContextMenuUtil.playTracksAndToast(
                 fragment = this,
                 insertionMode = insertionMode,
                 id = navArgs.id!!,
@@ -352,15 +353,14 @@ open class TrackCollectionFragment(initialOrder: SortOrder? = null) :
                 isArtist = isArtist
             )
         } else {
-            mediaPlayerManager.suggestedPlaylistName = navArgs.playlistName
-            mediaPlayerManager.addToPlaylist(
-                songs = getAllTracks(),
-                insertionMode = insertionMode,
-                autoPlay = (insertionMode != MediaPlayerManager.InsertionMode.APPEND),
-                shuffle = shuffle
-            )
-            if (insertionMode == MediaPlayerManager.InsertionMode.CLEAR) {
-                navigateToCurrent()
+            viewLifecycleOwner.lifecycleScope.launch {
+                playbackQueue.add(
+                    tracks = getAllTracks(),
+                    insertionMode = insertionMode,
+                    autoPlay = insertionMode != QueueInsertionMode.APPEND,
+                    shuffle = shuffle
+                )
+                if (insertionMode == QueueInsertionMode.CLEAR) navigateToCurrent()
             }
         }
     }
@@ -380,8 +380,8 @@ open class TrackCollectionFragment(initialOrder: SortOrder? = null) :
         )
     }
 
-    private fun playSelectedOrAllTracks(insertionMode: MediaPlayerManager.InsertionMode) {
-        mediaPlayerManager.playTracksAndToast(
+    private fun playSelectedOrAllTracks(insertionMode: QueueInsertionMode) {
+        ContextMenuUtil.playTracksAndToast(
             fragment = this,
             insertionMode = insertionMode,
             tracks = getSelectedOrAllTracks()
@@ -490,7 +490,7 @@ open class TrackCollectionFragment(initialOrder: SortOrder? = null) :
         val playAll = navArgs.autoPlay
 
         if (playAll && songCount > 0) {
-            playAll(navArgs.shuffle, MediaPlayerManager.InsertionMode.CLEAR)
+            playAll(navArgs.shuffle, QueueInsertionMode.CLEAR)
         }
 
         listModel.currentListIsSortable = true
@@ -611,7 +611,6 @@ open class TrackCollectionFragment(initialOrder: SortOrder? = null) :
         return ContextMenuUtil.handleContextMenuTracks(
             menuItem = menuItem,
             tracks = tracks,
-            mediaPlayerManager = mediaPlayerManager,
             fragment = this
         )
     }
@@ -621,13 +620,15 @@ open class TrackCollectionFragment(initialOrder: SortOrder? = null) :
         val startIndex = allTracks.indexOfFirst { it === track }
         if (startIndex < 0) return false
 
-        mediaPlayerManager.addToPlaylist(
-            songs = allTracks,
-            autoPlay = false,
-            shuffle = false,
-            insertionMode = MediaPlayerManager.InsertionMode.CLEAR
-        )
-        mediaPlayerManager.play(startIndex)
+        viewLifecycleOwner.lifecycleScope.launch {
+            playbackQueue.add(
+                tracks = allTracks,
+                autoPlay = true,
+                shuffle = false,
+                insertionMode = QueueInsertionMode.CLEAR,
+                startIndex = startIndex
+            )
+        }
         return true
     }
 

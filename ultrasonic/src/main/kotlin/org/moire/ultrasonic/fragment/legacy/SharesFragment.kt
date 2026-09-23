@@ -32,13 +32,13 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.koin.androidx.scope.ScopeFragment
 import org.koin.core.component.KoinScopeComponent
-import org.koin.core.component.inject
 import org.moire.ultrasonic.NavigationGraphDirections
 import org.moire.ultrasonic.R
 import org.moire.ultrasonic.domain.Share
 import org.moire.ultrasonic.fragment.FragmentTitle
-import org.moire.ultrasonic.service.MediaPlayerManager
 import org.moire.ultrasonic.service.MusicServiceFactory
+import org.moire.ultrasonic.service.QueueInsertionMode
+import org.moire.ultrasonic.util.ContextMenuUtil
 import org.moire.ultrasonic.util.DownloadAction
 import org.moire.ultrasonic.util.DownloadUtil
 import org.moire.ultrasonic.util.RefreshableFragment
@@ -62,7 +62,6 @@ class SharesFragment :
     private var sharesListView: ListView? = null
     private var emptyTextView: View? = null
     private var shareAdapter: ShareAdapter? = null
-    private val mediaPlayerManager: MediaPlayerManager by inject()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -164,21 +163,23 @@ class SharesFragment :
             }
 
             R.id.share_menu_play_now -> {
-                mediaPlayerManager.playTracksAndToast(
+                ContextMenuUtil.playTracksAndToast(
                     this,
-                    insertionMode = MediaPlayerManager.InsertionMode.CLEAR,
+                    insertionMode = QueueInsertionMode.CLEAR,
                     id = share.id,
                     name = share.name,
+                    isShare = true,
                     shuffle = false
                 )
             }
 
             R.id.share_menu_play_shuffled -> {
-                mediaPlayerManager.playTracksAndToast(
+                ContextMenuUtil.playTracksAndToast(
                     this,
-                    insertionMode = MediaPlayerManager.InsertionMode.CLEAR,
+                    insertionMode = QueueInsertionMode.CLEAR,
                     id = share.id,
                     name = share.name,
+                    isShare = true,
                     shuffle = true
                 )
             }

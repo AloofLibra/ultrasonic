@@ -36,7 +36,7 @@ import org.moire.ultrasonic.domain.SearchResult
 import org.moire.ultrasonic.domain.Track
 import org.moire.ultrasonic.fragment.FragmentTitle.setTitle
 import org.moire.ultrasonic.model.SearchListModel
-import org.moire.ultrasonic.service.MediaPlayerManager
+import org.moire.ultrasonic.service.PlaybackQueueActions
 import org.moire.ultrasonic.subsonic.VideoPlayer.Companion.playVideo
 import org.moire.ultrasonic.util.ContextMenuUtil.handleContextMenu
 import org.moire.ultrasonic.util.ContextMenuUtil.handleContextMenuTracks
@@ -55,7 +55,7 @@ class SearchFragment :
     RefreshableFragment {
     private var searchResult: SearchResult? = null
     override var swipeRefresh: SwipeRefreshLayout? = null
-    private val mediaPlayerManager: MediaPlayerManager by inject()
+    private val playbackQueue: PlaybackQueueActions by inject()
     private val navArgs by navArgs<SearchFragmentArgs>()
     override val listModel: SearchListModel by viewModels()
     override val mainLayout: Int = R.layout.search
@@ -221,16 +221,9 @@ class SearchFragment :
     }
 
     private fun onSongSelected(song: Track, append: Boolean) {
-        if (!append) {
-            mediaPlayerManager.clear()
+        listModel.viewModelScope.launch {
+            playbackQueue.playAppended(song, replaceQueue = !append)
         }
-        mediaPlayerManager.addToPlaylist(
-            listOf(song),
-            autoPlay = false,
-            shuffle = false,
-            insertionMode = MediaPlayerManager.InsertionMode.APPEND
-        )
-        mediaPlayerManager.play(mediaPlayerManager.mediaItemCount - 1)
         toast(resources.getQuantityString(R.plurals.n_songs_added_to_end, 1, 1))
     }
 
@@ -273,7 +266,6 @@ class SearchFragment :
             return handleContextMenuTracks(
                 menuItem = menuItem,
                 tracks = listOf(item),
-                mediaPlayerManager = mediaPlayerManager,
                 fragment = this
             )
         } else {
@@ -281,7 +273,6 @@ class SearchFragment :
                 menuItem = menuItem,
                 item = item,
                 isArtist = item is Artist,
-                mediaPlayerManager = mediaPlayerManager,
                 fragment = this
             )
         }

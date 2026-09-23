@@ -19,6 +19,7 @@ import org.moire.ultrasonic.data.ActiveServerProvider
 import org.moire.ultrasonic.data.TrackRef
 import org.moire.ultrasonic.domain.Playlist
 import org.moire.ultrasonic.domain.Track
+import org.moire.ultrasonic.service.PlaybackRepository
 import org.moire.ultrasonic.service.RxBus
 import org.moire.ultrasonic.util.FileUtil.getAlbumArtFile
 import org.moire.ultrasonic.util.FileUtil.getCompleteFile
@@ -41,6 +42,7 @@ class CacheCleaner :
     KoinComponent {
 
     private val activeServerProvider by inject<ActiveServerProvider>()
+    private val playback by inject<PlaybackRepository>()
 
     private fun exceptionHandler(tag: String): CoroutineExceptionHandler =
         CoroutineExceptionHandler {
@@ -273,9 +275,7 @@ class CacheCleaner :
     private fun findFilesToNotDelete(): Set<String> {
         val filesToNotDelete: MutableSet<String> = HashSet(5)
 
-        // We just take the last published playlist from RX
-        val playlist = RxBus.playlistObservable.firstElement().blockingGet()
-            ?: return filesToNotDelete
+        val playlist = playback.snapshot.value.queueInPlayOrder.map { it.mediaItem.toTrack() }
         for (track in playlist) {
             filesToNotDelete.add(track.getPartialFile())
             filesToNotDelete.add(track.getCompleteFile())

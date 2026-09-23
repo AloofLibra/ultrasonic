@@ -10,7 +10,11 @@ import android.annotation.SuppressLint
 import android.app.PendingIntent
 import android.app.PendingIntent.FLAG_IMMUTABLE
 import android.app.PendingIntent.FLAG_UPDATE_CURRENT
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
+import android.media.AudioManager
 import android.os.Handler
 import android.os.Looper
 import androidx.core.app.NotificationCompat
@@ -20,6 +24,7 @@ import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.C.USAGE_MEDIA
 import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.Timeline
 import androidx.media3.common.TrackSelectionParameters
@@ -29,13 +34,12 @@ import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
-import androidx.media3.exoplayer.source.ShuffleOrder
 import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaSession
 import io.reactivex.rxjava3.disposables.CompositeDisposable
-import java.util.Random
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.Credentials
@@ -63,7 +67,12 @@ import org.moire.ultrasonic.util.toMediaItem
 import org.moire.ultrasonic.util.toTrack
 import timber.log.Timber
 
+internal fun isPlaybackConnectivityError(errorCode: Int): Boolean =
+    errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED ||
+        errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT
+
 @SuppressLint("UnsafeOptInUsageError")
+@Suppress("TooManyFunctions") // Service lifecycle and Player.Listener callbacks
 class PlaybackService :
     MediaLibraryService(),
     KoinComponent,
@@ -72,9 +81,16 @@ class PlaybackService :
     private lateinit var mediaLibrarySession: MediaLibrarySession
     private var equalizer: EqualizerController? = null
     private val activeServerProvider: ActiveServerProvider by inject()
-    private val mediaPlayerManager: MediaPlayerManager by inject()
+    private val playbackStateSerializer: PlaybackStateSerializer by inject()
 
     private lateinit var librarySessionCallback: MediaLibrarySessionCallback
+    private lateinit var playbackStateStore: PlaybackStateStore
+    private var headsetReceiver: BroadcastReceiver? = null
+    private val scrobbler = Scrobbler()
+    private var previousMediaItem: MediaItem? = null
+    private var selectedServerId = ActiveServerProvider.getSelectedServerId()
+    private var serverSelectionChanged = false
+    private var backendSwitchGeneration = 0L
 
     private var rxBusSubscription = CompositeDisposable()
 
@@ -93,7 +109,7 @@ class PlaybackService :
 
     override fun onDestroy() {
         Timber.i("onDestroy called")
-        releasePlayerAndSession()
+        if (isStarted) releasePlayerAndSession()
         super.onDestroy()
     }
 
@@ -102,17 +118,19 @@ class PlaybackService :
 
     override fun onTaskRemoved(rootIntent: Intent?) {
         Timber.i("Stopping the playback because we were swiped away")
-        releasePlayerAndSession()
+        if (isStarted) releasePlayerAndSession()
         super.onTaskRemoved(rootIntent)
     }
 
     private fun releasePlayerAndSession() {
         Timber.i("Releasing player and session")
-        mediaPlayerManager.serializeCurrentSessionSync()
-        // Broadcast that the service is being shutdown
-        RxBus.stopServiceCommandPublisher.onNext(Unit)
-
+        cancel()
+        backendSwitchGeneration++
+        playbackStateStore.close(player)
+        headsetReceiver?.let(::unregisterReceiver)
+        headsetReceiver = null
         player.removeListener(listener)
+        releaseEqualizer()
         player.release()
         mediaLibrarySession.release()
         rxBusSubscription.dispose()
@@ -153,17 +171,24 @@ class PlaybackService :
             activeServerProvider.getActiveServer().jukeboxByDefault
         ) {
             Timber.i("Jukebox enabled by default")
-            MediaPlayerManager.PlayerBackend.JUKEBOX
+            PlaybackBackend.JUKEBOX
         } else {
-            MediaPlayerManager.PlayerBackend.LOCAL
+            PlaybackBackend.LOCAL
         }
 
         player = createNewBackend(desiredBackend)
+        playbackStateStore = PlaybackStateStore(playbackStateSerializer)
 
         actualBackend = desiredBackend
 
         // Create browser interface
-        librarySessionCallback = MediaLibrarySessionCallback()
+        librarySessionCallback = MediaLibrarySessionCallback(
+            ::moveInPlayOrder,
+            { (player as? QueueAwarePlayer)?.shuffleFromStart() },
+            ::updateBackendFromController,
+            ::shutdownFromController,
+            playbackStateStore::playbackResumption
+        )
 
         // This will need to use the AutoCalls
         mediaLibrarySession = MediaLibrarySession.Builder(this, player, librarySessionCallback)
@@ -174,65 +199,89 @@ class PlaybackService :
         // Send custom layout to legacy session.
         mediaLibrarySession.setCustomLayout(librarySessionCallback.defaultCustomCommands)
 
+        rxBusSubscription += RxBus.libraryAccessStateChangedObservable.subscribe { state ->
+            serverSelectionChanged = state.selectedServerId != selectedServerId
+            if (serverSelectionChanged) DownloadService.requestStop()
+            selectedServerId = state.selectedServerId
+        }
+
         // Set a listener to update the API client when the active server has changed
         rxBusSubscription += RxBus.activeServerChangedObservable.subscribe {
             val desiredBackend = if (!ActiveServerProvider.isOffline() &&
                 activeServerProvider.getActiveServer().jukeboxByDefault
             ) {
-                MediaPlayerManager.PlayerBackend.JUKEBOX
+                PlaybackBackend.JUKEBOX
             } else {
-                MediaPlayerManager.PlayerBackend.LOCAL
+                PlaybackBackend.LOCAL
             }
             // A transition to automatic offline normally keeps the LOCAL backend. Recreate it
             // anyway so updateBackend can discard queued streams that are not downloaded.
-            updateBackend(desiredBackend)
+            val changedServer = serverSelectionChanged
+            serverSelectionChanged = false
+            updateBackend(
+                desiredBackend,
+                retainDownloadsOnly = ActiveServerProvider.isOffline() || changedServer,
+                discardQueue = changedServer && desiredBackend == PlaybackBackend.JUKEBOX
+            )
             // Set the player wake mode
-            (player as? ExoPlayer)?.setWakeMode(getWakeModeFlag())
-        }
-
-        // Set a listener to reset the ShuffleOrder
-        rxBusSubscription += RxBus.shufflePlayObservable.subscribe { shuffle ->
-            // This only applies for local playback
-            val exo = if (player is ExoPlayer) {
-                player as ExoPlayer
-            } else {
-                return@subscribe
-            }
-            val len = player.currentTimeline.windowCount
-
-            Timber.i("Resetting shuffle order, isShuffled: %s", shuffle)
-
-            // If disabling Shuffle return early
-            if (!shuffle) {
-                return@subscribe exo.setShuffleOrder(
-                    ShuffleOrder.UnshuffledShuffleOrder(len)
-                )
-            }
-
-            // Get the position of the current track in the unshuffled order
-            val cur = player.currentMediaItemIndex
-            val seed = System.currentTimeMillis()
-            val random = Random(seed)
-
-            val list = createShuffleListFromCurrentIndex(cur, len, random)
-            Timber.i("New Shuffle order: %s", list.joinToString { it.toString() })
-            exo.shuffleOrder = ShuffleOrder.DefaultShuffleOrder(list, seed)
-        }
-
-        // Listen to the shutdown command
-        rxBusSubscription += RxBus.shutdownCommandObservable.subscribe {
-            Timber.i("Received destroy command via Rx")
-            onDestroy()
+            (player as? QueueAwarePlayer)?.setWakeMode(getWakeModeFlag())
         }
 
         player.addListener(listener)
         isStarted = true
+        playbackStateStore.restore { player }
+        registerHeadsetReceiver()
     }
 
-    private fun updateBackend(newBackend: MediaPlayerManager.PlayerBackend) {
+    private fun registerHeadsetReceiver() {
+        headsetReceiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                if (isInitialStickyBroadcast) return
+                if (actualBackend == PlaybackBackend.JUKEBOX) return
+                when (intent.getIntExtra("state", -1)) {
+                    0 -> player.pause()
+
+                    1 -> if (Settings.resumePlayOnHeadphonePlug && !player.isPlaying) {
+                        playbackStateStore.whenRestored {
+                            player.prepare()
+                            player.play()
+                        }
+                    }
+                }
+            }
+        }.also {
+            registerReceiver(it, IntentFilter(AudioManager.ACTION_HEADSET_PLUG))
+        }
+    }
+
+    private fun shutdownFromController() {
+        Handler(Looper.getMainLooper()).post {
+            if (isStarted) releasePlayerAndSession()
+        }
+    }
+
+    private fun updateBackendFromController(newBackend: PlaybackBackend) {
+        player.pause()
+        if (newBackend == PlaybackBackend.JUKEBOX) DownloadService.requestStop()
+        updateBackend(
+            newBackend,
+            resumePlayback = false,
+            retainDownloadsOnly = ActiveServerProvider.isOffline()
+        )
+    }
+
+    private fun updateBackend(
+        newBackend: PlaybackBackend,
+        resumePlayback: Boolean? = null,
+        retainDownloadsOnly: Boolean = ActiveServerProvider.isOffline(),
+        discardQueue: Boolean = false
+    ) {
         Timber.i("Switching player backends")
+        val switchGeneration = ++backendSwitchGeneration
         val items = (0 until player.mediaItemCount).map(player::getMediaItemAt)
-        if (ActiveServerProvider.isOffline()) {
+        if (discardQueue) {
+            replaceBackend(newBackend, items, emptyList(), resumePlayback)
+        } else if (retainDownloadsOnly) {
             // Room rejects main-thread queries and this method is normally called from the
             // main-thread server-change observable. Snapshot the queue here, filter it on IO,
             // then return to the main thread for the Media3 operations.
@@ -256,29 +305,32 @@ class PlaybackService :
                     }
                 }
                 withContext(Dispatchers.Main) {
-                    if (ActiveServerProvider.isOffline()) {
-                        replaceBackend(newBackend, items, retainedItems)
+                    if (switchGeneration == backendSwitchGeneration) {
+                        replaceBackend(newBackend, items, retainedItems, resumePlayback)
                     }
                 }
             }
         } else {
-            replaceBackend(newBackend, items, items)
+            replaceBackend(newBackend, items, items, resumePlayback)
         }
     }
 
     private fun replaceBackend(
-        newBackend: MediaPlayerManager.PlayerBackend,
+        newBackend: PlaybackBackend,
         items: List<MediaItem>,
-        retainedItems: List<MediaItem>
+        retainedItems: List<MediaItem>,
+        resumePlayback: Boolean? = null
     ) {
         val currentIndex = player.currentMediaItemIndex.coerceAtLeast(0)
         val currentPosition = player.currentPosition
-        val playWhenReady = player.playWhenReady
+        val playWhenReady = resumePlayback ?: player.playWhenReady
         val repeatMode = player.repeatMode
         val shuffleMode = player.shuffleModeEnabled
+        val shuffleOrder = (player as? QueueAwarePlayer)?.currentShuffleOrder()
 
         // Remove old listeners
         player.removeListener(listener)
+        releaseEqualizer()
         player.release()
 
         player = createNewBackend(newBackend)
@@ -307,6 +359,7 @@ class PlaybackService :
             )
             player.repeatMode = repeatMode
             player.shuffleModeEnabled = shuffleMode
+            (player as? QueueAwarePlayer)?.restoreShuffleOrder(shuffleOrder)
             player.prepare()
             player.playWhenReady = playWhenReady
         }
@@ -314,12 +367,20 @@ class PlaybackService :
         actualBackend = newBackend
     }
 
-    private fun createNewBackend(newBackend: MediaPlayerManager.PlayerBackend): Player =
-        if (newBackend == MediaPlayerManager.PlayerBackend.JUKEBOX) {
+    private fun createNewBackend(newBackend: PlaybackBackend): Player = QueueAwarePlayer(
+        if (newBackend == PlaybackBackend.JUKEBOX) {
             getJukeboxPlayer()
         } else {
             getLocalPlayer()
         }
+    )
+
+    private fun releaseEqualizer() {
+        if (equalizer == null) return
+        equalizer?.saveSettings()
+        EqualizerController.release()
+        equalizer = null
+    }
 
     private fun getJukeboxPlayer(): Player = JukeboxMediaPlayer()
 
@@ -373,80 +434,39 @@ class PlaybackService :
             ).build()
     }
 
-    // Inserts media items at insertAt in the flat list and, if shuffle is active,
-    // repositions them to play immediately after the current track in the shuffle order.
-    // Media3's default cloneAndInsert places new items at a random shuffle position,
-    // which breaks "Play Next" in shuffle mode.
     fun insertMediaItemsAsNext(insertAt: Int, mediaItems: List<MediaItem>) {
-        val exo = player as? ExoPlayer ?: return
         Handler(Looper.getMainLooper()).post {
-            exo.addMediaItems(insertAt, mediaItems)
-            if (!exo.shuffleModeEnabled) return@post
-            val timeline = exo.currentTimeline
-            val totalCount = timeline.windowCount
-            if (totalCount <= mediaItems.size) return@post
-
-            // Walk the shuffle order Media3 assigned after the insertion (new items at random pos)
-            val newShuffleArray = IntArray(totalCount)
-            var pos = 0
-            var idx = timeline.getFirstWindowIndex(true)
-            while (idx != C.INDEX_UNSET) {
-                newShuffleArray[pos++] = idx
-                idx = timeline.getNextWindowIndex(idx, Player.REPEAT_MODE_OFF, true)
-            }
-
-            val currentFlatIndex = exo.currentMediaItemIndex
-            val newItemRange = insertAt until insertAt + mediaItems.size
-
-            // Remove new items to find the current track's relative position among old items
-            val withoutNewItems = newShuffleArray.filter { it !in newItemRange }.toIntArray()
-            val currentPosInWithout = withoutNewItems.indexOfFirst { it == currentFlatIndex }
-            if (currentPosInWithout < 0) return@post
-
-            // Build desired order: old items in existing relative order, new items at +1 after current
-            val insertShufflePos = (currentPosInWithout + 1).coerceAtMost(withoutNewItems.size)
-            val desiredOrder = IntArray(totalCount)
-            var srcIdx = 0
-            for (i in desiredOrder.indices) {
-                if (i >= insertShufflePos && i < insertShufflePos + mediaItems.size) {
-                    desiredOrder[i] = newItemRange.first + (i - insertShufflePos)
-                } else {
-                    desiredOrder[i] = withoutNewItems[srcIdx++]
-                }
-            }
-
-            val seed = System.currentTimeMillis()
-            exo.shuffleOrder = ShuffleOrder.DefaultShuffleOrder(desiredOrder, seed)
+            player.addMediaItems(insertAt, mediaItems)
         }
     }
 
-    private fun createShuffleListFromCurrentIndex(
-        currentIndex: Int,
-        length: Int,
-        random: Random
-    ): IntArray {
-        val list = IntArray(length) { it }
-
-        // Shuffle the remaining items using a swapping algorithm
-        for (i in currentIndex + 1 until length) {
-            val swapIndex = (currentIndex + 1) + random.nextInt(i - currentIndex)
-            val swapItem = list[i]
-            list[i] = list[swapIndex]
-            list[swapIndex] = swapItem
-        }
-
-        return list
+    private fun moveInPlayOrder(from: Int, to: Int) {
+        (player as? QueueAwarePlayer)?.moveInPlayOrder(from, to)
     }
 
     private val listener: Player.Listener = object : Player.Listener {
+        override fun onPlayerError(error: PlaybackException) {
+            Timber.w(error, "Playback error")
+            if (isPlaybackConnectivityError(error.errorCode)) {
+                activeServerProvider.reportNetworkFailure(error, playback = true)
+            }
+            if (actualBackend == PlaybackBackend.JUKEBOX) {
+                Handler(Looper.getMainLooper()).post {
+                    updateBackend(PlaybackBackend.LOCAL, retainDownloadsOnly = false)
+                }
+            }
+        }
+
         override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) {
             cacheNextSongs()
             librarySessionCallback.updateCustomShuffleButton(mediaLibrarySession)
+            playbackStateStore.persist(player)
         }
 
         override fun onTimelineChanged(timeline: Timeline, reason: Int) {
             // Handles playlist changes, e.g. when tracks are reordered or deleted
             cacheNextSongs()
+            playbackStateStore.persist(player)
         }
 
         override fun onTracksChanged(tracks: Tracks) {
@@ -454,6 +474,20 @@ class PlaybackService :
         }
 
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            val previousTrack = previousMediaItem?.toTrack()
+            if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) {
+                scrobbler.scrobble(previousTrack, submission = true)
+            }
+            if (previousTrack?.bookmarkPosition?.let { it > 0 } == true &&
+                Settings.shouldClearBookmark
+            ) {
+                launch {
+                    runCatching { getMusicService().deleteBookmark(previousTrack.id) }
+                        .onFailure { Timber.w(it, "Failed to clear completed bookmark") }
+                }
+            }
+            previousMediaItem = mediaItem
+
             // Since we cannot update the metadata of the media item after creation,
             // we cannot set change the rating on it
             // Therefore the track must be our source of truth
@@ -463,11 +497,37 @@ class PlaybackService :
             }
             updateWidgetTrack(track)
             cacheNextSongs()
+            playbackStateStore.persist(player)
         }
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             updateWidgetPlayerState(isPlaying)
             cacheNextSongs()
+            scrobblePlayerState()
+        }
+
+        override fun onRepeatModeChanged(repeatMode: Int) {
+            playbackStateStore.persist(player)
+        }
+
+        override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+            if (!playWhenReady) playbackStateStore.persist(player)
+        }
+
+        override fun onPlaybackStateChanged(playbackState: Int) {
+            if (playbackState == Player.STATE_IDLE) playbackStateStore.persist(player)
+            scrobblePlayerState()
+        }
+    }
+
+    private fun scrobblePlayerState() {
+        val track = player.currentMediaItem?.toTrack() ?: return
+        when {
+            player.playbackState == Player.STATE_READY && player.isPlaying ->
+                scrobbler.scrobble(track, submission = false)
+
+            player.playbackState == Player.STATE_ENDED ->
+                scrobbler.scrobble(track, submission = true)
         }
     }
 
@@ -476,7 +536,7 @@ class PlaybackService :
     }
 
     private fun cacheNextSongs() {
-        if (actualBackend == MediaPlayerManager.PlayerBackend.JUKEBOX) return
+        if (actualBackend == PlaybackBackend.JUKEBOX) return
         Timber.d("PlaybackService caching the next songs")
         val nextSongs = Util.getPlayListFromTimeline(
             player.currentTimeline,
@@ -598,13 +658,7 @@ class PlaybackService :
     }
 
     companion object {
-        var actualBackend: MediaPlayerManager.PlayerBackend? = null
-
-        private var desiredBackend: MediaPlayerManager.PlayerBackend? = null
-        fun setBackend(playerBackend: MediaPlayerManager.PlayerBackend) {
-            desiredBackend = playerBackend
-            instance?.updateBackend(playerBackend)
-        }
+        var actualBackend: PlaybackBackend? = null
 
         var instance: PlaybackService? = null
 
@@ -620,6 +674,16 @@ class PlaybackService :
             "org.moire.ultrasonic.PLACEHOLDER"
         const val CUSTOM_COMMAND_REPEAT_MODE =
             "org.moire.ultrasonic.REPEAT_MODE"
+        const val CUSTOM_COMMAND_MOVE_IN_PLAY_ORDER =
+            "org.moire.ultrasonic.MOVE_IN_PLAY_ORDER"
+        const val CUSTOM_COMMAND_SET_BACKEND =
+            "org.moire.ultrasonic.SET_BACKEND"
+        const val CUSTOM_COMMAND_SHUTDOWN =
+            "org.moire.ultrasonic.SHUTDOWN"
+        const val COMMAND_ARGUMENT_FROM = "from"
+        const val COMMAND_ARGUMENT_TO = "to"
+        const val COMMAND_ARGUMENT_FROM_START = "fromStart"
+        const val COMMAND_ARGUMENT_BACKEND = "backend"
         private const val NOTIFICATION_ID = 3009
     }
 }

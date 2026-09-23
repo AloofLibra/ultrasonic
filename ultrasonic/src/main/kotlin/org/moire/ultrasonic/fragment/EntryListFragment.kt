@@ -14,13 +14,11 @@ import androidx.core.view.isVisible
 import androidx.navigation.fragment.findNavController
 import io.reactivex.rxjava3.disposables.CompositeDisposable
 import org.koin.core.component.KoinScopeComponent
-import org.koin.core.component.inject
 import org.moire.ultrasonic.adapters.FolderSelectorBinder
 import org.moire.ultrasonic.data.ActiveServerProvider
 import org.moire.ultrasonic.domain.Artist
 import org.moire.ultrasonic.domain.GenericEntry
 import org.moire.ultrasonic.domain.Identifiable
-import org.moire.ultrasonic.service.MediaPlayerManager
 import org.moire.ultrasonic.service.RxBus
 import org.moire.ultrasonic.service.plusAssign
 import org.moire.ultrasonic.util.ContextMenuUtil.handleContextMenu
@@ -35,7 +33,6 @@ abstract class EntryListFragment<T : GenericEntry> :
     KoinScopeComponent {
 
     private var rxBusSubscription: CompositeDisposable = CompositeDisposable()
-    private val mediaPlayerManager: MediaPlayerManager by inject()
 
     /**
      * Whether to show the folder selector
@@ -47,7 +44,7 @@ abstract class EntryListFragment<T : GenericEntry> :
     override fun onContextMenuItemSelected(menuItem: MenuItem, item: T): Boolean {
         val isArtist = (item is Artist)
 
-        return handleContextMenu(menuItem, item, isArtist, mediaPlayerManager, this)
+        return handleContextMenu(menuItem, item, isArtist, this)
     }
 
     override fun onItemClick(item: T) {

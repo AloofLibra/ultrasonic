@@ -1,5 +1,6 @@
 package org.moire.ultrasonic.service
 
+import androidx.media3.common.C
 import androidx.media3.session.MediaSession
 import java.io.Serializable
 import org.moire.ultrasonic.domain.Track
@@ -13,7 +14,8 @@ data class PlaybackState(
     val currentPlayingIndex: Int = 0,
     val currentPlayingPosition: Int = 0,
     var shufflePlay: Boolean = false,
-    var repeatMode: Int = 0
+    var repeatMode: Int = 0,
+    val shuffleOrder: IntArray? = null
 ) : Serializable {
     companion object {
         private const val serialVersionUID = -293487987L
@@ -24,6 +26,6 @@ data class PlaybackState(
 fun PlaybackState.toMediaItemsWithStartPosition(): MediaSession.MediaItemsWithStartPosition =
     MediaSession.MediaItemsWithStartPosition(
         songs.map { it.toMediaItem() },
-        currentPlayingIndex,
-        currentPlayingPosition.toLong()
+        if (songs.isEmpty()) C.INDEX_UNSET else currentPlayingIndex.coerceIn(songs.indices),
+        if (songs.isEmpty()) C.TIME_UNSET else currentPlayingPosition.coerceAtLeast(0).toLong()
     )

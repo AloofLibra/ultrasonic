@@ -82,6 +82,7 @@ class DownloadService :
         // Create Coroutine lifecycle scope. We use a SupervisorJob(), otherwise the failure of one
         // would mean the failure of all jobs!
         scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+        storageMonitor.onCreate { requestStop() }
 
         val notificationManagerCompat = NotificationManagerCompat.from(this)
 
@@ -110,6 +111,7 @@ class DownloadService :
 
     override fun onDestroy() {
         super.onDestroy()
+        storageMonitor.onDestroy()
         startFuture = null
 
         isShuttingDown = true

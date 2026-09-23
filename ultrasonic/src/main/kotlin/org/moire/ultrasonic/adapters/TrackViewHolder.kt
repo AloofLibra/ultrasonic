@@ -24,14 +24,19 @@ import com.google.android.material.progressindicator.CircularProgressIndicator
 import io.reactivex.rxjava3.disposables.CompositeDisposable
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import org.koin.core.component.KoinComponent
+import org.koin.core.component.inject
 import org.moire.ultrasonic.R
 import org.moire.ultrasonic.data.ActiveServerProvider
 import org.moire.ultrasonic.data.RatingUpdate
 import org.moire.ultrasonic.domain.Track
 import org.moire.ultrasonic.service.DownloadService
 import org.moire.ultrasonic.service.DownloadState
+import org.moire.ultrasonic.service.PlaybackRepository
+import org.moire.ultrasonic.service.PlaybackSnapshot
 import org.moire.ultrasonic.service.RxBus
 import org.moire.ultrasonic.service.plusAssign
 import org.moire.ultrasonic.util.Settings
@@ -78,15 +83,29 @@ class TrackViewHolder(val view: View) :
     private var isPlayingCached = false
 
     private var rxBusSubscription: CompositeDisposable? = null
+    private var playbackSubscription: Job? = null
+    private val playback by inject<PlaybackRepository>()
 
     @Suppress("ComplexMethod")
-    fun setSong(song: Track, checkable: Boolean, draggable: Boolean, isSelected: Boolean = false) {
+    fun setSong(
+        song: Track,
+        checkable: Boolean,
+        draggable: Boolean,
+        isSelected: Boolean = false,
+        showPlayingInPlayOrder: Boolean = false
+    ) {
         entry = song
 
         // Create new Disposable for the new Subscriptions
+        rxBusSubscription?.dispose()
         rxBusSubscription = CompositeDisposable()
-        rxBusSubscription!! += RxBus.playerStateObservable.subscribe {
-            setPlayIcon(it.track?.id == song.id && it.index == bindingAdapterPosition)
+        playbackSubscription?.cancel()
+        playbackSubscription = launch(Dispatchers.Main) {
+            playback.snapshot.collect {
+                setPlayIcon(
+                    it.isCurrentTrackAt(bindingAdapterPosition, song.id, showPlayingInPlayOrder)
+                )
+            }
         }
 
         rxBusSubscription!! += RxBus.trackDownloadStateObservable.subscribe {
@@ -151,6 +170,7 @@ class TrackViewHolder(val view: View) :
     // This is called when the Holder is recycled and receives a new Song
     fun dispose() {
         rxBusSubscription?.dispose()
+        playbackSubscription?.cancel()
     }
 
     private val playingIcon by lazy {
@@ -368,4 +388,13 @@ class TrackViewHolder(val view: View) :
         title.isSingleLine = !isMaximized
         artist.isSingleLine = !isMaximized
     }
+}
+
+internal fun PlaybackSnapshot.isCurrentTrackAt(
+    displayedIndex: Int,
+    mediaId: String,
+    usePlayOrder: Boolean
+): Boolean {
+    val currentIndex = if (usePlayOrder) currentPlayOrderIndex else currentMediaItemIndex
+    return currentMediaItem?.mediaId == mediaId && currentIndex == displayedIndex
 }

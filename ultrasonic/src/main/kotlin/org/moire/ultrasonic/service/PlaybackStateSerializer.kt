@@ -8,17 +8,37 @@
 package org.moire.ultrasonic.service
 
 import android.content.Context
-import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
-import org.moire.ultrasonic.domain.Track
 import org.moire.ultrasonic.util.Constants
 import org.moire.ultrasonic.util.FileUtil
 import timber.log.Timber
+
+internal class PendingPlaybackStateLoads {
+    private val callbacks = mutableListOf<(PlaybackState?) -> Unit>()
+    private var loading = false
+
+    @Synchronized
+    fun add(callback: (PlaybackState?) -> Unit): Boolean {
+        callbacks += callback
+        return if (loading) {
+            false
+        } else {
+            loading = true
+            true
+        }
+    }
+
+    @Synchronized
+    fun complete(): List<(PlaybackState?) -> Unit> = callbacks.toList().also {
+        callbacks.clear()
+        loading = false
+    }
+}
 
 /**
  * This class is responsible for the serialization / deserialization
@@ -33,72 +53,31 @@ class PlaybackStateSerializer : KoinComponent {
 
     private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val mainScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
-
-    fun serializeAsync(
-        songs: Iterable<Track>,
-        currentPlayingIndex: Int,
-        currentPlayingPosition: Int,
-        shufflePlay: Boolean,
-        repeatMode: Int
-    ) {
-        if (isSerializing.get() || !isSetup.get()) return
-
-        isSerializing.set(true)
-
-        ioScope.launch {
-            serializeNow(
-                songs,
-                currentPlayingIndex,
-                currentPlayingPosition,
-                shufflePlay,
-                repeatMode
-            )
-        }.invokeOnCompletion {
-            isSerializing.set(false)
-        }
-    }
-
-    val isReady: Boolean get() = isSetup.get()
+    private val pendingLoads = PendingPlaybackStateLoads()
 
     @Synchronized
-    internal fun serializeNow(
-        tracks: Iterable<Track>,
-        currentPlayingIndex: Int,
-        currentPlayingPosition: Int,
-        shufflePlay: Boolean,
-        repeatMode: Int
-    ) {
-        val state = PlaybackState(
-            tracks.toList(),
-            currentPlayingIndex,
-            currentPlayingPosition,
-            shufflePlay,
-            repeatMode
-        )
-
+    internal fun serializeNow(state: PlaybackState) {
         Timber.i(
             "Serialized currentPlayingIndex: %d, currentPlayingPosition: %d, shuffle: %b",
             state.currentPlayingIndex,
             state.currentPlayingPosition,
             state.shufflePlay
         )
-
         FileUtil.serialize(context, state, Constants.FILENAME_PLAYLIST_SER)
     }
 
-    fun deserialize(afterDeserialized: (PlaybackState?) -> Unit?) {
-        if (isDeserializing.get()) return
+    fun deserialize(afterDeserialized: (PlaybackState?) -> Unit) {
+        if (!pendingLoads.add(afterDeserialized)) return
         ioScope.launch {
+            var state: PlaybackState? = null
             try {
-                val state = deserializeNow()
-                mainScope.launch {
-                    afterDeserialized(state)
-                }
-                isSetup.set(true)
+                state = deserializeNow()
             } catch (all: Exception) {
                 Timber.e(all, "Had a problem deserializing:")
             } finally {
-                isDeserializing.set(false)
+                mainScope.launch {
+                    pendingLoads.complete().forEach { callback -> callback(state) }
+                }
             }
         }
     }
@@ -117,11 +96,5 @@ class PlaybackStateSerializer : KoinComponent {
         )
 
         return state
-    }
-
-    companion object {
-        private val isSetup = AtomicBoolean(false)
-        private val isSerializing = AtomicBoolean(false)
-        private val isDeserializing = AtomicBoolean(false)
     }
 }
