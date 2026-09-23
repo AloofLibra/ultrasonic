@@ -5,7 +5,12 @@ import androidx.room.PrimaryKey
 import java.io.Serializable
 
 @Entity
-data class Genre(@PrimaryKey val index: String, val name: String) : Serializable {
+data class Genre(@PrimaryKey val index: String, override val name: String) :
+    GenericEntry(),
+    Serializable {
+    override val id: String
+        get() = index
+
     companion object {
         private const val serialVersionUID = -3943025175219134028L
     }

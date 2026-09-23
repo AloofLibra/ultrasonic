@@ -1,11 +1,11 @@
 /*
  * ChatFragment.kt
- * Copyright (C) 2009-2023 Ultrasonic developers
+ * Copyright (C) 2009-2026 Ultrasonic developers
  *
  * Distributed under terms of the GNU GPLv3 license.
  */
 
-package org.moire.ultrasonic.fragment.legacy
+package org.moire.ultrasonic.fragment
 
 import android.os.Bundle
 import android.text.Editable
@@ -19,7 +19,6 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import android.widget.EditText
-import android.widget.ListAdapter
 import android.widget.ListView
 import android.widget.TextView
 import android.widget.TextView.OnEditorActionListener
@@ -29,12 +28,12 @@ import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import com.google.android.material.button.MaterialButton
 import java.util.Locale
-import java.util.Timer
-import java.util.TimerTask
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.koin.core.component.KoinComponent
@@ -58,7 +57,6 @@ class ChatFragment :
     private lateinit var chatListView: ListView
     private lateinit var messageEditText: EditText
     private lateinit var sendButton: MaterialButton
-    private var timer: Timer? = null
     override var swipeRefresh: SwipeRefreshLayout? = null
     private val activeServerProvider: ActiveServerProvider by inject()
 
@@ -126,8 +124,35 @@ class ChatFragment :
                 false
             }
         )
+
+        observeChatMessages()
         load()
-        timerMethod()
+        startPeriodicRefresh()
+    }
+
+    private fun observeChatMessages() {
+        chatViewModel.chatMessages.observe(viewLifecycleOwner) { messages ->
+            if (!messages.isNullOrEmpty()) {
+                chatListView.adapter = ChatAdapter(requireContext(), messages)
+            }
+        }
+    }
+
+    /**
+     * Refresh the chat periodically while the user is actively viewing it
+     */
+    private fun startPeriodicRefresh() {
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                val refreshInterval = Settings.chatRefreshInterval
+                if (refreshInterval > 0) {
+                    while (true) {
+                        delay(refreshInterval.toLong())
+                        load()
+                    }
+                }
+            }
+        }
     }
 
     private val menuProvider: MenuProvider = object : MenuProvider {
@@ -141,40 +166,6 @@ class ChatFragment :
                 return true
             }
             return false
-        }
-    }
-    override fun onResume() {
-        super.onResume()
-        chatViewModel.chatMessages.observe(viewLifecycleOwner) { messages ->
-            if (!messages.isNullOrEmpty()) {
-                val chatAdapter: ListAdapter = ChatAdapter(requireContext(), messages)
-                chatListView.adapter = chatAdapter
-            }
-        }
-        if (timer == null) {
-            timerMethod()
-        }
-    }
-
-    override fun onPause() {
-        super.onPause()
-        timer?.cancel()
-        timer = null
-    }
-
-    private fun timerMethod() {
-        val refreshInterval = Settings.chatRefreshInterval
-        if (refreshInterval > 0) {
-            timer = Timer()
-            timer?.schedule(
-                object : TimerTask() {
-                    override fun run() {
-                        requireActivity().runOnUiThread { load() }
-                    }
-                },
-                refreshInterval.toLong(),
-                refreshInterval.toLong()
-            )
         }
     }
 
