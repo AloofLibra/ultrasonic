@@ -21,6 +21,7 @@ class TrackViewBinder(
     val checkable: Boolean,
     val draggable: Boolean,
     val lifecycleOwner: LifecycleOwner,
+    val showPlayingInPlayOrder: Boolean = false,
     val createContextMenu: (View, Track) -> PopupMenu = { view, _ ->
         Utils.createPopupMenu(
             view,
@@ -52,7 +53,8 @@ class TrackViewBinder(
             song = track,
             checkable = checkable,
             draggable = draggable,
-            diffAdapter.isSelected(track.longId)
+            isSelected = diffAdapter.isSelected(track.longId),
+            showPlayingInPlayOrder = showPlayingInPlayOrder
         )
 
         holder.itemView.setOnLongClickListener {

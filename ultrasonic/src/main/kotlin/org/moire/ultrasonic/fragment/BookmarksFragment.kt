@@ -10,6 +10,7 @@ package org.moire.ultrasonic.fragment
 import android.os.Bundle
 import android.view.View
 import androidx.lifecycle.LiveData
+import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.launch
 import org.moire.ultrasonic.R
@@ -17,7 +18,7 @@ import org.moire.ultrasonic.adapters.BaseAdapter
 import org.moire.ultrasonic.domain.MusicDirectory
 import org.moire.ultrasonic.domain.Track
 import org.moire.ultrasonic.fragment.FragmentTitle.setTitle
-import org.moire.ultrasonic.service.MediaPlayerManager
+import org.moire.ultrasonic.service.QueueInsertionMode
 import org.moire.ultrasonic.util.toastingExceptionHandler
 
 /**
@@ -68,16 +69,16 @@ class BookmarksFragment : TrackCollectionFragment() {
      */
     private fun playNow(songs: List<Track>) {
         if (songs.isNotEmpty()) {
-            mediaPlayerManager.addToPlaylist(
-                songs = songs,
-                autoPlay = false,
-                shuffle = false,
-                insertionMode = MediaPlayerManager.InsertionMode.CLEAR
-            )
-
-            mediaPlayerManager.seekTo(0, songs[0].bookmarkPosition)
-            mediaPlayerManager.prepare()
-            mediaPlayerManager.play()
+            viewLifecycleOwner.lifecycleScope.launch {
+                playbackQueue.add(
+                    tracks = songs,
+                    autoPlay = true,
+                    shuffle = false,
+                    insertionMode = QueueInsertionMode.CLEAR,
+                    startIndex = 0,
+                    startPositionMs = songs[0].bookmarkPosition.toLong()
+                )
+            }
         }
     }
 }

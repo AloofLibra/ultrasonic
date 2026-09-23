@@ -7,7 +7,6 @@
 
 package org.moire.ultrasonic.fragment
 
-import android.annotation.SuppressLint
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.MotionEvent
@@ -15,17 +14,22 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.TextView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.Navigation
 import androidx.navigation.fragment.findNavController
 import com.google.android.material.button.MaterialButton
-import io.reactivex.rxjava3.disposables.Disposable
 import java.lang.Exception
 import kotlin.math.abs
+import kotlinx.coroutines.launch
 import org.koin.android.ext.android.inject
 import org.koin.androidx.scope.ScopeFragment
+import org.koin.androidx.viewmodel.ext.android.viewModel
 import org.moire.ultrasonic.NavigationGraphDirections
 import org.moire.ultrasonic.R
-import org.moire.ultrasonic.service.MediaPlayerManager
+import org.moire.ultrasonic.model.NowPlayingUiState
+import org.moire.ultrasonic.model.NowPlayingViewModel
 import org.moire.ultrasonic.service.RxBus
 import org.moire.ultrasonic.subsonic.ImageLoaderProvider
 import org.moire.ultrasonic.util.Settings
@@ -47,8 +51,7 @@ class NowPlayingFragment : ScopeFragment() {
     private var nowPlayingTrack: TextView? = null
     private var nowPlayingArtist: TextView? = null
 
-    private var rxBusSubscription: Disposable? = null
-    private val mediaPlayerManager: MediaPlayerManager by inject()
+    private val viewModel: NowPlayingViewModel by viewModel()
     private val imageLoaderProvider: ImageLoaderProvider by inject()
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -67,30 +70,28 @@ class NowPlayingFragment : ScopeFragment() {
         nowPlayingAlbumArtImage = view.findViewById(R.id.now_playing_image)
         nowPlayingTrack = view.findViewById(R.id.now_playing_title)
         nowPlayingArtist = view.findViewById(R.id.now_playing_artist)
-        rxBusSubscription = RxBus.playerStateObservable.subscribe { update() }
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                viewModel.uiState.collect(::render)
+            }
+        }
+        view.setOnTouchListener(::handleOnTouch)
+        view.setOnClickListener {
+            Navigation.findNavController(requireActivity(), R.id.nav_host_fragment)
+                .navigate(R.id.playerFragment)
+        }
+        playButton!!.setOnClickListener { viewModel.togglePlayPause() }
     }
 
-    override fun onResume() {
-        super.onResume()
-        update()
-    }
-
-    override fun onDestroy() {
-        super.onDestroy()
-        rxBusSubscription!!.dispose()
-    }
-
-    @SuppressLint("ClickableViewAccessibility")
-    private fun update() {
+    private fun render(state: NowPlayingUiState) {
         try {
-            if (mediaPlayerManager.isPlaying) {
+            if (state.isPlaying) {
                 playButton!!.setIconResource(R.drawable.media_pause)
             } else {
                 playButton!!.setIconResource(R.drawable.media_start)
             }
 
-            val file = mediaPlayerManager.currentMediaItem?.toTrack()
-
+            val file = state.currentMediaItem?.toTrack()
             if (file != null) {
                 val title = file.title
                 val artist = file.artist
@@ -118,20 +119,12 @@ class NowPlayingFragment : ScopeFragment() {
                     findNavController().navigate(action)
                 }
             }
-
-            requireView().setOnTouchListener { _: View?, event: MotionEvent ->
-                handleOnTouch(event)
-            }
-
-            // This empty onClickListener is necessary for the onTouchListener to work
-            requireView().setOnClickListener { }
-            playButton!!.setOnClickListener { mediaPlayerManager.togglePlayPause() }
         } catch (all: Exception) {
             Timber.w(all, "Failed to get notification cover art")
         }
     }
 
-    private fun handleOnTouch(event: MotionEvent): Boolean {
+    private fun handleOnTouch(view: View, event: MotionEvent): Boolean {
         when (event.action) {
             MotionEvent.ACTION_DOWN -> {
                 downX = event.x
@@ -147,22 +140,21 @@ class NowPlayingFragment : ScopeFragment() {
                 if (abs(deltaX) > MIN_DISTANCE) {
                     // left or right
                     if (deltaX < 0) {
-                        mediaPlayerManager.seekToPrevious()
+                        viewModel.seekToPrevious()
                     }
                     if (deltaX > 0) {
-                        mediaPlayerManager.seekToNext()
+                        viewModel.seekToNext()
                     }
                 } else if (abs(deltaY) > MIN_DISTANCE) {
                     if (deltaY < 0) {
                         RxBus.dismissNowPlayingCommandPublisher.onNext(Unit)
                     }
                 } else {
-                    Navigation.findNavController(requireActivity(), R.id.nav_host_fragment)
-                        .navigate(R.id.playerFragment)
+                    view.performClick()
                 }
             }
         }
-        return false
+        return true
     }
 
     companion object {

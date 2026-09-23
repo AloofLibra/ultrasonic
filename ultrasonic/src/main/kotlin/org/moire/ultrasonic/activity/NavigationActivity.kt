@@ -32,7 +32,6 @@ import androidx.drawerlayout.widget.DrawerLayout
 import androidx.fragment.app.FragmentContainerView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
-import androidx.media3.common.MediaItem
 import androidx.media3.common.Player.STATE_BUFFERING
 import androidx.media3.common.Player.STATE_READY
 import androidx.navigation.NavController
@@ -61,11 +60,12 @@ import org.moire.ultrasonic.data.LibraryAccessState
 import org.moire.ultrasonic.data.ServerSettingDao
 import org.moire.ultrasonic.model.ServerSettingsModel
 import org.moire.ultrasonic.provider.SearchSuggestionProvider
-import org.moire.ultrasonic.service.MediaPlayerLifecycleSupport
-import org.moire.ultrasonic.service.MediaPlayerManager
+import org.moire.ultrasonic.service.DownloadService
 import org.moire.ultrasonic.service.MusicServiceFactory
+import org.moire.ultrasonic.service.PlaybackRepository
 import org.moire.ultrasonic.service.RxBus
 import org.moire.ultrasonic.service.plusAssign
+import org.moire.ultrasonic.util.CacheCleaner
 import org.moire.ultrasonic.util.Constants
 import org.moire.ultrasonic.util.InfoDialog
 import org.moire.ultrasonic.util.LocaleHelper
@@ -75,6 +75,7 @@ import org.moire.ultrasonic.util.ShortcutUtil
 import org.moire.ultrasonic.util.Storage
 import org.moire.ultrasonic.util.UncaughtExceptionHandler
 import org.moire.ultrasonic.util.Util
+import org.moire.ultrasonic.util.toMediaItem
 import timber.log.Timber
 
 /**
@@ -112,8 +113,8 @@ class NavigationActivity : ScopeActivity() {
     private var rxBusSubscription: CompositeDisposable = CompositeDisposable()
 
     private val serverSettingsModel: ServerSettingsModel by viewModel()
-    private val lifecycleSupport: MediaPlayerLifecycleSupport by inject()
-    private val mediaPlayerManager: MediaPlayerManager by inject()
+    private val playback: PlaybackRepository by inject()
+    private val cacheCleaner: CacheCleaner by inject()
     private val activeServerProvider: ActiveServerProvider by inject()
     private val serverRepository: ServerSettingDao by inject()
 
@@ -213,11 +214,13 @@ class NavigationActivity : ScopeActivity() {
             hideNowPlaying()
         }
 
-        rxBusSubscription += RxBus.playerStateObservable.subscribe {
-            if (it.state == STATE_READY) {
-                showNowPlaying()
-            } else {
-                hideNowPlaying()
+        lifecycleScope.launch {
+            playback.snapshot.collect {
+                if (it.playbackState == STATE_READY || it.playbackState == STATE_BUFFERING) {
+                    showNowPlaying()
+                } else {
+                    hideNowPlaying()
+                }
             }
         }
 
@@ -346,8 +349,7 @@ class NavigationActivity : ScopeActivity() {
 
         setMenuForServerCapabilities()
 
-        // Lifecycle support's constructor registers some event receivers so it should be created early
-        lifecycleSupport.onCreate()
+        cacheCleaner.clean()
 
         if (!nowPlayingHidden) {
             showNowPlaying()
@@ -419,7 +421,6 @@ class NavigationActivity : ScopeActivity() {
 
                 R.id.menu_exit -> {
                     setResult(Constants.RESULT_CLOSE_ALL)
-                    mediaPlayerManager.onDestroy()
                     finish()
                     exit()
                 }
@@ -536,12 +537,11 @@ class NavigationActivity : ScopeActivity() {
         val service = MusicServiceFactory.getMusicService()
         val musicDirectory = service.getRandomSongs(Settings.maxSongs)
 
-        mediaPlayerManager.addToPlaylist(
-            songs = musicDirectory.getTracks(),
-            autoPlay = true,
-            shuffle = false,
-            insertionMode = MediaPlayerManager.InsertionMode.CLEAR
-        )
+        lifecycleScope.launch {
+            playback.setMediaItems(musicDirectory.getTracks().map { it.toMediaItem() })
+            playback.prepare()
+            playback.play()
+        }
 
         if (Settings.shouldTransitionOnPlayback) {
             currentFragment.findNavController().popBackStack(R.id.playerFragment, true)
@@ -567,13 +567,11 @@ class NavigationActivity : ScopeActivity() {
     private fun exit() {
         Timber.d("User choose to exit the app")
 
-        // Broadcast that the service is being stopped
-        RxBus.stopServiceCommandPublisher.onNext(Unit)
-
-        // Broadcast that the app is being shutdown
-        RxBus.shutdownCommandPublisher.onNext(Unit)
-
-        finishAndRemoveTask()
+        lifecycleScope.launch {
+            DownloadService.requestStop()
+            playback.shutdown()
+            finishAndRemoveTask()
+        }
     }
 
     private fun showWelcomeDialog() {
@@ -624,10 +622,10 @@ class NavigationActivity : ScopeActivity() {
         }
 
         if (nowPlayingView != null) {
-            val playerState: Int = mediaPlayerManager.playbackState
+            val state = playback.snapshot.value
+            val playerState = state.playbackState
             if (playerState == STATE_BUFFERING || playerState == STATE_READY) {
-                val item: MediaItem? = mediaPlayerManager.currentMediaItem
-                if (item != null) {
+                if (state.currentMediaItem != null) {
                     nowPlayingView?.visibility = View.VISIBLE
                 }
             } else {

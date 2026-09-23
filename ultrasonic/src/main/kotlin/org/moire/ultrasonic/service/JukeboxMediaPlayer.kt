@@ -60,6 +60,7 @@ class JukeboxMediaPlayer :
     Player {
     private val tasks = TaskQueue()
     private val executorService = Executors.newSingleThreadScheduledExecutor()
+    private val running = AtomicBoolean(true)
     private var statusUpdateFuture: ScheduledFuture<*>? = null
     private val timeOfLastUpdate = AtomicLong()
     private var jukeboxStatus: JukeboxStatus? = null
@@ -88,13 +89,10 @@ class JukeboxMediaPlayer :
             .setMinVolume(0)
             .setMaxVolume(10)
             .build()
-        val running = AtomicBoolean()
         const val MAX_GAIN = 10
     }
 
     init {
-        running.set(true)
-
         listeners = ListenerSet(
             applicationLooper,
             Clock.DEFAULT
@@ -121,6 +119,8 @@ class JukeboxMediaPlayer :
         running.set(false)
 
         serviceThread?.join()
+        executorService.shutdownNow()
+        listeners.release()
 
         Timber.d("Stopped Jukebox Service")
     }
@@ -157,6 +157,7 @@ class JukeboxMediaPlayer :
     }
 
     override fun seekTo(mediaItemIndex: Int, positionMs: Long) {
+        if (mediaItemIndex !in playlist.indices) return
         tasks.remove(Skip::class.java)
         tasks.remove(Stop::class.java)
         tasks.remove(Start::class.java)
@@ -171,16 +172,11 @@ class JukeboxMediaPlayer :
     }
 
     override fun seekBack() {
-        seekTo(
-            0L.coerceAtMost(
-                (jukeboxStatus?.positionSeconds ?: 0) -
-                    Settings.seekIntervalMillis
-            )
-        )
+        seekTo((currentPosition - Settings.seekInterval).coerceAtLeast(0L))
     }
 
     override fun seekForward() {
-        seekTo((jukeboxStatus?.positionSeconds ?: 0) + Settings.seekIntervalMillis)
+        seekTo(currentPosition + Settings.seekInterval)
     }
 
     override fun isCurrentMediaItemSeekable() = true
@@ -348,9 +344,19 @@ class JukeboxMediaPlayer :
         if (currentIndex < 0 || currentIndex >= playlist.size) return
         if (newIndex < 0 || newIndex >= playlist.size) return
 
-        val insertIndex = if (newIndex < currentIndex) newIndex else (newIndex - 1).coerceAtLeast(0)
         val item = playlist.removeAt(currentIndex)
-        playlist.add(insertIndex, item)
+        playlist.add(newIndex, item)
+        this.currentIndex = when {
+            this.currentIndex == currentIndex -> newIndex
+
+            currentIndex < this.currentIndex && newIndex >= this.currentIndex ->
+                this.currentIndex - 1
+
+            currentIndex > this.currentIndex && newIndex <= this.currentIndex ->
+                this.currentIndex + 1
+
+            else -> this.currentIndex
+        }
         updatePlaylist()
     }
 
@@ -358,6 +364,8 @@ class JukeboxMediaPlayer :
         if (playlist.size == 0) return
         if (index < 0 || index >= playlist.size) return
         playlist.removeAt(index)
+        if (index < currentIndex) currentIndex--
+        currentIndex = currentIndex.coerceAtMost((playlist.size - 1).coerceAtLeast(0))
         updatePlaylist()
     }
 
@@ -391,13 +399,13 @@ class JukeboxMediaPlayer :
     }
 
     override fun seekToNext() {
-        if (currentIndex < 0 || currentIndex >= playlist.size) return
+        if (currentIndex < 0 || currentIndex >= playlist.size - 1) return
         currentIndex++
         seekTo(currentIndex, 0)
     }
 
     override fun seekToPrevious() {
-        if ((jukeboxStatus?.positionSeconds ?: 0) > (Settings.seekIntervalMillis)) {
+        if (currentPosition > maxSeekToPreviousPosition) {
             seekTo(currentIndex, 0)
             return
         }
@@ -415,6 +423,93 @@ class JukeboxMediaPlayer :
         playlist.addAll(mediaItems)
         updatePlaylist()
         seekTo(startIndex, startPositionMs)
+    }
+
+    override fun setMediaItems(mediaItems: MutableList<MediaItem>) {
+        setMediaItems(mediaItems, 0, 0)
+    }
+
+    override fun setMediaItems(mediaItems: MutableList<MediaItem>, resetPosition: Boolean) {
+        val retainedIndex = currentIndex.coerceIn(0, (mediaItems.size - 1).coerceAtLeast(0))
+        val retainedPosition = currentPosition
+        setMediaItems(
+            mediaItems,
+            if (resetPosition) 0 else retainedIndex,
+            if (resetPosition) 0 else retainedPosition
+        )
+    }
+
+    override fun setMediaItem(mediaItem: MediaItem) {
+        setMediaItems(mutableListOf(mediaItem), 0, 0)
+    }
+
+    override fun setMediaItem(mediaItem: MediaItem, startPositionMs: Long) {
+        setMediaItems(mutableListOf(mediaItem), 0, startPositionMs)
+    }
+
+    override fun setMediaItem(mediaItem: MediaItem, resetPosition: Boolean) {
+        setMediaItems(mutableListOf(mediaItem), 0, if (resetPosition) 0 else currentPosition)
+    }
+
+    override fun addMediaItem(mediaItem: MediaItem) {
+        addMediaItems(mediaItemCount, mutableListOf(mediaItem))
+    }
+
+    override fun addMediaItem(index: Int, mediaItem: MediaItem) {
+        addMediaItems(index, mutableListOf(mediaItem))
+    }
+
+    override fun addMediaItems(mediaItems: MutableList<MediaItem>) {
+        addMediaItems(mediaItemCount, mediaItems)
+    }
+
+    override fun removeMediaItems(fromIndex: Int, toIndex: Int) {
+        if (fromIndex !in 0..playlist.size || toIndex !in 0..playlist.size ||
+            fromIndex >= toIndex
+        ) {
+            return
+        }
+        val currentItem = currentMediaItem
+        playlist.subList(fromIndex, toIndex).clear()
+        currentIndex = currentItem?.let(playlist::indexOf)?.takeIf { it >= 0 }
+            ?: currentIndex.coerceAtMost((playlist.size - 1).coerceAtLeast(0))
+        updatePlaylist()
+    }
+
+    override fun moveMediaItems(fromIndex: Int, toIndex: Int, newIndex: Int) {
+        if (fromIndex !in playlist.indices || toIndex !in 1..playlist.size ||
+            fromIndex >= toIndex
+        ) {
+            return
+        }
+        val currentItem = currentMediaItem
+        val moved = playlist.subList(fromIndex, toIndex).toList()
+        playlist.subList(fromIndex, toIndex).clear()
+        playlist.addAll(newIndex.coerceIn(0, playlist.size), moved)
+        currentIndex = currentItem?.let(playlist::indexOf)?.takeIf { it >= 0 } ?: 0
+        updatePlaylist()
+    }
+
+    override fun replaceMediaItem(index: Int, mediaItem: MediaItem) {
+        replaceMediaItems(index, index + 1, mutableListOf(mediaItem))
+    }
+
+    override fun replaceMediaItems(
+        fromIndex: Int,
+        toIndex: Int,
+        mediaItems: MutableList<MediaItem>
+    ) {
+        if (fromIndex !in 0..playlist.size || toIndex !in 0..playlist.size ||
+            fromIndex > toIndex
+        ) {
+            return
+        }
+        val currentItem = currentMediaItem
+        playlist.subList(fromIndex, toIndex).clear()
+        playlist.addAll(fromIndex, mediaItems)
+        currentIndex = currentItem?.let(playlist::indexOf)?.takeIf { it >= 0 }
+            ?: fromIndex.coerceAtMost((playlist.size - 1).coerceAtLeast(0))
+        updatePlaylist()
     }
 
     private fun startProcessTasks() {
@@ -504,7 +599,7 @@ class JukeboxMediaPlayer :
             shouldUpdateCommands = true
             currentIndex = jukeboxStatus.currentPlayingIndex ?: 0
             val currentMedia =
-                if (currentIndex > 0 && currentIndex < playlist.size) {
+                if (currentIndex >= 0 && currentIndex < playlist.size) {
                     playlist[currentIndex]
                 } else {
                     MediaItem.EMPTY
@@ -585,6 +680,7 @@ class JukeboxMediaPlayer :
                     Player.TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED
                 )
             }
+            updateAvailableCommands()
         }
     }
 

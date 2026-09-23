@@ -121,7 +121,7 @@ class ActiveServerProvider(private val repository: ServerSettingDao) :
         if (oldState == newState) return
         // This event describes the server consumers are leaving. On reconnect the saved
         // selection is already the online server, but the old effective server is Offline.
-        // Publishing the selection here makes MediaPlayerManager mistake reconnecting for a
+        // Publishing the selection here makes PlaybackService mistake reconnecting for a
         // server switch and purge its queue of tracks that are not marked as downloads.
         RxBus.activeServerChangingPublisher.onNext(oldState.effectiveServerId)
         accessState = newState

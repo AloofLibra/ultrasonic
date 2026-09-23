@@ -103,12 +103,18 @@ const val PLAY_COMMAND = "play "
  * MediaBrowserService implementation for e.g. Android Auto
  */
 @Suppress("TooManyFunctions", "LargeClass", "UnusedPrivateMember")
-class MediaLibrarySessionCallback :
-    MediaLibraryService.MediaLibrarySession.Callback,
+@OptIn(UnstableApi::class)
+class MediaLibrarySessionCallback(
+    private val moveInPlayOrder: (from: Int, to: Int) -> Unit,
+    private val shuffleFromStart: () -> Unit,
+    private val setBackend: (PlaybackBackend) -> Unit,
+    private val shutdown: () -> Unit,
+    private val playbackResumption: () ->
+    ListenableFuture<MediaSession.MediaItemsWithStartPosition>
+) : MediaLibraryService.MediaLibrarySession.Callback,
     KoinComponent {
 
     private val activeServerProvider: ActiveServerProvider by inject()
-    private val lifecycleSupport: MediaPlayerLifecycleSupport by inject()
 
     private val serviceJob = SupervisorJob()
     private val serviceScope = CoroutineScope(Dispatchers.IO + serviceJob)
@@ -244,6 +250,15 @@ class MediaLibrarySessionCallback :
             // Add custom command to available session commands.
             commandButton.sessionCommand?.let { availableSessionCommands.add(it) }
         }
+        availableSessionCommands.add(
+            SessionCommand(PlaybackService.CUSTOM_COMMAND_MOVE_IN_PLAY_ORDER, Bundle.EMPTY)
+        )
+        availableSessionCommands.add(
+            SessionCommand(PlaybackService.CUSTOM_COMMAND_SET_BACKEND, Bundle.EMPTY)
+        )
+        availableSessionCommands.add(
+            SessionCommand(PlaybackService.CUSTOM_COMMAND_SHUTDOWN, Bundle.EMPTY)
+        )
 
         configureRepeatMode(session.player)
 
@@ -258,14 +273,7 @@ class MediaLibrarySessionCallback :
         mediaSession: MediaSession,
         controller: MediaSession.ControllerInfo,
         isForPlayback: Boolean
-    ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> {
-        val result = SettableFuture.create<MediaSession.MediaItemsWithStartPosition>()
-        serviceScope.launch {
-            // lifecycleSupport will set the MediaItems so we don't actually return them here.
-            lifecycleSupport.onCreate(isForPlayback, null)
-        }
-        return result
-    }
+    ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> = playbackResumption()
 
     private fun configureRepeatMode(player: Player) {
         Timber.d("Car app library available, observing CarConnection")
@@ -443,10 +451,7 @@ class MediaLibrarySessionCallback :
 
             PlaybackService.CUSTOM_COMMAND_SHUFFLE -> {
                 customCommandFuture = Futures.immediateFuture(SessionResult(RESULT_SUCCESS))
-                val enabled = !session.player.shuffleModeEnabled
-                RxBus.shufflePlayPublisher.onNext(enabled)
-                session.player.shuffleModeEnabled = enabled
-                session.updateCustomCommands()
+                handleShuffleCommand(session, args)
             }
 
             PlaybackService.CUSTOM_COMMAND_REPEAT_MODE -> {
@@ -455,6 +460,25 @@ class MediaLibrarySessionCallback :
 
                 session.player.setNextRepeatMode()
                 session.updateCustomCommands()
+            }
+
+            PlaybackService.CUSTOM_COMMAND_MOVE_IN_PLAY_ORDER -> {
+                val from = args.getInt(PlaybackService.COMMAND_ARGUMENT_FROM, -1)
+                val to = args.getInt(PlaybackService.COMMAND_ARGUMENT_TO, -1)
+                customCommandFuture = if (from >= 0 && to >= 0) {
+                    moveInPlayOrder(from, to)
+                    Futures.immediateFuture(SessionResult(RESULT_SUCCESS))
+                } else {
+                    Futures.immediateFuture(SessionResult(SessionError.ERROR_BAD_VALUE))
+                }
+            }
+
+            PlaybackService.CUSTOM_COMMAND_SET_BACKEND ->
+                customCommandFuture = onSetBackendCommand(args)
+
+            PlaybackService.CUSTOM_COMMAND_SHUTDOWN -> {
+                shutdown()
+                customCommandFuture = Futures.immediateFuture(SessionResult(RESULT_SUCCESS))
             }
 
             else -> {
@@ -473,6 +497,27 @@ class MediaLibrarySessionCallback :
                 customCommand,
                 args
             )
+    }
+
+    private fun onSetBackendCommand(args: Bundle): ListenableFuture<SessionResult> {
+        val backend = args.getString(PlaybackService.COMMAND_ARGUMENT_BACKEND)
+            ?.let { runCatching { PlaybackBackend.valueOf(it) }.getOrNull() }
+        return if (backend != null) {
+            setBackend(backend)
+            Futures.immediateFuture(SessionResult(RESULT_SUCCESS))
+        } else {
+            Futures.immediateFuture(SessionResult(SessionError.ERROR_BAD_VALUE))
+        }
+    }
+
+    private fun handleShuffleCommand(session: MediaSession, args: Bundle) {
+        if (args.getBoolean(PlaybackService.COMMAND_ARGUMENT_FROM_START, false)) {
+            shuffleFromStart()
+        } else {
+            val enabled = !session.player.shuffleModeEnabled
+            session.player.shuffleModeEnabled = enabled
+            session.updateCustomCommands()
+        }
     }
 
     override fun onSetRating(

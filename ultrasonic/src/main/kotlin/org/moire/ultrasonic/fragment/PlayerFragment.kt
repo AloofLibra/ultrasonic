@@ -15,8 +15,6 @@ import android.graphics.drawable.Drawable
 import android.graphics.drawable.LayerDrawable
 import android.os.Build
 import android.os.Bundle
-import android.os.Handler
-import android.os.Looper
 import android.view.GestureDetector
 import android.view.LayoutInflater
 import android.view.Menu
@@ -42,6 +40,8 @@ import androidx.core.view.MenuProvider
 import androidx.core.view.isVisible
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import androidx.media3.common.C
 import androidx.media3.common.HeartRating
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
@@ -62,20 +62,20 @@ import java.text.SimpleDateFormat
 import java.util.Collections
 import java.util.Date
 import java.util.Locale
-import java.util.concurrent.Executors
-import java.util.concurrent.ScheduledExecutorService
-import java.util.concurrent.TimeUnit
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.koin.android.ext.android.inject
 import org.koin.androidx.scope.ScopeFragment
+import org.koin.androidx.viewmodel.ext.android.viewModel
 import org.koin.core.component.KoinScopeComponent
 import org.moire.ultrasonic.R
 import org.moire.ultrasonic.adapters.BaseAdapter
@@ -91,14 +91,15 @@ import org.moire.ultrasonic.domain.MusicDirectory
 import org.moire.ultrasonic.domain.Playlist
 import org.moire.ultrasonic.domain.Track
 import org.moire.ultrasonic.fragment.FragmentTitle.setTitle
-import org.moire.ultrasonic.service.MediaPlayerManager
+import org.moire.ultrasonic.model.PlayerViewModel
 import org.moire.ultrasonic.service.MusicServiceFactory.getMusicService
+import org.moire.ultrasonic.service.PlaybackBackend
+import org.moire.ultrasonic.service.PlaybackProgress
 import org.moire.ultrasonic.service.RxBus
 import org.moire.ultrasonic.service.plusAssign
 import org.moire.ultrasonic.subsonic.ImageLoaderProvider
 import org.moire.ultrasonic.subsonic.NetworkAndStorageChecker
 import org.moire.ultrasonic.subsonic.ShareHandler
-import org.moire.ultrasonic.util.CancellationToken
 import org.moire.ultrasonic.util.CommunicationError
 import org.moire.ultrasonic.util.ConfirmationDialog
 import org.moire.ultrasonic.util.Settings
@@ -128,18 +129,17 @@ class PlayerFragment :
 
     // Detectors & Callbacks
     private lateinit var gestureScanner: GestureDetector
-    private lateinit var cancellationToken: CancellationToken
     private lateinit var dragTouchHelper: ItemTouchHelper
 
     // Data & Services
     private val networkAndStorageChecker: NetworkAndStorageChecker by inject()
-    private val mediaPlayerManager: MediaPlayerManager by inject()
+    private val playerViewModel: PlayerViewModel by viewModel()
     private val shareHandler: ShareHandler by inject()
     private val imageLoaderProvider: ImageLoaderProvider by inject()
     private var currentSong: Track? = null
     private lateinit var viewManager: LinearLayoutManager
     private var rxBusSubscription: CompositeDisposable = CompositeDisposable()
-    private lateinit var executorService: ScheduledExecutorService
+    private var progressJob: Job? = null
     private var ioScope = CoroutineScope(Dispatchers.IO)
     private var pendingPlaylists: List<Playlist> = emptyList()
     private var pendingTrackForPlaylist: Track? = null
@@ -256,7 +256,6 @@ class PlayerFragment :
     @Suppress("LongMethod")
     @SuppressLint("ClickableViewAccessibility")
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
-        cancellationToken = CancellationToken()
         setTitle(this, R.string.common_appname)
 
         val windowManager = requireActivity().windowManager
@@ -297,8 +296,8 @@ class PlayerFragment :
         val previousButton: AutoRepeatButton = view.findViewById(R.id.button_previous)
         val nextButton: AutoRepeatButton = view.findViewById(R.id.button_next)
         shuffleButton = view.findViewById(R.id.button_shuffle)
-        updateShuffleButtonState(mediaPlayerManager.isShufflePlayEnabled)
-        updateRepeatButtonState(mediaPlayerManager.repeatMode)
+        updateShuffleButtonState(playerViewModel.uiState.value.shuffleModeEnabled)
+        updateRepeatButtonState(playerViewModel.uiState.value.repeatMode)
 
         hollowStarDrawable = ResourcesCompat.getDrawable(resources, hollowStar, null)!!
         fullStarDrawable = ResourcesCompat.getDrawable(resources, fullStar, null)!!
@@ -331,9 +330,7 @@ class PlayerFragment :
 
         previousButton.setOnClickListener {
             networkAndStorageChecker.warnIfNetworkOrStorageUnavailable()
-            launch(CommunicationError.getHandler(context)) {
-                mediaPlayerManager.seekToPrevious()
-            }
+            playerViewModel.seekToPrevious()
         }
 
         previousButton.setOnRepeatListener {
@@ -342,9 +339,7 @@ class PlayerFragment :
 
         nextButton.setOnClickListener {
             networkAndStorageChecker.warnIfNetworkOrStorageUnavailable()
-            launch(CommunicationError.getHandler(context)) {
-                mediaPlayerManager.seekToNext()
-            }
+            playerViewModel.seekToNext()
         }
 
         nextButton.setOnRepeatListener {
@@ -352,25 +347,19 @@ class PlayerFragment :
         }
 
         pauseButton.setOnClickListener {
-            launch(CommunicationError.getHandler(context)) {
-                mediaPlayerManager.pause()
-            }
+            playerViewModel.pause()
         }
 
         stopButton.setOnClickListener {
-            launch(CommunicationError.getHandler(context)) {
-                mediaPlayerManager.reset()
-            }
+            playerViewModel.clearQueue()
         }
 
         playButton.setOnClickListener {
-            if (!mediaPlayerManager.isJukeboxEnabled) {
+            if (playerViewModel.uiState.value.backend != PlaybackBackend.JUKEBOX) {
                 networkAndStorageChecker.warnIfNetworkOrStorageUnavailable()
             }
 
-            launch(CommunicationError.getHandler(context)) {
-                mediaPlayerManager.play()
-            }
+            playerViewModel.play()
         }
 
         shuffleButton.setOnClickListener {
@@ -378,12 +367,7 @@ class PlayerFragment :
         }
 
         repeatButton.setOnClickListener {
-            var newRepeat = mediaPlayerManager.repeatMode + 1
-            if (newRepeat == 3) {
-                newRepeat = 0
-            }
-
-            mediaPlayerManager.repeatMode = newRepeat
+            val newRepeat = playerViewModel.cycleRepeatMode()
 
             onPlaylistChanged()
 
@@ -407,9 +391,7 @@ class PlayerFragment :
 
         progressBar.setOnSeekBarChangeListener(object : OnSeekBarChangeListener {
             override fun onStopTrackingTouch(seekBar: SeekBar) {
-                launch(CommunicationError.getHandler(context)) {
-                    mediaPlayerManager.seekTo(progressBar.progress)
-                }
+                playerViewModel.seekTo(progressBar.progress.toLong())
             }
 
             override fun onStartTrackingTouch(seekBar: SeekBar) {}
@@ -430,20 +412,18 @@ class PlayerFragment :
             }
         }
 
-        // Observe playlist changes and update the UI
-        rxBusSubscription += RxBus.playlistObservable.subscribe {
-            onPlaylistChanged()
-            updateSeekBar()
-        }
-
-        rxBusSubscription += RxBus.shufflePlayObservable.subscribe {
-            updateShuffleButtonState(it)
-        }
-
-        rxBusSubscription += RxBus.playerStateObservable.subscribe {
-            update()
-            updateTitle(it.state)
-            updateButtonStates(it.state)
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                playerViewModel.uiState.collect {
+                    onPlaylistChanged()
+                    if (currentSong?.id != it.currentMediaItem?.mediaId) onTrackChanged()
+                    updateTitle(it.playbackState)
+                    updateButtonStates(it.playbackState)
+                    updateShuffleButtonState(it.shuffleModeEnabled)
+                    updateRepeatButtonState(it.repeatMode)
+                    updateMediaButtonActivationState()
+                }
+            }
         }
 
         rxBusSubscription += RxBus.ratingPublishedObservable.subscribe { update ->
@@ -469,13 +449,6 @@ class PlayerFragment :
                 Timber.e(all)
             }
         }
-
-        // Subscribe to change in command availability
-        mediaPlayerManager.addListener(object : Player.Listener {
-            override fun onAvailableCommandsChanged(availableCommands: Player.Commands) {
-                updateMediaButtonActivationState()
-            }
-        })
 
         view.setOnTouchListener { _, event -> gestureScanner.onTouchEvent(event) }
     }
@@ -511,7 +484,7 @@ class PlayerFragment :
     }
 
     private fun toggleShuffle() {
-        val isEnabled = mediaPlayerManager.toggleShuffle()
+        val isEnabled = playerViewModel.toggleShuffle()
 
         if (isEnabled) {
             toast(R.string.download_menu_shuffle_on)
@@ -522,9 +495,10 @@ class PlayerFragment :
         updateShuffleButtonState(isEnabled)
     }
 
+    @Suppress("TooGenericExceptionCaught")
     override fun onResume() {
         super.onResume()
-        if (mediaPlayerManager.currentMediaItem == null) {
+        if (playerViewModel.uiState.value.currentMediaItem == null) {
             playlistFlipper.displayedChild = 1
         } else {
             // Download list and Album art must be updated when resumed
@@ -532,12 +506,20 @@ class PlayerFragment :
             onTrackChanged()
         }
 
-        val handler = Handler(Looper.getMainLooper())
-        val runnable = Runnable { handler.post { update(cancellationToken) } }
-        executorService = Executors.newSingleThreadScheduledExecutor()
-        executorService.scheduleWithFixedDelay(runnable, 0L, 500L, TimeUnit.MILLISECONDS)
+        progressJob = viewLifecycleOwner.lifecycleScope.launch {
+            while (true) {
+                try {
+                    updateSeekBar(playerViewModel.readProgress())
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (error: Exception) {
+                    Timber.w(error, "Unable to refresh playback progress")
+                }
+                delay(500L)
+            }
+        }
 
-        if (mediaPlayerManager.keepScreenOn) {
+        if (playerViewModel.keepScreenOn) {
             requireActivity().window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         } else {
             requireActivity().window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -548,7 +530,7 @@ class PlayerFragment :
 
     // Scroll to current playing.
     private fun scrollToCurrent() {
-        val index = mediaPlayerManager.currentPlayOrderIndex
+        val index = playerViewModel.uiState.value.currentPlayOrderIndex
 
         if (index != -1) {
             viewManager.scrollToPosition(index)
@@ -557,13 +539,13 @@ class PlayerFragment :
 
     override fun onPause() {
         super.onPause()
-        executorService.shutdown()
+        progressJob?.cancel()
+        progressJob = null
     }
 
     override fun onDestroyView() {
         rxBusSubscription.dispose()
         cancel("CoroutineScope cancelled because the view was destroyed")
-        cancellationToken.cancel()
         _binding = null
         super.onDestroyView()
     }
@@ -612,7 +594,7 @@ class PlayerFragment :
             equalizerMenuItem.isVisible = isEqualizerAvailable
         }
 
-        val track = mediaPlayerManager.currentMediaItem?.toTrack()
+        val track = playerViewModel.uiState.value.currentMediaItem?.toTrack()
 
         if (track != null) {
             currentSong = track
@@ -630,7 +612,7 @@ class PlayerFragment :
             goToArtist.isVisible = false
         }
 
-        if (mediaPlayerManager.keepScreenOn) {
+        if (playerViewModel.keepScreenOn) {
             screenOption?.setTitle(R.string.download_menu_screen_off)
         } else {
             screenOption?.setTitle(R.string.download_menu_screen_on)
@@ -639,7 +621,7 @@ class PlayerFragment :
         if (jukeboxOption != null) {
             jukeboxOption.isEnabled = jukeboxAvailable
             jukeboxOption.isVisible = jukeboxAvailable
-            if (mediaPlayerManager.isJukeboxEnabled) {
+            if (playerViewModel.uiState.value.backend == PlaybackBackend.JUKEBOX) {
                 jukeboxOption.setTitle(R.string.download_menu_jukebox_off)
             } else {
                 jukeboxOption.setTitle(R.string.download_menu_jukebox_on)
@@ -717,12 +699,12 @@ class PlayerFragment :
 
             R.id.menu_item_screen_on_off -> {
                 val window = requireActivity().window
-                if (mediaPlayerManager.keepScreenOn) {
+                if (playerViewModel.keepScreenOn) {
                     window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-                    mediaPlayerManager.keepScreenOn = false
+                    playerViewModel.keepScreenOn = false
                 } else {
                     window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-                    mediaPlayerManager.keepScreenOn = true
+                    playerViewModel.keepScreenOn = true
                 }
                 return true
             }
@@ -738,8 +720,11 @@ class PlayerFragment :
             }
 
             R.id.menu_item_jukebox -> {
-                val jukeboxEnabled = !mediaPlayerManager.isJukeboxEnabled
-                mediaPlayerManager.isJukeboxEnabled = jukeboxEnabled
+                val jukeboxEnabled =
+                    playerViewModel.uiState.value.backend != PlaybackBackend.JUKEBOX
+                playerViewModel.setBackend(
+                    if (jukeboxEnabled) PlaybackBackend.JUKEBOX else PlaybackBackend.LOCAL
+                )
                 toast(
                     if (jukeboxEnabled) {
                         R.string.download_jukebox_on
@@ -757,14 +742,13 @@ class PlayerFragment :
             }
 
             R.id.menu_item_clear_playlist -> {
-                mediaPlayerManager.isShufflePlayEnabled = false
-                mediaPlayerManager.clear()
+                playerViewModel.clearQueueAndShuffle()
                 onPlaylistChanged()
                 return true
             }
 
             R.id.menu_item_save_playlist -> {
-                if (mediaPlayerManager.playlistSize > 0) {
+                if (playerViewModel.uiState.value.queueInPlayOrder.isNotEmpty()) {
                     showSavePlaylistDialog()
                 }
                 return true
@@ -774,22 +758,22 @@ class PlayerFragment :
                 if (track == null) return true
 
                 val songId = track.id
-                val playerPosition = mediaPlayerManager.playerPosition
-                track.bookmarkPosition = playerPosition
-                val bookmarkTime = Util.formatTotalDuration(playerPosition.toLong(), true)
-                Thread {
-                    val musicService = getMusicService()
-                    try {
-                        musicService.createBookmark(songId, playerPosition)
-                    } catch (all: Exception) {
-                        Timber.e(all)
+                viewLifecycleOwner.lifecycleScope.launch {
+                    val playerPosition = playerViewModel.readProgress().currentPositionMs
+                        .coerceIn(0, Int.MAX_VALUE.toLong()).toInt()
+                    track.bookmarkPosition = playerPosition
+                    val bookmarkTime = Util.formatTotalDuration(playerPosition.toLong(), true)
+                    withContext(Dispatchers.IO) {
+                        runCatching { getMusicService().createBookmark(songId, playerPosition) }
+                            .onFailure { Timber.e(it) }
                     }
-                }.start()
-                val msg = resources.getString(
-                    R.string.download_bookmark_set_at_position,
-                    bookmarkTime
-                )
-                toast(msg)
+                    toast(
+                        resources.getString(
+                            R.string.download_bookmark_set_at_position,
+                            bookmarkTime
+                        )
+                    )
+                }
                 return true
             }
 
@@ -811,8 +795,8 @@ class PlayerFragment :
             }
 
             R.id.menu_item_share -> {
-                val tracks = mediaPlayerManager.playlist.map {
-                    it.toTrack()
+                val tracks = playerViewModel.uiState.value.queueInPlayOrder.map {
+                    it.mediaItem.toTrack()
                 }
                 shareHandler.createShare(
                     this,
@@ -841,21 +825,13 @@ class PlayerFragment :
         }
     }
 
-    private fun update(cancel: CancellationToken? = null) {
-        if (cancel?.isCancellationRequested == true) return
-        if (currentSong?.id != mediaPlayerManager.currentMediaItem?.mediaId) {
-            onTrackChanged()
-        }
-        updateSeekBar()
-    }
-
     private fun savePlaylistInBackground(playlistName: String) {
         toast(resources.getString(R.string.download_playlist_saving, playlistName))
-        mediaPlayerManager.suggestedPlaylistName = playlistName
+        playerViewModel.suggestedPlaylistName = playlistName
 
         // The playlist can be acquired only from the main thread
-        val entries = mediaPlayerManager.playlist.map {
-            it.toTrack()
+        val entries = playerViewModel.uiState.value.queueInPlayOrder.map {
+            it.mediaItem.toTrack()
         }
 
         ioScope.launch {
@@ -907,8 +883,7 @@ class PlayerFragment :
 
         // Create listener
         val clickHandler: ((Track, Int) -> Unit) = { _, listPos ->
-            val mediaIndex = mediaPlayerManager.getUnshuffledIndexOf(listPos)
-            mediaPlayerManager.play(mediaIndex)
+            playerViewModel.playAt(listPos)
         }
 
         viewAdapter.register(
@@ -917,7 +892,8 @@ class PlayerFragment :
                 onContextMenuClick = { menu, id -> onContextMenuItemSelected(menu, id) },
                 checkable = false,
                 draggable = true,
-                lifecycleOwner = viewLifecycleOwner
+                lifecycleOwner = viewLifecycleOwner,
+                showPlayingInPlayOrder = true
             ) { view, track -> onCreateContextMenu(view, track) }.apply {
                 this.startDrag = { holder ->
                     dragTouchHelper.startDrag(holder)
@@ -971,8 +947,8 @@ class PlayerFragment :
             @SuppressLint("NotifyDataSetChanged")
             override fun onSwiped(viewHolder: RecyclerView.ViewHolder, direction: Int) {
                 val viewPos = viewHolder.bindingAdapterPosition
-                val pos = mediaPlayerManager.getUnshuffledIndexOf(viewPos)
-                val item = mediaPlayerManager.getMediaItemAt(pos)
+                val item = playerViewModel.uiState.value.queueInPlayOrder
+                    .getOrNull(viewPos)?.mediaItem
 
                 // Remove the item from the list quickly
                 val items = viewAdapter.getCurrentList().toMutableList()
@@ -988,7 +964,7 @@ class PlayerFragment :
                 toast(songRemoved)
 
                 // Remove the item from the playlist
-                mediaPlayerManager.removeFromPlaylist(pos)
+                playerViewModel.removeAt(viewPos)
             }
 
             override fun onSelectedChanged(viewHolder: RecyclerView.ViewHolder?, actionState: Int) {
@@ -1005,7 +981,7 @@ class PlayerFragment :
                     dragging = false
                     // Move the item in the playlist separately
                     Timber.i("Moving item %s to %s", startPosition, endPosition)
-                    mediaPlayerManager.moveItemInPlaylist(startPosition, endPosition)
+                    playerViewModel.moveInPlayOrder(startPosition, endPosition)
                 }
             }
 
@@ -1092,22 +1068,26 @@ class PlayerFragment :
 
     private fun onPlaylistChanged() {
         // Try to display playlist in play order
-        val list = mediaPlayerManager.playlistInPlayOrder
+        val state = playerViewModel.uiState.value
+        val list = state.queueInPlayOrder.map { it.mediaItem }
         emptyTextView.setText(R.string.playlist_empty)
         viewAdapter.submitList(list.map(MediaItem::toTrack))
         progressIndicator.isVisible = false
         emptyView.isVisible = list.isEmpty()
 
-        updateRepeatButtonState(mediaPlayerManager.repeatMode)
+        updateRepeatButtonState(state.repeatMode)
     }
 
     private fun onTrackChanged() {
-        currentSong = mediaPlayerManager.currentMediaItem?.toTrack()
+        val state = playerViewModel.uiState.value
+        currentSong = state.currentMediaItem?.toTrack()
 
         scrollToCurrent()
-        val totalDuration = mediaPlayerManager.playListDuration
-        val totalSongs = mediaPlayerManager.playlistSize
-        val currentSongIndex = mediaPlayerManager.currentPlayOrderIndex + 1
+        val totalDuration = state.queueInPlayOrder.sumOf {
+            (it.mediaItem.mediaMetadata.extras?.getInt("duration") ?: 0).toLong()
+        }
+        val totalSongs = state.queueInPlayOrder.size
+        val currentSongIndex = state.currentPlayOrderIndex + 1
         val duration = Util.formatTotalDuration(totalDuration)
         val trackFormat =
             String.format(Locale.getDefault(), "%d / %d", currentSongIndex, totalSongs)
@@ -1170,23 +1150,28 @@ class PlayerFragment :
     }
 
     private fun updateMediaButtonActivationState() {
-        nextButton.isEnabled = mediaPlayerManager.canSeekToNext()
-        previousButton.isEnabled = mediaPlayerManager.canSeekToPrevious()
+        val commands = playerViewModel.uiState.value.availableCommands
+        nextButton.isEnabled = commands.contains(Player.COMMAND_SEEK_TO_NEXT)
+        previousButton.isEnabled = commands.contains(Player.COMMAND_SEEK_TO_PREVIOUS)
     }
 
-    @Synchronized
-    private fun updateSeekBar() {
-        val isJukeboxEnabled: Boolean = mediaPlayerManager.isJukeboxEnabled
-        val millisPlayed: Int = max(0, mediaPlayerManager.playerPosition)
-        val duration: Int = mediaPlayerManager.playerDuration
-        val playbackState: Int = mediaPlayerManager.playbackState
+    private fun updateSeekBar(progress: PlaybackProgress) {
+        val state = playerViewModel.uiState.value
+        val isJukeboxEnabled = state.backend == PlaybackBackend.JUKEBOX
+        val millisPlayed = progress.currentPositionMs.coerceIn(0, Int.MAX_VALUE.toLong()).toInt()
+        val reportedDuration = progress.durationMs
+        val duration = if (reportedDuration != C.TIME_UNSET) {
+            reportedDuration.coerceIn(0, Int.MAX_VALUE.toLong()).toInt()
+        } else {
+            (state.currentMediaItem?.mediaMetadata?.extras?.getInt("duration") ?: 0) * 1000
+        }
 
         if (currentSong != null) {
             positionTextView.text = Util.formatTotalDuration(millisPlayed.toLong(), true)
             durationTextView.text = Util.formatTotalDuration(duration.toLong(), true)
             progressBar.max = if (duration == 0) 100 else duration // Work-around for apparent bug.
             progressBar.progress = millisPlayed
-            progressBar.isEnabled = mediaPlayerManager.isPlaying || isJukeboxEnabled
+            progressBar.isEnabled = state.isPlaying || isJukeboxEnabled
         } else {
             positionTextView.setText(R.string.util_zero_time)
             durationTextView.setText(R.string.util_no_time)
@@ -1195,8 +1180,7 @@ class PlayerFragment :
             progressBar.isEnabled = false
         }
 
-        val progress = mediaPlayerManager.bufferedPercentage
-        updateBufferProgress(playbackState, progress)
+        updateBufferProgress(state.playbackState, progress.bufferedPercentage)
     }
 
     private fun updateTitle(playbackState: Int) {
@@ -1209,7 +1193,7 @@ class PlayerFragment :
             }
 
             Player.STATE_READY -> {
-                if (mediaPlayerManager.isShufflePlayEnabled) {
+                if (playerViewModel.uiState.value.shuffleModeEnabled) {
                     setTitle(
                         this@PlayerFragment,
                         R.string.download_playerstate_playing_shuffle
@@ -1236,7 +1220,7 @@ class PlayerFragment :
     }
 
     private fun updateButtonStates(playbackState: Int) {
-        val isPlaying = mediaPlayerManager.isPlaying
+        val isPlaying = playerViewModel.uiState.value.isPlaying
         when (playbackState) {
             Player.STATE_READY -> {
                 pauseButton.isVisible = isPlaying
@@ -1259,13 +1243,7 @@ class PlayerFragment :
     }
 
     private fun seek(forward: Boolean) {
-        launch(CommunicationError.getHandler(context)) {
-            if (forward) {
-                mediaPlayerManager.seekForward()
-            } else {
-                mediaPlayerManager.seekBack()
-            }
-        }
+        if (forward) playerViewModel.seekForward() else playerViewModel.seekBack()
     }
 
     override fun onDown(me: MotionEvent): Boolean = false
@@ -1287,28 +1265,28 @@ class PlayerFragment :
         // Right to Left swipe
         if (e1X - e2X > swipeDistance && absX > swipeVelocity) {
             networkAndStorageChecker.warnIfNetworkOrStorageUnavailable()
-            mediaPlayerManager.seekToNext()
+            playerViewModel.seekToNext()
             return true
         }
 
         // Left to Right swipe
         if (e2X - e1X > swipeDistance && absX > swipeVelocity) {
             networkAndStorageChecker.warnIfNetworkOrStorageUnavailable()
-            mediaPlayerManager.seekToPrevious()
+            playerViewModel.seekToPrevious()
             return true
         }
 
         // Top to Bottom swipe
         if (e2Y - e1Y > swipeDistance && absY > swipeVelocity) {
             networkAndStorageChecker.warnIfNetworkOrStorageUnavailable()
-            mediaPlayerManager.seekTo(mediaPlayerManager.playerPosition + 30000)
+            playerViewModel.seekBy(30_000)
             return true
         }
 
         // Bottom to Top swipe
         if (e1Y - e2Y > swipeDistance && absY > swipeVelocity) {
             networkAndStorageChecker.warnIfNetworkOrStorageUnavailable()
-            mediaPlayerManager.seekTo(mediaPlayerManager.playerPosition - 8000)
+            playerViewModel.seekBy(-8_000)
             return true
         }
         return false
@@ -1461,7 +1439,7 @@ class PlayerFragment :
         builder.setView(layout)
         builder.setCancelable(true)
         val dialog = builder.create()
-        val playlistName = mediaPlayerManager.suggestedPlaylistName
+        val playlistName = playerViewModel.suggestedPlaylistName
         if (playlistName != null) {
             playlistNameView.setText(playlistName)
         } else {
