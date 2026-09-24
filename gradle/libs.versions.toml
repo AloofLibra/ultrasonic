@@ -24,7 +24,7 @@ swipeRefresh           = "1.2.0"
 documentfile           = "1.1.0"
 
 retrofit               = "3.0.0"
-jackson                = "2.22.2"
+jackson                = "2.22.3"
 okhttp                 = "5.5.0"
 koin                   = "4.2.2"
 coil                   = "3.6.2"
