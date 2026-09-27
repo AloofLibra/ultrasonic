@@ -9,9 +9,9 @@ package org.moire.ultrasonic.service
 
 import androidx.media3.common.HeartRating
 import androidx.media3.common.StarRating
-import io.reactivex.rxjava3.disposables.CompositeDisposable
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.moire.ultrasonic.data.RatingUpdate
@@ -23,15 +23,17 @@ import timber.log.Timber
 * In the future it could be extended to store the ratings when offline
 * and submit them when back online.
 * Only the manager should publish RatingSubmitted events
- */
+*/
 class RatingManager : CoroutineScope by CoroutineScope(Dispatchers.Default) {
-    private val rxBusSubscription: CompositeDisposable = CompositeDisposable()
+    private var ratingSubscription: Job? = null
 
     var lastUpdate: RatingUpdate? = null
 
     init {
-        rxBusSubscription += RxBus.ratingSubmitterObservable.subscribe {
-            submitRating(it)
+        ratingSubscription = launch {
+            UltrasonicBus.ratingSubmitter.collect {
+                submitRating(it)
+            }
         }
     }
 
@@ -59,7 +61,7 @@ class RatingManager : CoroutineScope by CoroutineScope(Dispatchers.Default) {
                         Timber.e(all)
                     }
                 }
-                RxBus.ratingPublished.onNext(
+                UltrasonicBus.publishRatingPublished(
                     update.copy(success = success)
                 )
             }
@@ -74,7 +76,7 @@ class RatingManager : CoroutineScope by CoroutineScope(Dispatchers.Default) {
                         Timber.e(all)
                     }
                 }
-                RxBus.ratingPublished.onNext(
+                UltrasonicBus.publishRatingPublished(
                     update.copy(success = success)
                 )
             }

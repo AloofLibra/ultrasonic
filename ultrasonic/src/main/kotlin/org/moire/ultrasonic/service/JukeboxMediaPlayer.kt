@@ -31,6 +31,13 @@ import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
+import kotlin.coroutines.CoroutineContext
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import org.moire.ultrasonic.R
 import org.moire.ultrasonic.api.subsonic.ApiNotSupportedException
 import org.moire.ultrasonic.api.subsonic.SubsonicRESTException
@@ -39,11 +46,11 @@ import org.moire.ultrasonic.data.ActiveServerProvider.Companion.isOffline
 import org.moire.ultrasonic.domain.JukeboxStatus
 import org.moire.ultrasonic.service.MusicServiceFactory.getMusicService
 import org.moire.ultrasonic.util.Settings
-import org.moire.ultrasonic.util.Util.sleepQuietly
 import timber.log.Timber
 
 private const val STATUS_UPDATE_INTERVAL_SECONDS = 5L
 private const val QUEUE_POLL_INTERVAL_SECONDS = 1L
+private const val JUKEBOX_POLL_DELAY_MS = 10L
 
 /**
  * Provides an asynchronous interface to the remote jukebox on the Subsonic server.
@@ -57,9 +64,15 @@ private const val QUEUE_POLL_INTERVAL_SECONDS = 1L
 @SuppressLint("UnsafeOptInUsageError")
 class JukeboxMediaPlayer :
     JukeboxUnimplementedFunctions(),
-    Player {
+    Player,
+    CoroutineScope {
     private val tasks = TaskQueue()
     private val executorService = Executors.newSingleThreadScheduledExecutor()
+
+    // Single-threaded dispatcher keeps the worker serialized exactly like the previous
+    // dedicated thread; tasks run off the main thread as before.
+    override val coroutineContext: CoroutineContext =
+        executorService.asCoroutineDispatcher() + Job()
     private val running = AtomicBoolean(true)
     private var statusUpdateFuture: ScheduledFuture<*>? = null
     private val timeOfLastUpdate = AtomicLong()
@@ -69,7 +82,7 @@ class JukeboxMediaPlayer :
     private val floatGain: Float
         get() = gain.toFloat() / MAX_GAIN
 
-    private var serviceThread: Thread? = null
+    private var processTasksJob: Job? = null
 
     private var listeners: ListenerSet<Player.Listener>
     private val playlist: MutableList<MediaItem> = mutableListOf()
@@ -118,7 +131,7 @@ class JukeboxMediaPlayer :
         if (!running.get()) return
         running.set(false)
 
-        serviceThread?.join()
+        processTasksJob?.cancel()
         executorService.shutdownNow()
         listeners.release()
 
@@ -513,12 +526,9 @@ class JukeboxMediaPlayer :
     }
 
     private fun startProcessTasks() {
-        serviceThread = object : Thread() {
-            override fun run() {
-                processTasks()
-            }
+        processTasksJob = launch {
+            processTasks()
         }
-        (serviceThread as Thread).start()
     }
 
     @Synchronized
@@ -545,19 +555,27 @@ class JukeboxMediaPlayer :
     }
 
     @Suppress("LoopWithTooManyJumpStatements")
-    private fun processTasks() {
+    private suspend fun processTasks() {
         Timber.d("JukeboxMediaPlayer processTasks starting")
         while (running.get()) {
-            // Sleep a bit to spare processor time if we loop a lot
-            sleepQuietly(10)
-            // This is only necessary if Ultrasonic goes offline sooner than the thread stops
-            if (isOffline()) continue
+            // This is only necessary if Ultrasonic goes offline sooner than the worker stops
+            if (isOffline()) {
+                delay(JUKEBOX_POLL_DELAY_MS)
+                continue
+            }
             var task: JukeboxTask? = null
             try {
-                task = tasks.poll() ?: continue
+                // Suspending poll: waits for a task without burning CPU, and reacts to
+                // cancellation immediately while waiting.
+                task = tasks.poll() ?: run {
+                    delay(JUKEBOX_POLL_DELAY_MS)
+                    continue
+                }
                 Timber.v("JukeBoxMediaPlayer processTasks processes Task %s", task::class)
                 val status = task.execute()
                 onStatusUpdate(status)
+            } catch (cancellation: CancellationException) {
+                throw cancellation
             } catch (all: Throwable) {
                 onError(task, all)
             }

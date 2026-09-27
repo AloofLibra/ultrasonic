@@ -14,23 +14,23 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.FragmentManager
+import androidx.lifecycle.lifecycleScope
 import androidx.viewpager2.adapter.FragmentStateAdapter
 import androidx.viewpager2.widget.ViewPager2
 import androidx.viewpager2.widget.ViewPager2.OnPageChangeCallback
 import com.google.android.material.tabs.TabLayout
 import com.google.android.material.tabs.TabLayoutMediator
-import io.reactivex.rxjava3.disposables.CompositeDisposable
 import java.lang.ref.SoftReference
 import kotlin.collections.HashMap
 import kotlin.collections.hashMapOf
 import kotlin.collections.set
+import kotlinx.coroutines.launch
 import org.koin.androidx.scope.ScopeFragment
 import org.koin.core.component.KoinScopeComponent
 import org.moire.ultrasonic.NavigationGraphDirections
 import org.moire.ultrasonic.R
 import org.moire.ultrasonic.api.subsonic.models.AlbumListType
-import org.moire.ultrasonic.service.RxBus
-import org.moire.ultrasonic.service.plusAssign
+import org.moire.ultrasonic.service.UltrasonicBus
 import org.moire.ultrasonic.util.LayoutType
 import org.moire.ultrasonic.util.Settings
 import org.moire.ultrasonic.view.EMPTY_CAPABILITIES
@@ -49,7 +49,6 @@ class MainFragment :
 
     private lateinit var musicCollectionAdapter: MusicCollectionAdapter
     private lateinit var viewPager: ViewPager2
-    private val rxBusSubscription = CompositeDisposable()
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -87,9 +86,11 @@ class MainFragment :
         filterButtonBar!!.setLayoutType(layoutType)
 
         // Reconfigure available capabilities when we switch between online and offline mode.
-        rxBusSubscription += RxBus.activeServerChangedObservable.subscribe {
-            val frag = findCurrentFragment()
-            filterButtonBar!!.configureWithCapabilitiesFromFragment(frag)
+        lifecycleScope.launch {
+            UltrasonicBus.activeServerChanged.collect {
+                val frag = findCurrentFragment()
+                filterButtonBar!!.configureWithCapabilitiesFromFragment(frag)
+            }
         }
 
         // Listen to changes in the current page (=fragment)
@@ -150,7 +151,6 @@ class MainFragment :
 
     override fun onDestroyView() {
         super.onDestroyView()
-        rxBusSubscription.dispose()
     }
 }
 

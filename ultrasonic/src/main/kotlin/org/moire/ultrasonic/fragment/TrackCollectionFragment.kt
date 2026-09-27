@@ -25,7 +25,6 @@ import androidx.navigation.fragment.navArgs
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.button.MaterialButton
-import io.reactivex.rxjava3.disposables.CompositeDisposable
 import java.util.Collections
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -46,8 +45,7 @@ import org.moire.ultrasonic.fragment.FragmentTitle.setTitle
 import org.moire.ultrasonic.model.TrackCollectionModel
 import org.moire.ultrasonic.service.PlaybackQueueActions
 import org.moire.ultrasonic.service.QueueInsertionMode
-import org.moire.ultrasonic.service.RxBus
-import org.moire.ultrasonic.service.plusAssign
+import org.moire.ultrasonic.service.UltrasonicBus
 import org.moire.ultrasonic.subsonic.ShareHandler
 import org.moire.ultrasonic.subsonic.VideoPlayer
 import org.moire.ultrasonic.util.ConfirmationDialog
@@ -93,7 +91,6 @@ open class TrackCollectionFragment(initialOrder: SortOrder? = null) :
     private val shareHandler: ShareHandler by inject()
 
     override val listModel: TrackCollectionModel by viewModels()
-    private val rxBusSubscription: CompositeDisposable = CompositeDisposable()
 
     private var sortOrder = initialOrder
 
@@ -168,13 +165,7 @@ open class TrackCollectionFragment(initialOrder: SortOrder? = null) :
             )
         )
 
-        // Change the buttons if the status of any selected track changes
-        rxBusSubscription += RxBus.trackDownloadStateObservable.subscribe {
-            if (it.progress != null) return@subscribe
-            val selectedSongs = getSelectedTracks()
-            if (!selectedSongs.any { song -> song.id == it.id }) return@subscribe
-            triggerButtonUpdate(selectedSongs)
-        }
+        observeDownloadStateForButtons()
 
         triggerButtonUpdate()
 
@@ -310,8 +301,19 @@ open class TrackCollectionFragment(initialOrder: SortOrder? = null) :
         }
     }
 
+    // Change the buttons if the status of any selected track changes
+    private fun observeDownloadStateForButtons() {
+        lifecycleScope.launch {
+            UltrasonicBus.trackDownloadState.collect {
+                if (it.progress != null) return@collect
+                val selectedSongs = getSelectedTracks()
+                if (!selectedSongs.any { song -> song.id == it.id }) return@collect
+                triggerButtonUpdate(selectedSongs)
+            }
+        }
+    }
+
     override fun onDestroyView() {
-        rxBusSubscription.dispose()
         super.onDestroyView()
     }
 

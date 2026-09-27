@@ -21,7 +21,6 @@ import androidx.media3.common.StarRating
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.color.MaterialColors
 import com.google.android.material.progressindicator.CircularProgressIndicator
-import io.reactivex.rxjava3.disposables.CompositeDisposable
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -37,8 +36,7 @@ import org.moire.ultrasonic.service.DownloadService
 import org.moire.ultrasonic.service.DownloadState
 import org.moire.ultrasonic.service.PlaybackRepository
 import org.moire.ultrasonic.service.PlaybackSnapshot
-import org.moire.ultrasonic.service.RxBus
-import org.moire.ultrasonic.service.plusAssign
+import org.moire.ultrasonic.service.UltrasonicBus
 import org.moire.ultrasonic.util.Settings
 import org.moire.ultrasonic.util.Util
 import org.moire.ultrasonic.util.Util.themeColor
@@ -82,7 +80,8 @@ class TrackViewHolder(val view: View) :
     private var cachedStatus = DownloadState.UNKNOWN
     private var isPlayingCached = false
 
-    private var rxBusSubscription: CompositeDisposable? = null
+    private var busSubscription: Job? = null
+    private var ratingSubscription: Job? = null
     private var playbackSubscription: Job? = null
     private val playback by inject<PlaybackRepository>()
 
@@ -96,9 +95,9 @@ class TrackViewHolder(val view: View) :
     ) {
         entry = song
 
-        // Create new Disposable for the new Subscriptions
-        rxBusSubscription?.dispose()
-        rxBusSubscription = CompositeDisposable()
+        // Create new Jobs for the new Subscriptions
+        busSubscription?.cancel()
+        ratingSubscription?.cancel()
         playbackSubscription?.cancel()
         playbackSubscription = launch(Dispatchers.Main) {
             playback.snapshot.collect {
@@ -108,16 +107,18 @@ class TrackViewHolder(val view: View) :
             }
         }
 
-        rxBusSubscription!! += RxBus.trackDownloadStateObservable.subscribe {
-            if (it.id != song.id) return@subscribe
-            updateStatus(it.state, it.progress)
+        busSubscription = launch(Dispatchers.Main) {
+            UltrasonicBus.trackDownloadState.collect {
+                if (it.id != song.id) return@collect
+                updateStatus(it.state, it.progress)
+            }
         }
 
         // Listen for rating updates
-        rxBusSubscription!! += RxBus.ratingPublishedObservable.subscribe {
-            launch(Dispatchers.Main) {
+        ratingSubscription = launch(Dispatchers.Main) {
+            UltrasonicBus.ratingPublished.collect {
                 // Ignore updates which are not for the current song
-                if (it.id != song.id) return@launch
+                if (it.id != song.id) return@collect
 
                 if (it.rating is HeartRating) {
                     updateRatingDisplay(song.userRating, it.rating.isHeart)
@@ -151,11 +152,11 @@ class TrackViewHolder(val view: View) :
         }
 
         // Instead of blocking the UI thread while looking up the current state,
-        // launch the request in an IO thread and propagate the result through RX
+        // launch the request in an IO thread and propagate the result through the bus
         launch {
             val state = DownloadService.getDownloadState(song)
-            RxBus.trackDownloadStatePublisher.onNext(
-                RxBus.TrackDownloadState(song.id, state, null)
+            UltrasonicBus.publishTrackDownloadState(
+                UltrasonicBus.TrackDownloadState(song.id, state, null)
             )
         }
 
@@ -169,7 +170,8 @@ class TrackViewHolder(val view: View) :
 
     // This is called when the Holder is recycled and receives a new Song
     fun dispose() {
-        rxBusSubscription?.dispose()
+        busSubscription?.cancel()
+        ratingSubscription?.cancel()
         playbackSubscription?.cancel()
     }
 
@@ -214,7 +216,7 @@ class TrackViewHolder(val view: View) :
     private fun toggleHeart(track: Track) {
         track.starred = !track.starred
         updateRatingDisplay(track.userRating, track.starred)
-        RxBus.ratingSubmitter.onNext(
+        UltrasonicBus.publishRatingSubmitted(
             RatingUpdate(track.id, HeartRating(track.starred))
         )
     }
@@ -237,7 +239,7 @@ class TrackViewHolder(val view: View) :
             }
             track.userRating = rating
             updateRatingDisplay(track.userRating, track.starred)
-            RxBus.ratingSubmitter.onNext(
+            UltrasonicBus.publishRatingSubmitted(
                 RatingUpdate(track.id, StarRating(5, rating.toFloat()))
             )
             true

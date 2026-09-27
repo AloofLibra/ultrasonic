@@ -15,7 +15,7 @@ import org.koin.core.component.KoinComponent
 import org.moire.ultrasonic.R
 import org.moire.ultrasonic.domain.Identifiable
 import org.moire.ultrasonic.domain.MusicFolder
-import org.moire.ultrasonic.service.RxBus
+import org.moire.ultrasonic.service.UltrasonicBus
 
 /**
  * This little view shows the currently selected Folder (or catalog) on the music server.
@@ -109,7 +109,7 @@ class FolderSelectorBinder(context: Context) :
             menuItem.isChecked = true
             folderName.text = musicFolderName
 
-            RxBus.musicFolderChangedEventPublisher.onNext(RxBus.Folder(selectedFolderId))
+            UltrasonicBus.publishMusicFolderChanged(UltrasonicBus.Folder(selectedFolderId))
 
             return true
         }

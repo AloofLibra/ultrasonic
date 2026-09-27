@@ -39,8 +39,6 @@ robolectric            = "4.17"
 timber                 = "5.0.1"
 fastScroll             = "2.0.1"
 colorPicker            = "2.5.0"
-rxJava                 = "3.1.12"
-rxAndroid              = "3.0.2"
 multiType              = "4.3.0"
 
 [libraries]
@@ -89,8 +87,6 @@ coil                    = { module = "io.coil-kt.coil3:coil", version.ref = "coi
 timber                  = { module = "com.jakewharton.timber:timber", version.ref = "timber" }
 fastScroll              = { module = "com.simplecityapps:recyclerview-fastscroll", version.ref = "fastScroll" }
 colorPickerView         = { module = "com.github.skydoves:colorpickerview", version.ref = "colorPicker" }
-rxJava                  = { module = "io.reactivex.rxjava3:rxjava", version.ref = "rxJava" }
-rxAndroid               = { module = "io.reactivex.rxjava3:rxandroid", version.ref = "rxAndroid" }
 multiType               = { module = "com.drakeet.multitype:multitype", version.ref = "multiType" }
 
 junit                   = { module = "junit:junit", version.ref = "junit4" }

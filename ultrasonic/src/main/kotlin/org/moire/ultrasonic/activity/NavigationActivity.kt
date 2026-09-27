@@ -45,7 +45,6 @@ import androidx.navigation.ui.setupActionBarWithNavController
 import androidx.navigation.ui.setupWithNavController
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.navigation.NavigationView
-import io.reactivex.rxjava3.disposables.CompositeDisposable
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -63,8 +62,7 @@ import org.moire.ultrasonic.provider.SearchSuggestionProvider
 import org.moire.ultrasonic.service.DownloadService
 import org.moire.ultrasonic.service.MusicServiceFactory
 import org.moire.ultrasonic.service.PlaybackRepository
-import org.moire.ultrasonic.service.RxBus
-import org.moire.ultrasonic.service.plusAssign
+import org.moire.ultrasonic.service.UltrasonicBus
 import org.moire.ultrasonic.util.CacheCleaner
 import org.moire.ultrasonic.util.Constants
 import org.moire.ultrasonic.util.InfoDialog
@@ -109,8 +107,6 @@ class NavigationActivity : ScopeActivity() {
     var searchQuery: String? = null
 
     private lateinit var appBarConfiguration: AppBarConfiguration
-
-    private var rxBusSubscription: CompositeDisposable = CompositeDisposable()
 
     private val serverSettingsModel: ServerSettingsModel by viewModel()
     private val playback: PlaybackRepository by inject()
@@ -209,9 +205,11 @@ class NavigationActivity : ScopeActivity() {
         // Ask for permission to send notifications
         Util.ensurePermissionToPostNotification(this)
 
-        rxBusSubscription += RxBus.dismissNowPlayingCommandObservable.subscribe {
-            nowPlayingHidden = true
-            hideNowPlaying()
+        lifecycleScope.launch {
+            UltrasonicBus.dismissNowPlayingCommand.collect {
+                nowPlayingHidden = true
+                hideNowPlaying()
+            }
         }
 
         lifecycleScope.launch {
@@ -224,18 +222,24 @@ class NavigationActivity : ScopeActivity() {
             }
         }
 
-        rxBusSubscription += RxBus.themeChangedEventObservable.subscribe {
-            recreate()
+        lifecycleScope.launch {
+            UltrasonicBus.themeChangedEvent.collect {
+                recreate()
+            }
         }
 
-        rxBusSubscription += RxBus.activeServerChangedObservable.subscribe {
-            updateNavigationHeaderForServer()
-            setMenuForServerCapabilities()
+        lifecycleScope.launch {
+            UltrasonicBus.activeServerChanged.collect {
+                updateNavigationHeaderForServer()
+                setMenuForServerCapabilities()
+            }
         }
 
-        rxBusSubscription +=
-            RxBus.libraryAccessStateChangedObservable.subscribe(::renderAccessState)
-        renderAccessState(activeServerProvider.getLibraryAccessState())
+        // The StateFlow delivers the current state on collection, no separate
+        // initial render is necessary. NavigationActivity runs on the main thread.
+        lifecycleScope.launch {
+            activeServerProvider.accessState.collect(::renderAccessState)
+        }
 
         serverRepository.liveServerCount().observe(this) { count ->
             cachedServerCount = count ?: 0
@@ -364,7 +368,6 @@ class NavigationActivity : ScopeActivity() {
      */
     override fun onDestroy() {
         Timber.d("onDestroy called")
-        rxBusSubscription.dispose()
         super.onDestroy()
     }
 

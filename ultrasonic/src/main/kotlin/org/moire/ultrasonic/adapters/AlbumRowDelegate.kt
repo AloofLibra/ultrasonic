@@ -23,7 +23,7 @@ import org.koin.core.component.inject
 import org.moire.ultrasonic.R
 import org.moire.ultrasonic.data.RatingUpdate
 import org.moire.ultrasonic.domain.Album
-import org.moire.ultrasonic.service.RxBus
+import org.moire.ultrasonic.service.UltrasonicBus
 import org.moire.ultrasonic.subsonic.ImageLoaderProvider
 import org.moire.ultrasonic.util.LayoutType
 
@@ -113,7 +113,7 @@ open class AlbumRowDelegate(
         entry.starred = !entry.starred
         star.setImageResource(if (entry.starred) starDrawable else starHollowDrawable)
 
-        RxBus.ratingSubmitter.onNext(
+        UltrasonicBus.publishRatingSubmitted(
             RatingUpdate(
                 entry.id,
                 HeartRating(entry.starred)

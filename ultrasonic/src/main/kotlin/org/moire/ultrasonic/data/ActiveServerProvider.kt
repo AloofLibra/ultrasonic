@@ -10,6 +10,9 @@ package org.moire.ultrasonic.data
 import androidx.room.Room
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
@@ -18,7 +21,7 @@ import org.moire.ultrasonic.api.subsonic.SubsonicAPIClient.Companion.OFFLINE_DB_
 import org.moire.ultrasonic.app.UApp
 import org.moire.ultrasonic.di.DB_FILENAME
 import org.moire.ultrasonic.service.MusicServiceFactory.resetMusicService
-import org.moire.ultrasonic.service.RxBus
+import org.moire.ultrasonic.service.UltrasonicBus
 import org.moire.ultrasonic.util.Constants
 import org.moire.ultrasonic.util.Settings
 import org.moire.ultrasonic.util.Util
@@ -37,14 +40,21 @@ class ActiveServerProvider(private val repository: ServerSettingDao) :
     @Volatile private var automaticOfflineReason: LibraryAccessState.AutomaticOfflineReason? = null
 
     init {
-        accessState = LibraryAccessState(Settings.activeServer, Settings.explicitOffline)
+        _accessState.value = LibraryAccessState(Settings.activeServer, Settings.explicitOffline)
     }
 
-    fun getLibraryAccessState(): LibraryAccessState = accessState
+    fun getLibraryAccessState(): LibraryAccessState = _accessState.value
+
+    /**
+     * Observes the library access state. New collectors immediately receive the current
+     * state, therefore they don't need to query and render it once before collecting.
+     */
+    // Named "accessState" so ktlint recognizes it as the backing property of _accessState
+    val accessState: StateFlow<LibraryAccessState> get() = _accessState.asStateFlow()
 
     // Selects manual offline mode without replacing the user's selected server.
     fun setExplicitOffline(enabled: Boolean) {
-        val old = accessState
+        val old = _accessState.value
         if (old.explicitOffline == enabled) return
         Settings.explicitOffline = enabled
         publishAccessState(
@@ -54,15 +64,15 @@ class ActiveServerProvider(private val repository: ServerSettingDao) :
 
     // Called only for transport failures; auth and API failures must remain visible to the user.
     fun enterAutomaticOffline(reason: LibraryAccessState.AutomaticOfflineReason) {
-        if (accessState.explicitOffline || automaticOfflineReason == reason) return
+        if (_accessState.value.explicitOffline || automaticOfflineReason == reason) return
         automaticOfflineReason = reason
-        publishAccessState(accessState.copy(automaticOfflineReason = reason))
+        publishAccessState(_accessState.value.copy(automaticOfflineReason = reason))
     }
 
     fun restoreOnline() {
         if (automaticOfflineReason == null) return
         automaticOfflineReason = null
-        publishAccessState(accessState.copy(automaticOfflineReason = null))
+        publishAccessState(_accessState.value.copy(automaticOfflineReason = null))
     }
 
     // Converts only transport failures into automatic offline mode. HTTP and Subsonic API errors
@@ -71,7 +81,8 @@ class ActiveServerProvider(private val repository: ServerSettingDao) :
     // Returns true if a transport failure was recognized, i.e. the library is (or is about to
     // be) browsed from the local catalog because of it.
     fun reportNetworkFailure(error: Throwable, playback: Boolean = false): Boolean {
-        if (accessState.explicitOffline || accessState.selectedServerId < 1) return false
+        val state = _accessState.value
+        if (state.explicitOffline || state.selectedServerId < 1) return false
         val reason = classifyTransportFailure(error, playback) ?: return false
         // activeServerChanging is synchronous and its subscribers interact with Media3.
         // Network callers commonly run on Dispatchers.IO, so move the whole transition to
@@ -85,19 +96,13 @@ class ActiveServerProvider(private val repository: ServerSettingDao) :
     }
 
     private fun publishAccessState(newState: LibraryAccessState) {
-        val oldState = accessState
+        val oldState = _accessState.value
         if (oldState == newState) return
-        // This event describes the server consumers are leaving. On reconnect the saved
-        // selection is already the online server, but the old effective server is Offline.
-        // Publishing the selection here makes PlaybackService mistake reconnecting for a
-        // server switch and purge its queue of tracks that are not marked as downloads.
-        RxBus.activeServerChangingPublisher.onNext(oldState.effectiveServerId)
-        accessState = newState
+        _accessState.value = newState
         resetMusicService()
-        RxBus.libraryAccessStateChangedPublisher.onNext(newState)
         // Consumers receive the effective server. The selected server ID remains available
         // through getSelectedServerId() while offline.
-        RxBus.activeServerChangedPublisher.onNext(getActiveServer())
+        UltrasonicBus.publishActiveServerChanged(getActiveServer())
     }
 
     // Effective server for UI and service capability checks.
@@ -179,7 +184,7 @@ class ActiveServerProvider(private val repository: ServerSettingDao) :
             setExplicitOffline(true)
             return
         }
-        val oldState = accessState
+        val oldState = _accessState.value
         if (oldState.selectedServerId == serverId && !oldState.explicitOffline &&
             oldState.automaticOfflineReason == null
         ) {
@@ -202,8 +207,8 @@ class ActiveServerProvider(private val repository: ServerSettingDao) :
     fun clearSelectedServer() {
         launch {
             withContext(Dispatchers.Main) {
-                if (accessState.selectedServerId == OFFLINE_DB_ID &&
-                    accessState.explicitOffline
+                if (_accessState.value.selectedServerId == OFFLINE_DB_ID &&
+                    _accessState.value.explicitOffline
                 ) {
                     return@withContext
                 }
@@ -342,7 +347,7 @@ class ActiveServerProvider(private val repository: ServerSettingDao) :
          * Queries if the Active Server is the "Offline" mode of Ultrasonic
          * @return True, if the "Offline" mode is selected
          */
-        fun isOffline(): Boolean = accessState.isOffline
+        fun isOffline(): Boolean = _accessState.value.isOffline
 
         /**
          * Queries the Id of the Active Server
@@ -356,9 +361,8 @@ class ActiveServerProvider(private val repository: ServerSettingDao) :
         @Deprecated("Use getSelectedServerId()")
         fun getActiveServerId(): Int = getSelectedServerId()
 
-        @Volatile
-        private var accessState =
-            LibraryAccessState(Settings.activeServer, Settings.explicitOffline)
+        private val _accessState: MutableStateFlow<LibraryAccessState> =
+            MutableStateFlow(LibraryAccessState(Settings.activeServer, Settings.explicitOffline))
 
         /**
          * Queries if Scrobbling is enabled
