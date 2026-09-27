@@ -17,10 +17,13 @@ import java.security.cert.CertificateException
 import javax.net.ssl.SSLException
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CoroutineExceptionHandler
+import org.koin.core.component.KoinComponent
+import org.koin.core.component.inject
 import org.moire.ultrasonic.R
 import org.moire.ultrasonic.api.subsonic.ApiNotSupportedException
 import org.moire.ultrasonic.api.subsonic.SubsonicRESTException
 import org.moire.ultrasonic.app.UApp
+import org.moire.ultrasonic.data.ActiveServerProvider
 import org.moire.ultrasonic.subsonic.getLocalizedErrorMessage
 import timber.log.Timber
 
@@ -28,27 +31,61 @@ import timber.log.Timber
  * Contains helper functions to handle the exceptions
  * thrown during the communication with a Subsonic server
  */
-object CommunicationError {
+object CommunicationError : KoinComponent {
+    private val activeServerProvider: ActiveServerProvider by inject()
+
     fun getHandler(
         context: Context?,
         handler: ((CoroutineContext, Throwable) -> Unit)? = null
     ): CoroutineExceptionHandler = CoroutineExceptionHandler { coroutineContext, exception ->
-        Handler(Looper.getMainLooper()).post {
-            handleError(exception, context)
-            handler?.invoke(coroutineContext, exception)
-        }
+        handleError(exception, context)
+        handler?.invoke(coroutineContext, exception)
     }
 
+    /**
+     * The single entry point for handling communication errors. Transport failures are
+     * reported to the [ActiveServerProvider], which switches the library to the local
+     * catalog, and are announced with a unified message instead of the generic network
+     * error text. API and authentication failures are deliberately not reported and
+     * remain fully visible to the user.
+     *
+     * @param showToast if true, the message is shown in a Toast; otherwise in an ErrorDialog
+     * @param messagePrefix optional operation-specific prefix, e.g. "Failed to delete playlist"
+     */
     @JvmStatic
-    fun handleError(error: Throwable, context: Context?) {
+    @JvmOverloads
+    fun handleError(
+        error: Throwable,
+        context: Context?,
+        showToast: Boolean = false,
+        messagePrefix: String = ""
+    ) {
         Timber.w(error)
+
+        // A transport failure switches subsequent loads to the local catalog. API and
+        // authentication failures are deliberately ignored by the provider.
+        val automaticOffline = activeServerProvider.reportNetworkFailure(error)
 
         if (context == null) return
 
-        ErrorDialog(
-            context = context,
-            message = getErrorMessage(error)
-        ).show()
+        Handler(Looper.getMainLooper()).post {
+            val connectionMessage = if (automaticOffline) {
+                context.getString(R.string.automatic_offline_banner)
+            } else {
+                getErrorMessage(error)
+            }
+            val message = if (messagePrefix.isEmpty()) {
+                connectionMessage
+            } else {
+                "$messagePrefix $connectionMessage"
+            }
+
+            if (showToast) {
+                Util.toast(message, shortDuration = false, context = context)
+            } else {
+                ErrorDialog(context, message).show()
+            }
+        }
     }
 
     @JvmStatic

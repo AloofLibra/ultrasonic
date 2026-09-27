@@ -842,13 +842,12 @@ class PlayerFragment :
                 toast(R.string.download_playlist_done)
             } else {
                 Timber.e(it, "Exception has occurred in savePlaylistInBackground")
-                val msg = String.format(
-                    Locale.ROOT,
-                    "%s %s",
-                    resources.getString(R.string.download_playlist_error),
-                    CommunicationError.getErrorMessage(it)
+                CommunicationError.handleError(
+                    it,
+                    context,
+                    showToast = true,
+                    messagePrefix = resources.getString(R.string.download_playlist_error)
                 )
-                toast(msg)
             }
         }
     }
