@@ -96,7 +96,7 @@ private const val MEDIA_ARTIST_PLAY_ID = "MEDIA_ARTIST_PLAY_ID"
 
 // Currently the display limit for long lists is 100 items
 private const val DISPLAY_LIMIT = 100
-private const val SEARCH_LIMIT = 10
+private const val SEARCH_LIMIT = 20
 
 // List of available custom SessionCommands
 const val PLAY_COMMAND = "play "
