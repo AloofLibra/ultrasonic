@@ -1,11 +1,11 @@
 /*
  * LyricsFragment.kt
- * Copyright (C) 2009-2023 Ultrasonic developers
+ * Copyright (C) 2009-2026 Ultrasonic developers
  *
  * Distributed under terms of the GNU GPLv3 license.
  */
 
-package org.moire.ultrasonic.fragment.legacy
+package org.moire.ultrasonic.fragment
 
 import android.os.Bundle
 import android.view.LayoutInflater
@@ -25,7 +25,6 @@ import org.moire.ultrasonic.service.MusicServiceFactory.getMusicService
 import org.moire.ultrasonic.util.RefreshableFragment
 import org.moire.ultrasonic.util.Util.applyTheme
 import org.moire.ultrasonic.util.toastingExceptionHandler
-import timber.log.Timber
 
 /**
  * Displays the lyrics of a song
@@ -53,7 +52,6 @@ class LyricsFragment :
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-        Timber.d("Lyrics set title")
         setTitle(this, R.string.download_menu_lyrics)
         swipeRefresh = view.findViewById(R.id.lyrics_refresh)
         swipeRefresh?.isEnabled = false
@@ -62,6 +60,7 @@ class LyricsFragment :
         textView = view.findViewById(R.id.lyrics_text)
         load()
     }
+
     private fun load() {
         viewLifecycleOwner.lifecycleScope.launch(
             toastingExceptionHandler()
@@ -71,14 +70,12 @@ class LyricsFragment :
                 musicService.getLyrics(navArgs.artist, navArgs.title)!!
             }
             swipeRefresh?.isRefreshing = false
-            withContext(Dispatchers.Main) {
-                if (result.artist != null) {
-                    artistView?.text = result.artist
-                    titleView?.text = result.title
-                    textView?.text = result.text
-                } else {
-                    artistView?.setText(R.string.lyrics_nomatch)
-                }
+            if (result.artist != null) {
+                artistView?.text = result.artist
+                titleView?.text = result.title
+                textView?.text = result.text
+            } else {
+                artistView?.setText(R.string.lyrics_nomatch)
             }
         }
     }
