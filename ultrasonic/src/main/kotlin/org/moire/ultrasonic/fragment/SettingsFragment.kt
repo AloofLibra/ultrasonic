@@ -35,7 +35,7 @@ import org.moire.ultrasonic.log.FileLoggerTree.Companion.plantToTimberForest
 import org.moire.ultrasonic.log.FileLoggerTree.Companion.uprootFromTimberForest
 import org.moire.ultrasonic.provider.SearchSuggestionProvider
 import org.moire.ultrasonic.service.DownloadService
-import org.moire.ultrasonic.service.RxBus
+import org.moire.ultrasonic.service.UltrasonicBus
 import org.moire.ultrasonic.util.ConfirmationDialog
 import org.moire.ultrasonic.util.Constants
 import org.moire.ultrasonic.util.ErrorDialog
@@ -141,7 +141,7 @@ class SettingsFragment :
             }
 
             getString(R.string.setting_key_theme) -> {
-                RxBus.themeChangedEventPublisher.onNext(Unit)
+                UltrasonicBus.publishThemeChanged()
             }
 
             getString(R.string.setting_key_custom_cache_location) -> {

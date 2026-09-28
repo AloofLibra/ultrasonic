@@ -11,16 +11,16 @@ import android.os.Bundle
 import android.view.MenuItem
 import android.view.View
 import androidx.core.view.isVisible
+import androidx.lifecycle.lifecycleScope
 import androidx.navigation.fragment.findNavController
-import io.reactivex.rxjava3.disposables.CompositeDisposable
+import kotlinx.coroutines.launch
 import org.koin.core.component.KoinScopeComponent
 import org.moire.ultrasonic.adapters.FolderSelectorBinder
 import org.moire.ultrasonic.data.ActiveServerProvider
 import org.moire.ultrasonic.domain.Artist
 import org.moire.ultrasonic.domain.GenericEntry
 import org.moire.ultrasonic.domain.Identifiable
-import org.moire.ultrasonic.service.RxBus
-import org.moire.ultrasonic.service.plusAssign
+import org.moire.ultrasonic.service.UltrasonicBus
 import org.moire.ultrasonic.util.ContextMenuUtil.handleContextMenu
 
 /**
@@ -31,9 +31,6 @@ import org.moire.ultrasonic.util.ContextMenuUtil.handleContextMenu
 abstract class EntryListFragment<T : GenericEntry> :
     MultiListFragment<T>(),
     KoinScopeComponent {
-
-    private var rxBusSubscription: CompositeDisposable = CompositeDisposable()
-
     /**
      * Whether to show the folder selector
      */
@@ -62,17 +59,21 @@ abstract class EntryListFragment<T : GenericEntry> :
         super.onCreate(savedInstanceState)
 
         // Update displayed media when switching between online and offline or changing servers.
-        rxBusSubscription += RxBus.activeServerChangedObservable.subscribe {
-            getLiveData(refresh = true)
+        lifecycleScope.launch {
+            UltrasonicBus.activeServerChanged.collect {
+                getLiveData(refresh = true)
+            }
         }
 
-        rxBusSubscription += RxBus.musicFolderChangedEventObservable.subscribe {
-            if (!listModel.isOffline()) {
-                val currentSetting = listModel.activeServer
-                currentSetting.musicFolderId = it.id
-                serverSettingsModel.updateItem(currentSetting)
+        lifecycleScope.launch {
+            UltrasonicBus.musicFolderChangedEvent.collect {
+                if (!listModel.isOffline()) {
+                    val currentSetting = listModel.activeServer
+                    currentSetting.musicFolderId = it.id
+                    serverSettingsModel.updateItem(currentSetting)
+                }
+                listModel.refresh(swipeRefresh!!)
             }
-            listModel.refresh(swipeRefresh!!)
         }
     }
 
@@ -90,7 +91,6 @@ abstract class EntryListFragment<T : GenericEntry> :
 
     override fun onDestroy() {
         super.onDestroy()
-        rxBusSubscription.dispose()
     }
 
     /**

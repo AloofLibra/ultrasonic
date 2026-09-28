@@ -38,6 +38,7 @@ import org.moire.ultrasonic.data.ActiveServerProvider
 import org.moire.ultrasonic.data.toLocalMediaCatalogEntry
 import org.moire.ultrasonic.domain.Track
 import org.moire.ultrasonic.service.DownloadState.Companion.isFinalState
+import org.moire.ultrasonic.service.UltrasonicBus
 import org.moire.ultrasonic.util.CacheCleaner
 import org.moire.ultrasonic.util.FileUtil.getCompleteFile
 import org.moire.ultrasonic.util.FileUtil.getPartialFile
@@ -538,8 +539,8 @@ class DownloadService :
         }
 
         private fun postState(track: Track, state: DownloadState, progress: Int? = null) {
-            RxBus.trackDownloadStatePublisher.onNext(
-                RxBus.TrackDownloadState(
+            UltrasonicBus.publishTrackDownloadState(
+                UltrasonicBus.TrackDownloadState(
                     track.id,
                     state,
                     progress

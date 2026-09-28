@@ -56,7 +56,6 @@ import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.R as RM
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.progressindicator.CircularProgressIndicator
-import io.reactivex.rxjava3.disposables.CompositeDisposable
 import java.text.DateFormat
 import java.text.SimpleDateFormat
 import java.util.Collections
@@ -95,8 +94,7 @@ import org.moire.ultrasonic.model.PlayerViewModel
 import org.moire.ultrasonic.service.MusicServiceFactory.getMusicService
 import org.moire.ultrasonic.service.PlaybackBackend
 import org.moire.ultrasonic.service.PlaybackProgress
-import org.moire.ultrasonic.service.RxBus
-import org.moire.ultrasonic.service.plusAssign
+import org.moire.ultrasonic.service.UltrasonicBus
 import org.moire.ultrasonic.subsonic.ImageLoaderProvider
 import org.moire.ultrasonic.subsonic.NetworkAndStorageChecker
 import org.moire.ultrasonic.subsonic.ShareHandler
@@ -138,7 +136,6 @@ class PlayerFragment :
     private val imageLoaderProvider: ImageLoaderProvider by inject()
     private var currentSong: Track? = null
     private lateinit var viewManager: LinearLayoutManager
-    private var rxBusSubscription: CompositeDisposable = CompositeDisposable()
     private var progressJob: Job? = null
     private var ioScope = CoroutineScope(Dispatchers.IO)
     private var pendingPlaylists: List<Playlist> = emptyList()
@@ -426,12 +423,10 @@ class PlayerFragment :
             }
         }
 
-        rxBusSubscription += RxBus.ratingPublishedObservable.subscribe { update ->
-
-            // Ignore updates which are not for the current song
-            if (update.id != currentSong?.id) return@subscribe
-            // Ensure UI thread
-            launch {
+        lifecycleScope.launch {
+            UltrasonicBus.ratingPublished.collect { update ->
+                // Ignore updates which are not for the current song
+                if (update.id != currentSong?.id) return@collect
                 if (update.success == false) {
                     Toast.makeText(context, "Setting rating failed", Toast.LENGTH_SHORT)
                         .show()
@@ -544,7 +539,6 @@ class PlayerFragment :
     }
 
     override fun onDestroyView() {
-        rxBusSubscription.dispose()
         cancel("CoroutineScope cancelled because the view was destroyed")
         _binding = null
         super.onDestroyView()
@@ -1338,7 +1332,7 @@ class PlayerFragment :
         currentSong?.userRating = rating
         updateSongRatingDisplay()
 
-        RxBus.ratingSubmitter.onNext(
+        UltrasonicBus.publishRatingSubmitted(
             RatingUpdate(
                 currentSong!!.id,
                 StarRating(5, rating.toFloat())
@@ -1351,7 +1345,7 @@ class PlayerFragment :
         currentSong?.starred = !(currentSong?.starred ?: true)
         updateSongRatingDisplay()
 
-        RxBus.ratingSubmitter.onNext(
+        UltrasonicBus.publishRatingSubmitted(
             RatingUpdate(
                 currentSong!!.id,
                 HeartRating(currentSong?.starred ?: false)

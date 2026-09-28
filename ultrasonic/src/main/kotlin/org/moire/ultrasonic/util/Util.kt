@@ -320,15 +320,6 @@ object Util {
     fun isExternalStoragePresent(): Boolean =
         Environment.MEDIA_MOUNTED == Environment.getExternalStorageState()
 
-    @JvmStatic
-    fun sleepQuietly(millis: Long) {
-        try {
-            Thread.sleep(millis)
-        } catch (x: InterruptedException) {
-            Timber.w(x, "Interrupted from sleep.")
-        }
-    }
-
     fun createWifiLock(tag: String?): WifiLock {
         val wm =
             appContext().applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager

@@ -30,7 +30,7 @@ import org.moire.ultrasonic.NavigationGraphDirections
 import org.moire.ultrasonic.R
 import org.moire.ultrasonic.model.NowPlayingUiState
 import org.moire.ultrasonic.model.NowPlayingViewModel
-import org.moire.ultrasonic.service.RxBus
+import org.moire.ultrasonic.service.UltrasonicBus
 import org.moire.ultrasonic.subsonic.ImageLoaderProvider
 import org.moire.ultrasonic.util.Settings
 import org.moire.ultrasonic.util.Util.applyTheme
@@ -147,7 +147,7 @@ class NowPlayingFragment : ScopeFragment() {
                     }
                 } else if (abs(deltaY) > MIN_DISTANCE) {
                     if (deltaY < 0) {
-                        RxBus.dismissNowPlayingCommandPublisher.onNext(Unit)
+                        UltrasonicBus.publishDismissNowPlayingCommand()
                     }
                 } else {
                     view.performClick()

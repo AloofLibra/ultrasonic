@@ -20,7 +20,6 @@ import org.moire.ultrasonic.data.TrackRef
 import org.moire.ultrasonic.domain.Playlist
 import org.moire.ultrasonic.domain.Track
 import org.moire.ultrasonic.service.PlaybackRepository
-import org.moire.ultrasonic.service.RxBus
 import org.moire.ultrasonic.util.FileUtil.getAlbumArtFile
 import org.moire.ultrasonic.util.FileUtil.getCompleteFile
 import org.moire.ultrasonic.util.FileUtil.getPartialFile

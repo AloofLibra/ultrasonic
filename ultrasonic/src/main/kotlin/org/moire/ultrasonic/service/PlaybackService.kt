@@ -36,9 +36,9 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaSession
-import io.reactivex.rxjava3.disposables.CompositeDisposable
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -58,6 +58,7 @@ import org.moire.ultrasonic.domain.Track
 import org.moire.ultrasonic.imageloader.ArtworkBitmapLoader
 import org.moire.ultrasonic.provider.UltrasonicAppWidgetProvider
 import org.moire.ultrasonic.service.MusicServiceFactory.getMusicService
+import org.moire.ultrasonic.service.UltrasonicBus
 import org.moire.ultrasonic.util.Constants
 import org.moire.ultrasonic.util.Settings
 import org.moire.ultrasonic.util.Storage
@@ -92,7 +93,8 @@ class PlaybackService :
     private var serverSelectionChanged = false
     private var backendSwitchGeneration = 0L
 
-    private var rxBusSubscription = CompositeDisposable()
+    private var busSubscription: Job? = null
+    private var accessStateSubscription: Job? = null
 
     private var isStarted = false
 
@@ -133,7 +135,8 @@ class PlaybackService :
         releaseEqualizer()
         player.release()
         mediaLibrarySession.release()
-        rxBusSubscription.dispose()
+        busSubscription?.cancel()
+        accessStateSubscription?.cancel()
         isStarted = false
         stopForegroundRemoveNotification()
         stopSelf()
@@ -199,32 +202,37 @@ class PlaybackService :
         // Send custom layout to legacy session.
         mediaLibrarySession.setCustomLayout(librarySessionCallback.defaultCustomCommands)
 
-        rxBusSubscription += RxBus.libraryAccessStateChangedObservable.subscribe { state ->
-            serverSelectionChanged = state.selectedServerId != selectedServerId
-            if (serverSelectionChanged) DownloadService.requestStop()
-            selectedServerId = state.selectedServerId
+        // The StateFlow delivers the current state on collection.
+        accessStateSubscription = launch(Dispatchers.Main) {
+            activeServerProvider.accessState.collect { state ->
+                serverSelectionChanged = state.selectedServerId != selectedServerId
+                if (serverSelectionChanged) DownloadService.requestStop()
+                selectedServerId = state.selectedServerId
+            }
         }
 
         // Set a listener to update the API client when the active server has changed
-        rxBusSubscription += RxBus.activeServerChangedObservable.subscribe {
-            val desiredBackend = if (!ActiveServerProvider.isOffline() &&
-                activeServerProvider.getActiveServer().jukeboxByDefault
-            ) {
-                PlaybackBackend.JUKEBOX
-            } else {
-                PlaybackBackend.LOCAL
+        busSubscription = launch(Dispatchers.Main) {
+            UltrasonicBus.activeServerChanged.collect {
+                val desiredBackend = if (!ActiveServerProvider.isOffline() &&
+                    activeServerProvider.getActiveServer().jukeboxByDefault
+                ) {
+                    PlaybackBackend.JUKEBOX
+                } else {
+                    PlaybackBackend.LOCAL
+                }
+                // A transition to automatic offline normally keeps the LOCAL backend. Recreate it
+                // anyway so updateBackend can discard queued streams that are not downloaded.
+                val changedServer = serverSelectionChanged
+                serverSelectionChanged = false
+                updateBackend(
+                    desiredBackend,
+                    retainDownloadsOnly = ActiveServerProvider.isOffline() || changedServer,
+                    discardQueue = changedServer && desiredBackend == PlaybackBackend.JUKEBOX
+                )
+                // Set the player wake mode
+                (player as? QueueAwarePlayer)?.setWakeMode(getWakeModeFlag())
             }
-            // A transition to automatic offline normally keeps the LOCAL backend. Recreate it
-            // anyway so updateBackend can discard queued streams that are not downloaded.
-            val changedServer = serverSelectionChanged
-            serverSelectionChanged = false
-            updateBackend(
-                desiredBackend,
-                retainDownloadsOnly = ActiveServerProvider.isOffline() || changedServer,
-                discardQueue = changedServer && desiredBackend == PlaybackBackend.JUKEBOX
-            )
-            // Set the player wake mode
-            (player as? QueueAwarePlayer)?.setWakeMode(getWakeModeFlag())
         }
 
         player.addListener(listener)
