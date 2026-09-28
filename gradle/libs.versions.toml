@@ -15,7 +15,7 @@ media3                 = "1.10.1"
 
 materialDesign         = "1.14.0"
 constraintLayout       = "2.2.2"
-room                   = "2.8.4"
+room                   = "2.8.5"
 kotlin                 = "2.4.10"
 ksp                    = "2.3.12"
 kotlinxCoroutines      = "1.11.0"
