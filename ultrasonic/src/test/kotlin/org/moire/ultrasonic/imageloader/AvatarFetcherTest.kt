@@ -124,7 +124,7 @@ class AvatarFetcherTest : KoinTest {
         val result = fetcher.fetch() as SourceFetchResult
         result.dataSource shouldBeEqualTo DataSource.NETWORK
         result.source shouldNotBe null
-        val expectedFile = File(javaClass.classLoader!!.getResource(testImage).file)
+        val expectedFile = File(javaClass.classLoader!!.getResource(testImage).toURI())
         val actualFile = result.source.file().toFile()
         actualFile.readLines() shouldBeEqualTo expectedFile.readLines()
     }
