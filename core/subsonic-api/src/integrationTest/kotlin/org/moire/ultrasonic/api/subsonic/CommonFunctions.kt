@@ -96,3 +96,17 @@ fun MockWebServerRule.assertRequestParam(
 
     request.requestLine `should contain` expectedParam
 }
+
+fun MockWebServerRule.assertRequestBodyParam(
+    responseResourceName: String = "ping_ok.json",
+    expectedParam: String,
+    apiRequest: () -> Response<out Any>
+) {
+    this.enqueueResponse(responseResourceName)
+    apiRequest()
+
+    val request = this.mockWebServer.takeRequest()
+    val body = request.body.readUtf8()
+
+    body `should contain` expectedParam
+}

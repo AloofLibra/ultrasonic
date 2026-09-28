@@ -26,7 +26,7 @@ class SubsonicApiUpdatePlaylistTest : SubsonicAPIClientTest() {
     fun `Should pass playlist id param in request`() {
         val id = "5453"
 
-        mockWebServerRule.assertRequestParam(
+        mockWebServerRule.assertRequestBodyParam(
             responseResourceName = "ping_ok.json",
             expectedParam = "playlistId=$id"
         ) {
@@ -38,7 +38,7 @@ class SubsonicApiUpdatePlaylistTest : SubsonicAPIClientTest() {
     fun `Should pass name param in request`() {
         val name = "some-name"
 
-        mockWebServerRule.assertRequestParam(
+        mockWebServerRule.assertRequestBodyParam(
             responseResourceName = "ping_ok.json",
             expectedParam = "name=$name"
         ) {
@@ -50,7 +50,7 @@ class SubsonicApiUpdatePlaylistTest : SubsonicAPIClientTest() {
     fun `Should pass comment param in request`() {
         val comment = "some-unusual-comment"
 
-        mockWebServerRule.assertRequestParam(
+        mockWebServerRule.assertRequestBodyParam(
             responseResourceName = "ping_ok.json",
             expectedParam = "comment=$comment"
         ) {
@@ -62,7 +62,7 @@ class SubsonicApiUpdatePlaylistTest : SubsonicAPIClientTest() {
     fun `Should pass public param in request`() {
         val public = true
 
-        mockWebServerRule.assertRequestParam(
+        mockWebServerRule.assertRequestBodyParam(
             responseResourceName = "ping_ok.json",
             expectedParam = "public=$public"
         ) {
@@ -74,7 +74,7 @@ class SubsonicApiUpdatePlaylistTest : SubsonicAPIClientTest() {
     fun `Should pass song ids to update in request`() {
         val songIds = listOf("45", "81")
 
-        mockWebServerRule.assertRequestParam(
+        mockWebServerRule.assertRequestBodyParam(
             responseResourceName = "ping_ok.json",
             expectedParam = "songIdToAdd=${songIds[0]}&songIdToAdd=${songIds[1]}"
         ) {
@@ -86,7 +86,7 @@ class SubsonicApiUpdatePlaylistTest : SubsonicAPIClientTest() {
     fun `Should pass song indexes to remove in request`() {
         val songIndexesToRemove = listOf(129, 1)
 
-        mockWebServerRule.assertRequestParam(
+        mockWebServerRule.assertRequestBodyParam(
             responseResourceName = "ping_ok.json",
             expectedParam = "songIndexToRemove=${songIndexesToRemove[0]}&" +
                 "songIndexToRemove=${songIndexesToRemove[1]}"
