@@ -55,6 +55,7 @@ import org.moire.ultrasonic.NavigationGraphDirections
 import org.moire.ultrasonic.R
 import org.moire.ultrasonic.app.UApp
 import org.moire.ultrasonic.data.ActiveServerProvider
+import org.moire.ultrasonic.data.ActiveServerProvider.Companion.isOffline
 import org.moire.ultrasonic.data.LibraryAccessState
 import org.moire.ultrasonic.data.ServerSettingDao
 import org.moire.ultrasonic.model.ServerSettingsModel
@@ -592,11 +593,14 @@ class NavigationActivity : ScopeActivity() {
                 }
                 .setPositiveButton(R.string.common_ok) { dialog, _ ->
                     UApp.instance!!.setupDialogDisplayed = true
-                    // Add the demo server
+                    // Add the demo server. addDemoServer is a suspend function doing a
+                    // database read/write, so it must not run on the main thread directly.
                     val activeServerProvider: ActiveServerProvider by inject()
-                    val demoIndex = serverSettingsModel.addDemoServer()
-                    activeServerProvider.setActiveServerByIndex(demoIndex)
-                    findNavController(R.id.nav_host_fragment).navigate(R.id.mainFragment)
+                    lifecycleScope.launch {
+                        val demoIndex = serverSettingsModel.addDemoServer()
+                        activeServerProvider.setActiveServerByIndex(demoIndex)
+                        findNavController(R.id.nav_host_fragment).navigate(R.id.mainFragment)
+                    }
                     dialog.dismiss()
                 }.show()
         }
@@ -642,7 +646,7 @@ class NavigationActivity : ScopeActivity() {
     }
 
     private fun setMenuForServerCapabilities() {
-        val isOnline = !ActiveServerProvider.isOffline()
+        val isOnline = !isOffline()
         val activeServer = activeServerProvider.getActiveServer()
 
         // Note: Offline capabilities are defined in ActiveServerProvider, OFFLINE_DB.

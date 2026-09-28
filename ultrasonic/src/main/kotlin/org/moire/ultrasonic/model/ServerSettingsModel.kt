@@ -3,12 +3,12 @@ package org.moire.ultrasonic.model
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.LiveData
+import androidx.lifecycle.liveData
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import org.moire.ultrasonic.R
 import org.moire.ultrasonic.app.UApp
 import org.moire.ultrasonic.data.ActiveServerProvider
@@ -34,14 +34,14 @@ class ServerSettingsModel(
      *
      * It does not include the Offline "server".
      */
-    fun getServerList(): LiveData<List<ServerSetting>> {
-        // This check should run before returning any result
-        runBlocking {
-            if (areIndexesMissing()) {
-                reindexSettings()
-            }
+    fun getServerList(): LiveData<List<ServerSetting>> = liveData {
+        // This check should run before any result is emitted, so the list adapter
+        // never sees discontinuous indexes. Unlike the previous runBlocking based
+        // implementation this doesn't freeze the main thread while querying.
+        if (areIndexesMissing()) {
+            reindexSettings()
         }
-        return repository.loadAllServerSettings()
+        emitSource(repository.loadAllServerSettings())
     }
 
     /**
@@ -138,14 +138,12 @@ class ServerSettingsModel(
      * Inserts a new Setting into the database
      * @return The id of the demo server
      */
-    fun addDemoServer(): Int {
+    suspend fun addDemoServer(): Int {
         val demo = DEMO_SERVER_CONFIG.copy()
 
-        runBlocking {
-            demo.index = (repository.count() ?: 0) + 1
-            repository.insert(demo)
-            Timber.d("Added demo server")
-        }
+        demo.index = (repository.count() ?: 0) + 1
+        repository.insert(demo)
+        Timber.d("Added demo server")
 
         return demo.index
     }
