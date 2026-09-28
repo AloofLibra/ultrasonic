@@ -91,6 +91,7 @@ private const val MEDIA_BOOKMARK_ITEM = "MEDIA_BOOKMARK_ITEM"
 private const val MEDIA_PODCAST_ITEM = "MEDIA_PODCAST_ITEM"
 private const val MEDIA_PODCAST_EPISODE_ITEM = "MEDIA_PODCAST_EPISODE_ITEM"
 private const val MEDIA_SEARCH_SONG_ITEM = "MEDIA_SEARCH_SONG_ITEM"
+private const val MEDIA_ARTIST_PLAY_ID = "MEDIA_ARTIST_PLAY_ID"
 
 // Currently the display limit for long lists is 100 items
 private const val DISPLAY_LIMIT = 100
@@ -655,6 +656,8 @@ class MediaLibrarySessionCallback(
 
             MEDIA_SEARCH_SONG_ITEM -> playSearch(mediaIdParts[1])
 
+            MEDIA_ARTIST_PLAY_ID -> playAllForArtist(mediaIdParts[1], mediaIdParts[2])
+
             else -> null
         }
 
@@ -841,6 +844,8 @@ class MediaLibrarySessionCallback(
 
             MEDIA_SEARCH_SONG_ITEM -> playSearch(mediaIdParts[1])
 
+            MEDIA_ARTIST_PLAY_ID -> playAllForArtist(mediaIdParts[1], mediaIdParts[2])
+
             else -> {
                 listOf()
             }
@@ -854,6 +859,24 @@ class MediaLibrarySessionCallback(
             if (song != null) return listOf(song)
         }
         return null
+    }
+
+    private fun playAllForArtist(id: String, name: String): List<Track>? {
+        val albums = serviceScope.future {
+            if (ActiveServerProvider.shouldUseId3Tags()) {
+                callWithErrorHandling { musicService.getAlbumsOfArtist(id, name, false) }
+            } else {
+                callWithErrorHandling {
+                    musicService.getMusicDirectory(id, name, false).getAlbums()
+                }
+            }
+        }.get() ?: return null
+
+        return albums.flatMap { album ->
+            serviceScope.future {
+                callWithErrorHandling { musicService.getAlbumAsDir(album.id, album.name, false) }
+            }.get()?.getTracks() ?: emptyList()
+        }.ifEmpty { null }
     }
 
     private fun getRootItems(): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> {
@@ -1038,6 +1061,11 @@ class MediaLibrarySessionCallback(
                 }
             }.await()
 
+            if (!albums.isNullOrEmpty()) {
+                mediaItems.addPlayAllItem(
+                    listOf(MEDIA_ARTIST_PLAY_ID, id, name).joinToString("|")
+                )
+            }
             albums?.map { album ->
                 mediaItems.add(
                     album.title ?: "",
