@@ -26,7 +26,7 @@ class SubsonicApiCreatePlaylistTest : SubsonicAPIClientTest() {
     fun `Should pass id param in request`() {
         val id = "56"
 
-        mockWebServerRule.assertRequestParam(
+        mockWebServerRule.assertRequestBodyParam(
             responseResourceName = "ping_ok.json",
             expectedParam = "playlistId=$id"
         ) {
@@ -38,7 +38,7 @@ class SubsonicApiCreatePlaylistTest : SubsonicAPIClientTest() {
     fun `Should pass name param in request`() {
         val name = "some-name"
 
-        mockWebServerRule.assertRequestParam(
+        mockWebServerRule.assertRequestBodyParam(
             responseResourceName = "ping_ok.json",
             expectedParam = "name=$name"
         ) {
@@ -50,7 +50,7 @@ class SubsonicApiCreatePlaylistTest : SubsonicAPIClientTest() {
     fun `Should pass song id param in request`() {
         val songId = listOf("4410", "852")
 
-        mockWebServerRule.assertRequestParam(
+        mockWebServerRule.assertRequestBodyParam(
             responseResourceName = "ping_ok.json",
             expectedParam = "songId=${songId[0]}&songId=${songId[1]}"
         ) {

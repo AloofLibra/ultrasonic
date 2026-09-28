@@ -39,8 +39,11 @@ import org.moire.ultrasonic.api.subsonic.response.SharesResponse
 import org.moire.ultrasonic.api.subsonic.response.SubsonicResponse
 import org.moire.ultrasonic.api.subsonic.response.VideosResponse
 import retrofit2.Call
+import retrofit2.http.Field
+import retrofit2.http.FormUrlEncoded
 import retrofit2.http.GET
 import retrofit2.http.Header
+import retrofit2.http.POST
 import retrofit2.http.Query
 import retrofit2.http.Streaming
 
@@ -137,24 +140,26 @@ interface SubsonicAPIDefinition {
     @GET("getPlaylists.view")
     fun getPlaylists(@Query("username") username: String? = null): Call<GetPlaylistsResponse>
 
-    @GET("createPlaylist.view")
+    @POST("createPlaylist.view")
+    @FormUrlEncoded
     fun createPlaylist(
-        @Query("playlistId") id: String? = null,
-        @Query("name") name: String? = null,
-        @Query("songId") songIds: List<String>? = null
+        @Field("playlistId") id: String? = null,
+        @Field("name") name: String? = null,
+        @Field("songId") songIds: List<String>? = null
     ): Call<SubsonicResponse>
 
     @GET("deletePlaylist.view")
     fun deletePlaylist(@Query("id") id: String): Call<SubsonicResponse>
 
-    @GET("updatePlaylist.view")
+    @POST("updatePlaylist.view")
+    @FormUrlEncoded
     fun updatePlaylist(
-        @Query("playlistId") id: String,
-        @Query("name") name: String? = null,
-        @Query("comment") comment: String? = null,
-        @Query("public") public: Boolean? = null,
-        @Query("songIdToAdd") songIdsToAdd: List<String>? = null,
-        @Query("songIndexToRemove") songIndexesToRemove: List<Int>? = null
+        @Field("playlistId") id: String,
+        @Field("name") name: String? = null,
+        @Field("comment") comment: String? = null,
+        @Field("public") public: Boolean? = null,
+        @Field("songIdToAdd") songIdsToAdd: List<String>? = null,
+        @Field("songIndexToRemove") songIndexesToRemove: List<Int>? = null
     ): Call<SubsonicResponse>
 
     @GET("getPodcasts.view")
