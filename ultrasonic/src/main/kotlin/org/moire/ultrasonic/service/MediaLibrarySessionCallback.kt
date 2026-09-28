@@ -81,6 +81,7 @@ private const val MEDIA_ALBUM_ITEM = "MEDIA_ALBUM_ITEM"
 private const val MEDIA_PLAYLIST_SONG_ITEM = "MEDIA_PLAYLIST_SONG_ITEM"
 private const val MEDIA_PLAYLIST_ITEM = "MEDIA_PLAYLIST_ITEM"
 private const val MEDIA_ARTIST_ITEM = "MEDIA_ARTIST_ITEM"
+private const val MEDIA_ARTIST_PLAY_ID = "MEDIA_ARTIST_PLAY_ID"
 private const val MEDIA_ARTIST_SECTION = "MEDIA_ARTIST_SECTION"
 private const val MEDIA_ALBUM_SONG_ITEM = "MEDIA_ALBUM_SONG_ITEM"
 private const val MEDIA_SONG_STARRED_ITEM = "MEDIA_SONG_STARRED_ITEM"
@@ -617,6 +618,8 @@ class MediaLibrarySessionCallback(
         val mediaIdParts = mediaItems.first().mediaId.split('|')
 
         val tracks = when (mediaIdParts.first()) {
+            MEDIA_ARTIST_PLAY_ID -> playAllForArtist(mediaIdParts[1], mediaIdParts[2])
+
             MEDIA_PLAYLIST_ITEM -> playPlaylist(mediaIdParts[1], mediaIdParts[2])
 
             MEDIA_PLAYLIST_SONG_ITEM -> playPlaylistSong(
@@ -763,14 +766,12 @@ class MediaLibrarySessionCallback(
                     )
                 }
 
-                // TODO Commented out, as there is no playFromArtist function implemented yet.
-//                searchResult.artists.map { artist ->
-//                    mediaItems.add(
-//                        artist.name ?: "",
-//                        listOf(MEDIA_ARTIST_ITEM, artist.id, artist.name).joinToString("|"),
-//                        FOLDER_TYPE_ARTISTS
-//                    )
-//                }
+                searchResult.artists.map { artist ->
+                    mediaItems.add(
+                        artist.name ?: "",
+                        listOf(MEDIA_ARTIST_PLAY_ID, artist.id, artist.name).joinToString("|")
+                    )
+                }
 
                 searchSongsCache = searchResult.songs
                 searchResult.songs.map { song ->
@@ -803,8 +804,9 @@ class MediaLibrarySessionCallback(
         if (mediaId == null) return null
         val mediaIdParts = mediaId.split('|')
 
-        // TODO Media Artist item is missing!!!
         return when (mediaIdParts.first()) {
+            MEDIA_ARTIST_PLAY_ID -> playAllForArtist(mediaIdParts[1], mediaIdParts[2])
+
             MEDIA_PLAYLIST_ITEM -> playPlaylist(mediaIdParts[1], mediaIdParts[2])
 
             MEDIA_PLAYLIST_SONG_ITEM -> playPlaylistSong(
