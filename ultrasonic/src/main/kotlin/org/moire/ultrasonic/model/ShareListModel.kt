@@ -9,7 +9,6 @@ package org.moire.ultrasonic.model
 import android.app.Application
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
-import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import org.moire.ultrasonic.domain.Share
 import org.moire.ultrasonic.service.MusicService
 
@@ -22,11 +21,11 @@ class ShareListModel(application: Application) : GenericListModel(application) {
     /**
      * Retrieves the Shares in a LiveData
      */
-    fun getItems(refresh: Boolean, swipe: SwipeRefreshLayout): LiveData<List<Share>> {
+    fun getItems(refresh: Boolean): LiveData<List<Share>> {
         // Don't reload the data if navigating back to the view that was active before.
         // This way, we keep the scroll position
         if (shares.value?.isEmpty() != false || refresh) {
-            backgroundLoadFromServer(refresh, swipe)
+            backgroundLoadFromServer(refresh)
         }
         return shares
     }

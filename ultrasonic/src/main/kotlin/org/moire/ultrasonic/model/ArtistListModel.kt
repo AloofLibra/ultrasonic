@@ -9,7 +9,6 @@ package org.moire.ultrasonic.model
 import android.app.Application
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
-import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import java.text.Collator
 import org.moire.ultrasonic.data.ActiveServerProvider
 import org.moire.ultrasonic.domain.ArtistOrIndex
@@ -24,11 +23,11 @@ class ArtistListModel(application: Application) : GenericListModel(application) 
     /**
      * Retrieves all available Artists in a LiveData
      */
-    fun getItems(refresh: Boolean, swipe: SwipeRefreshLayout): LiveData<List<ArtistOrIndex>> {
+    fun getItems(refresh: Boolean): LiveData<List<ArtistOrIndex>> {
         // Don't reload the data if navigating back to the view that was active before.
         // This way, we keep the scroll position
         if (artists.value?.isEmpty() != false || refresh) {
-            backgroundLoadFromServer(refresh, swipe)
+            backgroundLoadFromServer(refresh)
         }
         return artists
     }

@@ -122,7 +122,13 @@ abstract class MultiListFragment<T : Identifiable> :
         // Setup refresh handler
         swipeRefresh = view.findViewById(refreshListId)
         swipeRefresh?.setOnRefreshListener {
-            listModel.refresh(swipeRefresh!!)
+            listModel.refresh()
+        }
+
+        // The model signals its loading state; forward it to the pull-to-refresh
+        // indicator. This keeps the View knowledge on this side of the boundary.
+        listModel.isRefreshing.observe(viewLifecycleOwner) { refreshing ->
+            swipeRefresh?.isRefreshing = refreshing
         }
 
         // Populate the LiveData. Skip the fetch on config changes (e.g. rotation) when data

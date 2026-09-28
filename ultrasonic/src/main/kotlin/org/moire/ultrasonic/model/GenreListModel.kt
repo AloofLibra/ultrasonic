@@ -9,7 +9,6 @@ package org.moire.ultrasonic.model
 import android.app.Application
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
-import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import org.moire.ultrasonic.domain.Genre
 import org.moire.ultrasonic.service.MusicService
 
@@ -22,11 +21,11 @@ class GenreListModel(application: Application) : GenericListModel(application) {
     /**
      * Retrieves the Genres in a LiveData
      */
-    fun getItems(refresh: Boolean, swipe: SwipeRefreshLayout): LiveData<List<Genre>> {
+    fun getItems(refresh: Boolean): LiveData<List<Genre>> {
         // Don't reload the data if navigating back to the view that was active before.
         // This way, we keep the scroll position
         if (genres.value?.isEmpty() != false || refresh) {
-            backgroundLoadFromServer(refresh, swipe)
+            backgroundLoadFromServer(refresh)
         }
         return genres
     }

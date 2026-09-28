@@ -69,7 +69,7 @@ class SharesFragment :
      * The central function to pass a query to the model and return a LiveData object
      */
     override fun getLiveData(refresh: Boolean, append: Boolean): LiveData<List<Share>> =
-        listModel.getItems(refresh, swipeRefresh!!)
+        listModel.getItems(refresh)
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
@@ -310,7 +310,7 @@ class SharesFragment :
                 getMusicService().updateShare(share.id, description, millis)
             }
 
-            listModel.getItems(true, swipeRefresh!!)
+            listModel.getItems(true)
             toast(resources.getString(R.string.playlist_updated_info, share.name))
         }
     }

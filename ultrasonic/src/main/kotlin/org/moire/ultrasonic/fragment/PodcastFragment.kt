@@ -39,7 +39,7 @@ class PodcastFragment : MultiListFragment<PodcastsChannel>() {
      * The central function to pass a query to the model and return a LiveData object
      */
     override fun getLiveData(refresh: Boolean, append: Boolean): LiveData<List<PodcastsChannel>> =
-        listModel.getItems(refresh, swipeRefresh!!)
+        listModel.getItems(refresh)
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
