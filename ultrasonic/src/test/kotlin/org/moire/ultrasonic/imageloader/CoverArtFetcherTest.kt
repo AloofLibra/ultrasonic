@@ -126,7 +126,7 @@ class CoverArtFetcherTest : KoinTest {
         val result = fetcher.fetch() as SourceFetchResult
         result.dataSource shouldBeEqualTo DataSource.NETWORK
         result.source shouldNotBe null
-        val expectedFile = File(javaClass.classLoader!!.getResource(testImage).file)
+        val expectedFile = File(javaClass.classLoader!!.getResource(testImage).toURI())
         val actualFile = result.source.file().toFile()
         actualFile.readLines() shouldBeEqualTo expectedFile.readLines()
     }
@@ -148,7 +148,7 @@ class CoverArtFetcherTest : KoinTest {
             Environment.getExternalStorageDirectory(),
             "Android/data/org.moire.ultrasonic"
         )
-        val sourceFile = File(javaClass.classLoader!!.getResource(cacheKey).file)
+        val sourceFile = File(javaClass.classLoader!!.getResource(cacheKey).toURI())
         val cachedAlbumArtFile = File(FileUtil.albumArtDirectory, cacheKey)
         sourceFile.copyTo(cachedAlbumArtFile)
 
@@ -178,7 +178,7 @@ class CoverArtFetcherTest : KoinTest {
             Environment.getExternalStorageDirectory(),
             "Android/data/org.moire.ultrasonic"
         )
-        val sourceFile = File(javaClass.classLoader!!.getResource(cacheKeyLarge).file)
+        val sourceFile = File(javaClass.classLoader!!.getResource(cacheKeyLarge).toURI())
         val cachedAlbumArtFile = File(FileUtil.albumArtDirectory, cacheKeyLarge)
         sourceFile.copyTo(cachedAlbumArtFile)
 
