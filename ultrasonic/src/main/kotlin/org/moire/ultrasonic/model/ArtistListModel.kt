@@ -13,11 +13,18 @@ import java.text.Collator
 import org.moire.ultrasonic.data.ActiveServerProvider
 import org.moire.ultrasonic.domain.ArtistOrIndex
 import org.moire.ultrasonic.service.MusicService
+import org.moire.ultrasonic.service.MusicServiceFactory
+import org.moire.ultrasonic.util.CommunicationError
 
 /**
  * Provides ViewModel which contains the list of available Artists
  */
-class ArtistListModel(application: Application) : GenericListModel(application) {
+class ArtistListModel(
+    application: Application,
+    activeServerProvider: ActiveServerProvider,
+    musicServiceFactory: MusicServiceFactory,
+    communicationError: CommunicationError
+) : GenericListModel(application, activeServerProvider, musicServiceFactory, communicationError) {
     private val artists: MutableLiveData<List<ArtistOrIndex>> = MutableLiveData()
 
     /**

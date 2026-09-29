@@ -26,9 +26,11 @@ import androidx.navigation.fragment.findNavController
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.koin.android.ext.android.inject
 import org.koin.androidx.viewmodel.ext.android.viewModel
 import org.moire.ultrasonic.NavigationGraphDirections
 import org.moire.ultrasonic.R
+import org.moire.ultrasonic.adapters.PopupMenuFactory
 import org.moire.ultrasonic.adapters.TextRowBinder
 import org.moire.ultrasonic.domain.Playlist
 import org.moire.ultrasonic.fragment.FragmentTitle.setTitle
@@ -44,6 +46,9 @@ import org.moire.ultrasonic.util.toastingExceptionHandler
  * Displays the playlists stored on the server
  */
 class PlaylistsFragment : MultiListFragment<Playlist>() {
+
+    private val popupMenuFactory: PopupMenuFactory by inject()
+    private val downloadUtil: DownloadUtil by inject()
 
     /**
      * The ViewModel to use to get the data
@@ -81,7 +86,8 @@ class PlaylistsFragment : MultiListFragment<Playlist>() {
                     } else {
                         R.menu.select_playlist_context
                     }
-                }
+                },
+                popupMenuFactory = popupMenuFactory
             )
         )
     }
@@ -138,7 +144,7 @@ class PlaylistsFragment : MultiListFragment<Playlist>() {
             R.id.playlist_menu_unpin -> DownloadAction.UNPIN
             else -> DownloadAction.DOWNLOAD
         }
-        DownloadUtil.justDownload(
+        downloadUtil.justDownload(
             action = action,
             fragment = this,
             id = playlist.id,

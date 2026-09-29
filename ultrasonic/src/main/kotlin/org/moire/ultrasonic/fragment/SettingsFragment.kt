@@ -23,7 +23,6 @@ import androidx.preference.Preference
 import androidx.preference.PreferenceFragmentCompat
 import java.io.File
 import kotlin.math.ceil
-import org.koin.core.component.KoinComponent
 import org.moire.ultrasonic.R
 import org.moire.ultrasonic.app.UApp
 import org.moire.ultrasonic.fragment.FragmentTitle.setTitle
@@ -59,8 +58,7 @@ import timber.log.Timber
 @Suppress("TooManyFunctions")
 class SettingsFragment :
     PreferenceFragmentCompat(),
-    OnSharedPreferenceChangeListener,
-    KoinComponent {
+    OnSharedPreferenceChangeListener {
     private var theme: ListPreference? = null
     private var cacheLocation: Preference? = null
     private var showArtistPicture: CheckBoxPreference? = null

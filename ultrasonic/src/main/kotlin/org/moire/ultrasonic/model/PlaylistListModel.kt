@@ -9,16 +9,23 @@ package org.moire.ultrasonic.model
 import android.app.Application
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
-import org.koin.core.component.inject
+import org.moire.ultrasonic.data.ActiveServerProvider
 import org.moire.ultrasonic.domain.Playlist
 import org.moire.ultrasonic.service.MusicService
+import org.moire.ultrasonic.service.MusicServiceFactory
 import org.moire.ultrasonic.util.CacheCleaner
+import org.moire.ultrasonic.util.CommunicationError
 
 /**
  * Provides a ViewModel which contains the list of available Playlists
  */
-class PlaylistListModel(application: Application) : GenericListModel(application) {
-    private val cacheCleaner: CacheCleaner by inject()
+class PlaylistListModel(
+    application: Application,
+    activeServerProvider: ActiveServerProvider,
+    musicServiceFactory: MusicServiceFactory,
+    communicationError: CommunicationError,
+    private val cacheCleaner: CacheCleaner
+) : GenericListModel(application, activeServerProvider, musicServiceFactory, communicationError) {
     private val playlists: MutableLiveData<List<Playlist>> = MutableLiveData()
 
     /**

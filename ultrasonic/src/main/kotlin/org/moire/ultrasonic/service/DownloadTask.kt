@@ -16,8 +16,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import org.koin.core.component.KoinComponent
-import org.koin.core.component.inject
 import org.moire.ultrasonic.data.ActiveServerProvider
 import org.moire.ultrasonic.data.MetaDatabase
 import org.moire.ultrasonic.data.toLocalMediaCatalogEntry
@@ -42,12 +40,12 @@ private const val REFRESH_INTERVAL = 50
 class DownloadTask(
     val downloadTrack: DownloadableTrack,
     private val scope: CoroutineScope,
-    private val stateChangedCallback: (DownloadableTrack, DownloadState, progress: Int?) -> Unit
-) : KoinComponent {
-    private val musicServiceFactory: MusicServiceFactory by inject()
+    private val stateChangedCallback: (DownloadableTrack, DownloadState, progress: Int?) -> Unit,
+    musicServiceFactory: MusicServiceFactory,
+    private val imageLoaderProvider: ImageLoaderProvider,
+    private val activeServerProvider: ActiveServerProvider
+) {
     private val musicService = musicServiceFactory.getMusicService()
-    private val imageLoaderProvider: ImageLoaderProvider by inject()
-    private val activeServerProvider: ActiveServerProvider by inject()
 
     private var job: Job? = null
     private var inputStream: InputStream? = null

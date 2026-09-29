@@ -12,8 +12,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import org.koin.core.component.KoinComponent
-import org.koin.core.component.get
+import org.koin.core.Koin
 import org.koin.core.qualifier.named
 import org.moire.ultrasonic.R
 import org.moire.ultrasonic.app.UApp
@@ -27,11 +26,14 @@ import timber.log.Timber
 /**
  * Handles the lifetime of the Image Loader
  */
-class ImageLoaderProvider :
-    KoinComponent,
-    CoroutineScope by CoroutinePatterns.loggingScope(Dispatchers.IO) {
+class ImageLoaderProvider(
+    // The Koin instance is injected instead of using the KoinComponent service locator:
+    // the SubsonicAPIClient and the ServerID live in the music service module which is
+    // regenerated on every server switch, so they must be re-resolved lazily.
+    private val koin: Koin
+) : CoroutineScope by CoroutinePatterns.loggingScope(Dispatchers.IO) {
     private var imageLoader: ImageLoader? = null
-    private var serverID: String = get(named("ServerID"))
+    private var serverID: String = koin.get(named("ServerID"))
 
     @Synchronized
     fun clearImageLoader() {
@@ -49,9 +51,9 @@ class ImageLoaderProvider :
     @Synchronized
     fun getImageLoader(): ImageLoader {
         // We need to generate a new ImageLoader if the server has changed...
-        val currentID = get<String>(named("ServerID"))
+        val currentID = koin.get<String>(named("ServerID"))
         if (imageLoader == null || currentID != serverID) {
-            imageLoader = ImageLoader(UApp.applicationContext(), get(), config)
+            imageLoader = ImageLoader(UApp.applicationContext(), koin.get(), config)
             serverID = currentID
 
             launch {

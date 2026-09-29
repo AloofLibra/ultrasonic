@@ -34,9 +34,10 @@ class ArtistRowBinder(
     val onContextMenuClick: (MenuItem, ArtistOrIndex) -> Boolean,
     private val enableSections: Boolean = true,
     private val imageLoaderProvider: ImageLoaderProvider,
-    private val activeServerProvider: ActiveServerProvider
+    private val activeServerProvider: ActiveServerProvider,
+    private val popupMenuFactory: PopupMenuFactory
 ) : ItemViewBinder<ArtistOrIndex, ArtistRowBinder.ViewHolder>(),
-    Utils.SectionedBinder {
+    SectionedBinder {
 
     val layout = R.layout.list_item_artist
     val contextMenuLayout = R.menu.context_menu_artist
@@ -47,7 +48,7 @@ class ArtistRowBinder(
         holder.section.isVisible = enableSections
         holder.layout.setOnClickListener { onItemClick(item) }
         holder.layout.setOnLongClickListener {
-            val popup = Utils.createPopupMenu(holder.itemView, contextMenuLayout)
+            val popup = popupMenuFactory.createPopupMenu(holder.itemView, contextMenuLayout)
 
             popup.setOnMenuItemClickListener { menuItem ->
                 onContextMenuClick(menuItem, item)

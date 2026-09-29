@@ -17,16 +17,10 @@ import com.google.common.util.concurrent.ListeningExecutorService
 import com.google.common.util.concurrent.MoreExecutors
 import java.io.IOException
 import java.util.concurrent.Executors
-import org.koin.core.component.KoinComponent
-import org.koin.core.component.inject
 import org.moire.ultrasonic.subsonic.ImageLoaderProvider
 
 @SuppressLint("UnsafeOptInUsageError")
-class ArtworkBitmapLoader :
-    BitmapLoader,
-    KoinComponent {
-
-    private val imageLoaderProvider: ImageLoaderProvider by inject()
+class ArtworkBitmapLoader(private val imageLoaderProvider: ImageLoaderProvider) : BitmapLoader {
 
     private val executorService: ListeningExecutorService by lazy {
         MoreExecutors.listeningDecorator(

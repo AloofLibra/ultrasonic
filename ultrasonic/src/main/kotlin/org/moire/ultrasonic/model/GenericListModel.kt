@@ -18,8 +18,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import org.koin.core.component.KoinComponent
-import org.koin.core.component.inject
 import org.moire.ultrasonic.data.ActiveServerProvider
 import org.moire.ultrasonic.data.ServerSetting
 import org.moire.ultrasonic.domain.MusicFolder
@@ -30,12 +28,12 @@ import org.moire.ultrasonic.util.CommunicationError
 /**
  * An abstract Model, which can be extended to retrieve a list of items from the API
  */
-open class GenericListModel(application: Application) :
-    AndroidViewModel(application),
-    KoinComponent {
-
-    val activeServerProvider: ActiveServerProvider by inject()
-    val musicServiceFactory: MusicServiceFactory by inject()
+open class GenericListModel(
+    application: Application,
+    val activeServerProvider: ActiveServerProvider,
+    val musicServiceFactory: MusicServiceFactory,
+    private val communicationError: CommunicationError
+) : AndroidViewModel(application) {
 
     val activeServer: ServerSetting
         get() = activeServerProvider.getActiveServer()
@@ -118,7 +116,7 @@ open class GenericListModel(application: Application) :
                 // CommunicationError reports transport failures to the provider, which switches
                 // subsequent loads to the local catalog, and shows a unified message. API and
                 // authentication failures are deliberately left fully visible to the user.
-                CommunicationError.handleError(all, context)
+                communicationError.handleError(all, context)
             }
         }
     }

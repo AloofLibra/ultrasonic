@@ -25,6 +25,7 @@ class TextRowBinder<T : GenericEntry>(
     private val textResolver: (T) -> String?,
     private val onItemClick: (T) -> Unit,
     private val onContextMenuItemClick: (MenuItem, T) -> Boolean,
+    private val popupMenuFactory: PopupMenuFactory,
     private val contextMenuLayout: (T) -> Int? = { null }
 ) : ItemViewBinder<T, TextRowBinder.ViewHolder>() {
 
@@ -34,7 +35,7 @@ class TextRowBinder<T : GenericEntry>(
         holder.itemView.setOnLongClickListener { view ->
             val menuLayout = contextMenuLayout(item) ?: return@setOnLongClickListener false
 
-            val popup = Utils.createPopupMenu(view, menuLayout)
+            val popup = popupMenuFactory.createPopupMenu(view, menuLayout)
             popup.setOnMenuItemClickListener { menuItem ->
                 onContextMenuItemClick(menuItem, item)
             }

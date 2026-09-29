@@ -14,9 +14,6 @@ import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.koin.core.context.startKoin
-import org.koin.core.context.stopKoin
-import org.koin.dsl.module
 import org.mockito.Mockito.reset
 import org.mockito.kotlin.any
 import org.mockito.kotlin.mock
@@ -40,10 +37,9 @@ import org.robolectric.RobolectricTestRunner
 @RunWith(RobolectricTestRunner::class)
 class CommunicationErrorReportingTest {
 
-    // CommunicationError is a Kotlin object and caches the injected provider on first use,
-    // so a single mock instance is deliberately shared by all tests of this class. It must
-    // be created lazily after UApp.instance is set, because mocking ActiveServerProvider
-    // triggers its companion object initialization, which reads Android settings.
+    // The mock must be created lazily after UApp.instance is set, because mocking
+    // ActiveServerProvider triggers its companion object initialization, which reads
+    // Android settings.
     companion object {
         private val activeServerProvider: ActiveServerProvider by lazy { mock() }
     }
@@ -63,14 +59,10 @@ class CommunicationErrorReportingTest {
         UApp.instance = app
 
         reset(activeServerProvider)
-        startKoin {
-            modules(module { single { activeServerProvider } })
-        }
     }
 
     @After
     fun tearDown() {
-        stopKoin()
         UApp.instance = null
     }
 
@@ -78,7 +70,7 @@ class CommunicationErrorReportingTest {
     fun `handleError reports the error to the provider even without a UI context`() {
         val error = IOException("Connection reset by peer")
 
-        CommunicationError.handleError(error, null)
+        CommunicationError(activeServerProvider).handleError(error, null)
 
         verify(activeServerProvider).reportNetworkFailure(error, false)
     }
@@ -87,7 +79,7 @@ class CommunicationErrorReportingTest {
     fun `handleError reports local file IO errors to the provider untouched`() {
         val error = IOException("No space left on device")
 
-        CommunicationError.handleError(error, null)
+        CommunicationError(activeServerProvider).handleError(error, null)
 
         verify(activeServerProvider).reportNetworkFailure(error, false)
     }

@@ -1,5 +1,7 @@
 package org.moire.ultrasonic.di
 
+import android.content.Context
+import org.koin.android.ext.koin.androidContext
 import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.module
 import org.moire.ultrasonic.model.NowPlayingViewModel
@@ -21,7 +23,7 @@ import org.moire.ultrasonic.subsonic.ShareHandler
 val mediaPlayerModule = module {
 
     // These are dependency-free
-    single { PlaybackStateSerializer() }
+    single { PlaybackStateSerializer(androidContext()) }
     single { ExternalStorageMonitor() }
     single { NetworkAndStorageChecker(get()) }
     single { ShareHandler(get()) }

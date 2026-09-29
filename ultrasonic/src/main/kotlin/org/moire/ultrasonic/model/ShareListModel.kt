@@ -9,13 +9,21 @@ package org.moire.ultrasonic.model
 import android.app.Application
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
+import org.moire.ultrasonic.data.ActiveServerProvider
 import org.moire.ultrasonic.domain.Share
 import org.moire.ultrasonic.service.MusicService
+import org.moire.ultrasonic.service.MusicServiceFactory
+import org.moire.ultrasonic.util.CommunicationError
 
 /**
  * Provides a ViewModel which contains the list of available Shares
  */
-class ShareListModel(application: Application) : GenericListModel(application) {
+class ShareListModel(
+    application: Application,
+    activeServerProvider: ActiveServerProvider,
+    musicServiceFactory: MusicServiceFactory,
+    communicationError: CommunicationError
+) : GenericListModel(application, activeServerProvider, musicServiceFactory, communicationError) {
     private val shares: MutableLiveData<List<Share>> = MutableLiveData()
 
     /**

@@ -8,9 +8,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.koin.core.context.startKoin
-import org.koin.core.context.stopKoin
-import org.koin.dsl.module
 import org.mockito.kotlin.any
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
@@ -26,6 +23,7 @@ import org.robolectric.RobolectricTestRunner
 class OfflineMusicServiceCatalogTest {
     private lateinit var database: MetaDatabase
     private lateinit var service: OfflineMusicService
+    private val activeServerProvider: ActiveServerProvider = mock()
 
     @Before
     fun setUp() {
@@ -44,18 +42,13 @@ class OfflineMusicServiceCatalogTest {
             context,
             MetaDatabase::class.java
         ).allowMainThreadQueries().build()
-        val activeServerProvider: ActiveServerProvider = mock()
         whenever(activeServerProvider.getActiveMetaDatabase()).thenReturn(database)
 
-        startKoin {
-            modules(module { single { activeServerProvider } })
-        }
-        service = OfflineMusicService()
+        service = OfflineMusicService(activeServerProvider)
     }
 
     @After
     fun tearDown() {
-        stopKoin()
         database.close()
         UApp.instance = null
     }

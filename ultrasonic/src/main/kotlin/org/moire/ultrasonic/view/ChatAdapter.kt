@@ -17,23 +17,21 @@ import android.view.ViewGroup
 import android.widget.ArrayAdapter
 import android.widget.ImageView
 import android.widget.TextView
-import org.koin.core.component.KoinComponent
-import org.koin.core.component.inject
 import org.moire.ultrasonic.R
 import org.moire.ultrasonic.data.ActiveServerProvider
 import org.moire.ultrasonic.domain.ChatMessage
 import org.moire.ultrasonic.subsonic.ImageLoaderProvider
 
-class ChatAdapter(private val context: Context, private val messages: List<ChatMessage>) :
-    ArrayAdapter<ChatMessage>(
-        context,
-        R.layout.chat_item,
-        messages
-    ),
-    KoinComponent {
-
-    private val activeServerProvider: ActiveServerProvider by inject()
-    private val imageLoaderProvider: ImageLoaderProvider by inject()
+class ChatAdapter(
+    private val context: Context,
+    private val messages: List<ChatMessage>,
+    private val activeServerProvider: ActiveServerProvider,
+    private val imageLoaderProvider: ImageLoaderProvider
+) : ArrayAdapter<ChatMessage>(
+    context,
+    R.layout.chat_item,
+    messages
+) {
 
     override fun areAllItemsEnabled(): Boolean = true
 

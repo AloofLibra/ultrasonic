@@ -9,13 +9,21 @@ package org.moire.ultrasonic.model
 import android.app.Application
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
+import org.moire.ultrasonic.data.ActiveServerProvider
 import org.moire.ultrasonic.domain.PodcastsChannel
 import org.moire.ultrasonic.service.MusicService
+import org.moire.ultrasonic.service.MusicServiceFactory
+import org.moire.ultrasonic.util.CommunicationError
 
 /**
  * Provides a ViewModel which contains the list of available Podcast channels
  */
-class PodcastListModel(application: Application) : GenericListModel(application) {
+class PodcastListModel(
+    application: Application,
+    activeServerProvider: ActiveServerProvider,
+    musicServiceFactory: MusicServiceFactory,
+    communicationError: CommunicationError
+) : GenericListModel(application, activeServerProvider, musicServiceFactory, communicationError) {
     private val channels: MutableLiveData<List<PodcastsChannel>> = MutableLiveData()
 
     /**

@@ -31,7 +31,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
-import org.koin.java.KoinJavaComponent.inject
 import org.moire.ultrasonic.R
 import org.moire.ultrasonic.app.UApp
 import org.moire.ultrasonic.data.ActiveServerProvider
@@ -39,6 +38,7 @@ import org.moire.ultrasonic.data.toLocalMediaCatalogEntry
 import org.moire.ultrasonic.domain.Track
 import org.moire.ultrasonic.service.DownloadState.Companion.isFinalState
 import org.moire.ultrasonic.service.UltrasonicBus
+import org.moire.ultrasonic.subsonic.ImageLoaderProvider
 import org.moire.ultrasonic.util.CacheCleaner
 import org.moire.ultrasonic.util.FileUtil.getCompleteFile
 import org.moire.ultrasonic.util.FileUtil.getPartialFile
@@ -68,6 +68,9 @@ class DownloadService :
     private var scope: CoroutineScope? = null
     private val storageMonitor: ExternalStorageMonitor by inject()
     private val cacheCleaner: CacheCleaner by inject()
+    private val musicServiceFactory: MusicServiceFactory by inject()
+    private val imageLoaderProvider: ImageLoaderProvider by inject()
+    private val activeServerProvider: ActiveServerProvider by inject()
     private val binder: IBinder = SimpleServiceBinder(this)
 
     private var isInForeground = false
@@ -151,7 +154,14 @@ class DownloadService :
             // Use poll() instead of remove() which throws an Exception if there is no element.
             val track: DownloadableTrack = downloadQueue.poll() ?: continue
 
-            val downloadTask = DownloadTask(track, scope!!, ::downloadStateChangedCallback)
+            val downloadTask = DownloadTask(
+                track,
+                scope!!,
+                ::downloadStateChangedCallback,
+                musicServiceFactory,
+                imageLoaderProvider,
+                activeServerProvider
+            )
             activeDownloads[track.id] = downloadTask
 
             downloadTask.start()
@@ -245,11 +255,13 @@ class DownloadService :
     }
 
     @Suppress("MagicNumber", "NestedBlockDepth", "TooManyFunctions")
-    companion object {
+    companion object : KoinComponent {
 
-        // Access the instance lazily; the companion may be touched before Koin started.
-        private fun activeServerProvider(): ActiveServerProvider =
-            inject<ActiveServerProvider>(ActiveServerProvider::class.java).value
+        // The companion is the static bridge to the running Android Service, and may be
+        // touched before Koin started. The lazy delegates therefore defer resolution until
+        // the first actual call.
+        private val activeServerProvider: ActiveServerProvider by inject()
+        private val cacheCleaner: CacheCleaner by inject()
 
         private var startFuture: SettableFuture<DownloadService>? = null
 
@@ -424,12 +436,11 @@ class DownloadService :
                 Storage.delete(track.getPartialFile())
                 // A legacy filename can be shared by catalog rows from different servers.
                 // Delete the catalog record first and only remove a completed file when it has no owners.
-                val catalog = inject<ActiveServerProvider>(ActiveServerProvider::class.java)
-                    .value.offlineMetaDatabase.localMediaCatalogDao()
+                val catalog = activeServerProvider.offlineMetaDatabase.localMediaCatalogDao()
                 val sourceServerId = if (track.serverId > 0) {
                     track.serverId
                 } else {
-                    activeServerProvider().getSelectedServerId()
+                    activeServerProvider.getSelectedServerId()
                 }
                 val catalogEntry = catalog.get(sourceServerId, track.id)
                 val pathsToDelete = if (catalogEntry != null) {
@@ -443,7 +454,6 @@ class DownloadService :
                     if (catalog.referencesToPath(path) == 0) Storage.delete(path)
                 }
                 postState(track, DownloadState.IDLE)
-                val cacheCleaner: CacheCleaner by inject(CacheCleaner::class.java)
                 cacheCleaner.cleanDatabaseSelective(track)
                 pathsToDelete.forEach(Util::scanMedia)
             }
@@ -500,10 +510,10 @@ class DownloadService :
             val sourceServerId = if (track.serverId > 0) {
                 track.serverId
             } else {
-                activeServerProvider().getSelectedServerId()
+                activeServerProvider.getSelectedServerId()
             }
-            inject<ActiveServerProvider>(ActiveServerProvider::class.java)
-                .value.offlineMetaDatabase.localMediaCatalogDao()
+            activeServerProvider
+                .offlineMetaDatabase.localMediaCatalogDao()
                 .upsert(
                     track.toLocalMediaCatalogEntry(
                         sourceServerId = sourceServerId,

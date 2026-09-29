@@ -20,8 +20,6 @@ import java.util.LinkedList
 import java.util.Locale
 import java.util.concurrent.TimeUnit
 import java.util.regex.Pattern
-import org.koin.core.component.KoinComponent
-import org.koin.core.component.inject
 import org.moire.ultrasonic.api.subsonic.models.AlbumListType
 import org.moire.ultrasonic.data.ActiveServerProvider
 import org.moire.ultrasonic.data.LocalMediaCatalogEntry
@@ -57,10 +55,8 @@ import org.moire.ultrasonic.util.Util.safeClose
 import timber.log.Timber
 
 @Suppress("TooManyFunctions")
-class OfflineMusicService :
-    MusicService,
-    KoinComponent {
-    private val activeServerProvider: ActiveServerProvider by inject()
+class OfflineMusicService(private val activeServerProvider: ActiveServerProvider) :
+    MusicService {
 
     private var metaDatabase: MetaDatabase = activeServerProvider.getActiveMetaDatabase()
 

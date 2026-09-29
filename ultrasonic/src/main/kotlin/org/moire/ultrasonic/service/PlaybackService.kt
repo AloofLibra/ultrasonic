@@ -58,7 +58,9 @@ import org.moire.ultrasonic.domain.Track
 import org.moire.ultrasonic.imageloader.ArtworkBitmapLoader
 import org.moire.ultrasonic.provider.UltrasonicAppWidgetProvider
 import org.moire.ultrasonic.service.MusicServiceFactory
+import org.moire.ultrasonic.service.RatingManager
 import org.moire.ultrasonic.service.UltrasonicBus
+import org.moire.ultrasonic.subsonic.ImageLoaderProvider
 import org.moire.ultrasonic.util.Constants
 import org.moire.ultrasonic.util.CoroutinePatterns
 import org.moire.ultrasonic.util.Settings
@@ -85,6 +87,8 @@ class PlaybackService :
     private val activeServerProvider: ActiveServerProvider by inject()
     private val musicServiceFactory: MusicServiceFactory by inject()
     private val playbackStateSerializer: PlaybackStateSerializer by inject()
+    private val ratingManager: RatingManager by inject()
+    private val imageLoaderProvider: ImageLoaderProvider by inject()
 
     private lateinit var librarySessionCallback: MediaLibrarySessionCallback
     private lateinit var playbackStateStore: PlaybackStateStore
@@ -191,6 +195,9 @@ class PlaybackService :
 
         // Create browser interface
         librarySessionCallback = MediaLibrarySessionCallback(
+            activeServerProvider,
+            musicServiceFactory,
+            ratingManager,
             ::moveInPlayOrder,
             { (player as? QueueAwarePlayer)?.shuffleFromStart() },
             ::updateBackendFromController,
@@ -201,7 +208,7 @@ class PlaybackService :
         // This will need to use the AutoCalls
         mediaLibrarySession = MediaLibrarySession.Builder(this, player, librarySessionCallback)
             .setSessionActivity(getPendingIntentForContent())
-            .setBitmapLoader(ArtworkBitmapLoader())
+            .setBitmapLoader(ArtworkBitmapLoader(imageLoaderProvider))
             .build()
 
         // Send custom layout to legacy session.

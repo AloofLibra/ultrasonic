@@ -19,11 +19,13 @@ import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import kotlinx.coroutines.launch
+import org.koin.android.ext.android.inject
 import org.koin.androidx.viewmodel.ext.android.viewModel
 import org.moire.ultrasonic.NavigationGraphDirections
 import org.moire.ultrasonic.R
 import org.moire.ultrasonic.adapters.AlbumGridDelegate
 import org.moire.ultrasonic.adapters.AlbumRowDelegate
+import org.moire.ultrasonic.adapters.PopupMenuFactory
 import org.moire.ultrasonic.api.subsonic.models.AlbumListType
 import org.moire.ultrasonic.data.ActiveServerProvider
 import org.moire.ultrasonic.domain.Album
@@ -43,6 +45,8 @@ class AlbumListFragment(
     private var orderType: SortOrder? = null
 ) : EntryListFragment<Album>(),
     FilterableFragment {
+
+    private val popupMenuFactory: PopupMenuFactory by inject()
 
     private var filterButtonBar: FilterButtonBar? = null
 
@@ -283,12 +287,14 @@ class AlbumListFragment(
             AlbumRowDelegate(
                 ::onItemClick,
                 ::onContextMenuItemSelected,
-                imageLoaderProvider = imageLoaderProvider
+                imageLoaderProvider = imageLoaderProvider,
+                popupMenuFactory = popupMenuFactory
             ),
             AlbumGridDelegate(
                 ::onItemClick,
                 ::onContextMenuItemSelected,
-                imageLoaderProvider
+                imageLoaderProvider,
+                popupMenuFactory
             )
         ).withKotlinClassLinker { _, _ ->
             when (layoutType) {

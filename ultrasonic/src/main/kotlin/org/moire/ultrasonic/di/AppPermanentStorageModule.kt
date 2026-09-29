@@ -28,6 +28,7 @@ import org.moire.ultrasonic.model.SearchListModel
 import org.moire.ultrasonic.model.ServerSettingsModel
 import org.moire.ultrasonic.model.ShareListModel
 import org.moire.ultrasonic.model.TrackCollectionModel
+import org.moire.ultrasonic.util.CommunicationError
 import org.moire.ultrasonic.util.Settings
 
 const val SP_NAME = "Default_SP"
@@ -64,13 +65,13 @@ val appPermanentStorage = module {
 
     viewModel { EditServerModel(get()) }
     viewModel { ChatViewModel() }
-    viewModel { AlbumListModel(get()) }
-    viewModel { ArtistListModel(get()) }
-    viewModel { GenreListModel(get()) }
-    viewModel { PlaylistListModel(get()) }
-    viewModel { PodcastListModel(get()) }
-    viewModel { SearchListModel(get()) }
-    viewModel { ShareListModel(get()) }
-    viewModel { TrackCollectionModel(get()) }
-    viewModel { DownloadListModel(get()) }
+    viewModel { AlbumListModel(get(), get(), get(), get()) }
+    viewModel { ArtistListModel(get(), get(), get(), get()) }
+    viewModel { GenreListModel(get(), get(), get(), get()) }
+    viewModel { PlaylistListModel(get(), get(), get(), get(), get()) }
+    viewModel { PodcastListModel(get(), get(), get(), get()) }
+    viewModel { SearchListModel(get(), get(), get(), get()) }
+    viewModel { ShareListModel(get(), get(), get(), get()) }
+    viewModel { TrackCollectionModel(get(), get(), get(), get()) }
+    viewModel { DownloadListModel(get(), get(), get(), get()) }
 }

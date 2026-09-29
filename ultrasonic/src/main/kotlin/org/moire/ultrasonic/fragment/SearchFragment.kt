@@ -16,15 +16,15 @@ import androidx.navigation.fragment.findNavController
 import androidx.navigation.fragment.navArgs
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import kotlinx.coroutines.launch
+import org.koin.android.ext.android.inject
 import org.koin.androidx.viewmodel.ext.android.viewModel
-import org.koin.core.component.KoinScopeComponent
-import org.koin.core.component.inject
 import org.moire.ultrasonic.R
 import org.moire.ultrasonic.adapters.AlbumRowDelegate
 import org.moire.ultrasonic.adapters.ArtistRowBinder
 import org.moire.ultrasonic.adapters.DividerBinder
 import org.moire.ultrasonic.adapters.MoreButtonBinder
 import org.moire.ultrasonic.adapters.MoreButtonBinder.MoreButton
+import org.moire.ultrasonic.adapters.PopupMenuFactory
 import org.moire.ultrasonic.adapters.TrackViewBinder
 import org.moire.ultrasonic.api.subsonic.models.AlbumListType
 import org.moire.ultrasonic.domain.Album
@@ -37,9 +37,9 @@ import org.moire.ultrasonic.domain.Track
 import org.moire.ultrasonic.fragment.FragmentTitle.setTitle
 import org.moire.ultrasonic.model.SearchListModel
 import org.moire.ultrasonic.service.PlaybackQueueActions
-import org.moire.ultrasonic.subsonic.VideoPlayer.Companion.playVideo
-import org.moire.ultrasonic.util.ContextMenuUtil.handleContextMenu
-import org.moire.ultrasonic.util.ContextMenuUtil.handleContextMenuTracks
+import org.moire.ultrasonic.service.PlaybackRepository
+import org.moire.ultrasonic.subsonic.VideoPlayer
+import org.moire.ultrasonic.util.ContextMenuUtil
 import org.moire.ultrasonic.util.RefreshableFragment
 import org.moire.ultrasonic.util.Util
 import org.moire.ultrasonic.util.Util.toast
@@ -51,11 +51,14 @@ import org.moire.ultrasonic.util.toastingExceptionHandler
  */
 class SearchFragment :
     MultiListFragment<Identifiable>(),
-    KoinScopeComponent,
     RefreshableFragment {
     private var searchResult: SearchResult? = null
     override var swipeRefresh: SwipeRefreshLayout? = null
     private val playbackQueue: PlaybackQueueActions by inject()
+    private val playback: PlaybackRepository by inject()
+    private val popupMenuFactory: PopupMenuFactory by inject()
+    private val contextMenuUtil: ContextMenuUtil by inject()
+    private val videoPlayer: VideoPlayer by inject()
     private val navArgs by navArgs<SearchFragmentArgs>()
     override val listModel: SearchListModel by viewModel()
     override val mainLayout: Int = R.layout.search
@@ -88,7 +91,8 @@ class SearchFragment :
                 onContextMenuClick = ::onContextMenuItemSelected,
                 enableSections = false,
                 imageLoaderProvider = imageLoaderProvider,
-                activeServerProvider = activeServerProvider
+                activeServerProvider = activeServerProvider,
+                popupMenuFactory = popupMenuFactory
             )
         )
 
@@ -96,7 +100,8 @@ class SearchFragment :
             AlbumRowDelegate(
                 onItemClick = ::onItemClick,
                 onContextMenuClick = ::onContextMenuItemSelected,
-                imageLoaderProvider = imageLoaderProvider
+                imageLoaderProvider = imageLoaderProvider,
+                popupMenuFactory = popupMenuFactory
             )
         )
 
@@ -106,7 +111,10 @@ class SearchFragment :
                 onContextMenuClick = ::onContextMenuItemSelected,
                 checkable = false,
                 draggable = false,
-                lifecycleOwner = viewLifecycleOwner
+                lifecycleOwner = viewLifecycleOwner,
+                popupMenuFactory = popupMenuFactory,
+                playback = playback,
+                activeServerProvider = activeServerProvider
             )
         )
 
@@ -231,7 +239,7 @@ class SearchFragment :
     }
 
     private fun onVideoSelected(track: Track) {
-        playVideo(requireContext(), track)
+        videoPlayer.playVideo(requireContext(), track)
     }
 
     private fun autoplay() {
@@ -266,13 +274,13 @@ class SearchFragment :
     override fun onContextMenuItemSelected(menuItem: MenuItem, item: Identifiable): Boolean {
         // Here the Item could be a track or an album or an artist
         if (item is Track) {
-            return handleContextMenuTracks(
+            return contextMenuUtil.handleContextMenuTracks(
                 menuItem = menuItem,
                 tracks = listOf(item),
                 fragment = this
             )
         } else {
-            return handleContextMenu(
+            return contextMenuUtil.handleContextMenu(
                 menuItem = menuItem,
                 item = item,
                 isArtist = item is Artist,

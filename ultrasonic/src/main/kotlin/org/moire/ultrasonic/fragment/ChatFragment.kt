@@ -35,14 +35,14 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.koin.android.ext.android.inject
 import org.koin.androidx.viewmodel.ext.android.viewModel
-import org.koin.core.component.KoinComponent
-import org.koin.core.component.inject
 import org.moire.ultrasonic.R
 import org.moire.ultrasonic.data.ActiveServerProvider
 import org.moire.ultrasonic.fragment.FragmentTitle.setTitle
 import org.moire.ultrasonic.model.ChatViewModel
 import org.moire.ultrasonic.service.MusicServiceFactory
+import org.moire.ultrasonic.subsonic.ImageLoaderProvider
 import org.moire.ultrasonic.util.RefreshableFragment
 import org.moire.ultrasonic.util.Settings
 import org.moire.ultrasonic.util.Util.applyTheme
@@ -52,7 +52,6 @@ import org.moire.ultrasonic.view.ChatAdapter
 
 class ChatFragment :
     Fragment(),
-    KoinComponent,
     RefreshableFragment {
     private lateinit var chatListView: ListView
     private lateinit var messageEditText: EditText
@@ -60,6 +59,7 @@ class ChatFragment :
     override var swipeRefresh: SwipeRefreshLayout? = null
     private val activeServerProvider: ActiveServerProvider by inject()
     private val musicServiceFactory: MusicServiceFactory by inject()
+    private val imageLoaderProvider: ImageLoaderProvider by inject()
 
     private val chatViewModel: ChatViewModel by viewModel()
 
@@ -134,7 +134,12 @@ class ChatFragment :
     private fun observeChatMessages() {
         chatViewModel.chatMessages.observe(viewLifecycleOwner) { messages ->
             if (!messages.isNullOrEmpty()) {
-                chatListView.adapter = ChatAdapter(requireContext(), messages)
+                chatListView.adapter = ChatAdapter(
+                    requireContext(),
+                    messages,
+                    activeServerProvider,
+                    imageLoaderProvider
+                )
             }
         }
     }

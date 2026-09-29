@@ -12,9 +12,6 @@ import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import org.koin.core.component.KoinComponent
-import org.koin.core.component.inject
-import org.koin.java.KoinJavaComponent.inject
 import org.moire.ultrasonic.data.ActiveServerProvider
 import org.moire.ultrasonic.data.TrackRef
 import org.moire.ultrasonic.domain.Playlist
@@ -36,12 +33,10 @@ import timber.log.Timber
 /**
  * Responsible for cleaning up files from the offline download cache on the filesystem.
  */
-class CacheCleaner :
-    CoroutineScope by CoroutinePatterns.loggingScope(Dispatchers.IO),
-    KoinComponent {
-
-    private val activeServerProvider by inject<ActiveServerProvider>()
-    private val playback by inject<PlaybackRepository>()
+class CacheCleaner(
+    private val activeServerProvider: ActiveServerProvider,
+    private val playback: PlaybackRepository
+) : CoroutineScope by CoroutinePatterns.loggingScope(Dispatchers.IO) {
 
     private fun exceptionHandler(tag: String): CoroutineExceptionHandler =
         CoroutineExceptionHandler {
@@ -249,11 +244,7 @@ class CacheCleaner :
 
     private fun backgroundPlaylistsCleanup(vararg params: List<Playlist>) {
         try {
-            val activeServerProvider = inject<ActiveServerProvider>(
-                ActiveServerProvider::class.java
-            )
-
-            val server = activeServerProvider.value.getActiveServer().name
+            val server = activeServerProvider.getActiveServer().name
             val playlistFiles = listFiles(getPlaylistDirectory(server))
             val playlists = params[0]
 

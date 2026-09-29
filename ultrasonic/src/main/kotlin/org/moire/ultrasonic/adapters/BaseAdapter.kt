@@ -222,7 +222,7 @@ class BaseAdapter<T : Identifiable>(allowDuplicateEntries: Boolean = false) :
         val type = getItemViewType(position)
         val binder = types.getType<Any>(type).delegate
 
-        if (binder is Utils.SectionedBinder) {
+        if (binder is SectionedBinder) {
             return binder.getSectionName(items[position] as Identifiable)
         }
 

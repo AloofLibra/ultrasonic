@@ -22,7 +22,8 @@ import org.moire.ultrasonic.domain.Share
  */
 class ShareRowBinder(
     private val onItemClick: (Share) -> Unit,
-    private val onContextMenuItemClick: (MenuItem, Share) -> Boolean
+    private val onContextMenuItemClick: (MenuItem, Share) -> Boolean,
+    private val popupMenuFactory: PopupMenuFactory
 ) : ItemViewBinder<Share, ShareRowBinder.ViewHolder>() {
 
     override fun onBindViewHolder(holder: ViewHolder, item: Share) {
@@ -30,7 +31,7 @@ class ShareRowBinder(
         holder.description.text = item.description
         holder.itemView.setOnClickListener { onItemClick(item) }
         holder.itemView.setOnLongClickListener { view ->
-            val popup = Utils.createPopupMenu(view, R.menu.select_share_context)
+            val popup = popupMenuFactory.createPopupMenu(view, R.menu.select_share_context)
 
             popup.setOnMenuItemClickListener { menuItem ->
                 onContextMenuItemClick(menuItem, item)

@@ -16,6 +16,8 @@ import coil3.request.crossfade
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import org.koin.android.ext.koin.androidContext
+import org.koin.core.component.KoinComponent
+import org.koin.core.component.get
 import org.koin.core.context.startKoin
 import org.koin.core.context.stopKoin
 import org.moire.ultrasonic.BuildConfig
@@ -44,7 +46,8 @@ import timber.log.Timber.DebugTree
 
 class UApp :
     Application(),
-    SingletonImageLoader.Factory {
+    SingletonImageLoader.Factory,
+    KoinComponent {
 
     private var ioScope = CoroutinePatterns.loggingScope(Dispatchers.IO)
 
@@ -90,9 +93,11 @@ class UApp :
 
     override fun newImageLoader(context: Context): ImageLoader = ImageLoader.Builder(context)
         .components {
-            add(CoverArtFetcher.Factory())
+            // The client is resolved lazily when a fetcher is created: the SubsonicAPIClient
+            // is regenerated whenever the active server changes.
+            add(CoverArtFetcher.Factory { get() })
             add(CoverArtKeyer())
-            add(AvatarFetcher.Factory())
+            add(AvatarFetcher.Factory { get() })
             add(AvatarKeyer())
         }
         .memoryCache(
@@ -147,10 +152,9 @@ class UApp :
     companion object {
         var instance: UApp? = null
 
-        fun applicationContext(): Context =
-            requireNotNull(instance) {
-                "UApp.instance accessed before Application.onCreate"
-            }.applicationContext
+        fun applicationContext(): Context = requireNotNull(instance) {
+            "UApp.instance accessed before Application.onCreate"
+        }.applicationContext
     }
 }
 

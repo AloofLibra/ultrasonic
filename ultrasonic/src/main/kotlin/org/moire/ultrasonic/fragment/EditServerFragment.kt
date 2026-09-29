@@ -42,7 +42,7 @@ import org.moire.ultrasonic.model.EditServerModel
 import org.moire.ultrasonic.model.ServerSettingsModel
 import org.moire.ultrasonic.service.MusicServiceFactory
 import org.moire.ultrasonic.service.UltrasonicBus
-import org.moire.ultrasonic.util.CommunicationError.getErrorMessage
+import org.moire.ultrasonic.util.CommunicationError
 import org.moire.ultrasonic.util.ErrorDialog
 import org.moire.ultrasonic.util.InfoDialog
 import org.moire.ultrasonic.util.ServerColor
@@ -59,6 +59,7 @@ class EditServerFragment : Fragment() {
     private val serverSettingsModel: ServerSettingsModel by viewModel()
     private val activeServerProvider: ActiveServerProvider by inject()
     private val musicServiceFactory: MusicServiceFactory by inject()
+    private val communicationError: CommunicationError by inject()
 
     private var currentServerSetting: ServerSetting? = null
 
@@ -432,7 +433,7 @@ class EditServerFragment : Fragment() {
                 Timber.w(exception)
                 ErrorDialog.Builder(requireContext())
                     .setTitle(R.string.error_label)
-                    .setMessage(getErrorMessage(exception))
+                    .setMessage(communicationError.getErrorMessage(exception))
                     .show()
             }
         }

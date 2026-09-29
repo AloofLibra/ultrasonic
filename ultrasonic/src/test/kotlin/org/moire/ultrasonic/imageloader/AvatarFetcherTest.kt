@@ -19,14 +19,8 @@ import kotlinx.coroutines.test.runTest
 import okhttp3.ResponseBody
 import org.amshove.kluent.shouldBeEqualTo
 import org.amshove.kluent.shouldNotBe
-import org.junit.After
-import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.koin.core.context.startKoin
-import org.koin.core.context.stopKoin
-import org.koin.dsl.module
-import org.koin.test.KoinTest
 import org.mockito.Answers
 import org.mockito.Mockito.`when`
 import org.mockito.kotlin.any
@@ -40,31 +34,15 @@ import retrofit2.Response
 import timber.log.Timber
 
 @RunWith(RobolectricTestRunner::class)
-class AvatarFetcherTest : KoinTest {
+class AvatarFetcherTest {
     private val mockApiClient: SubsonicAPIClient = mock(defaultAnswer = Answers.RETURNS_DEEP_STUBS)
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val imageLoader = coil3.ImageLoader.Builder(context).build()
 
-    @Before
-    fun setUp() {
-        startKoin {
-            modules(
-                module {
-                    single { mockApiClient }
-                }
-            )
-        }
-    }
-
-    @After
-    fun tearDown() {
-        stopKoin()
-    }
-
     @Test
     fun `Should throw IOException when request to api failed`() = runTest {
         // Create the fetcher under test.
-        val fetcher = AvatarFetcher.Factory().create(
+        val fetcher = AvatarFetcher.Factory { mockApiClient }.create(
             AvatarRequest("user"),
             Options(context),
             imageLoader
@@ -95,7 +73,7 @@ class AvatarFetcherTest : KoinTest {
     fun `Should load bitmap from network`() = runTest {
         // Create the fetcher under test.
         val user = "user"
-        val fetcher = AvatarFetcher.Factory().create(
+        val fetcher = AvatarFetcher.Factory { mockApiClient }.create(
             AvatarRequest(user),
             Options(context),
             imageLoader
