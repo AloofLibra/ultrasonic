@@ -100,12 +100,16 @@ class PlaybackService :
 
     private var isStarted = false
 
+    // The playback backend that is currently attached to the session; null until the
+    // session and player have been initialized. Instance state on purpose: external
+    // consumers observe the backend through the PlaybackRepository snapshot instead.
+    private var actualBackend: PlaybackBackend? = null
+
     override fun onCreate() {
         Timber.i("onCreate called")
         super.onCreate()
         initializeSessionAndPlayer()
         setListener(MediaSessionServiceListener())
-        instance = this
     }
 
     private fun getWakeModeFlag(): Int =
@@ -142,7 +146,6 @@ class PlaybackService :
         isStarted = false
         stopForegroundRemoveNotification()
         stopSelf()
-        instance = null
     }
 
     private val resolver: ResolvingDataSource.Resolver = ResolvingDataSource.Resolver {
@@ -671,10 +674,6 @@ class PlaybackService :
     }
 
     companion object {
-        var actualBackend: PlaybackBackend? = null
-
-        var instance: PlaybackService? = null
-
         private const val NOTIFICATION_CHANNEL_ID = "org.moire.ultrasonic.error"
         private const val NOTIFICATION_CHANNEL_NAME = "Ultrasonic error messages"
         const val CUSTOM_COMMAND_TOGGLE_HEART_ON =
