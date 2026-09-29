@@ -28,6 +28,7 @@ class RatingManager(private val musicServiceFactory: MusicServiceFactory) :
     CoroutineScope by CoroutinePatterns.loggingScope(Dispatchers.Default) {
     private var ratingSubscription: Job? = null
 
+    @Volatile
     var lastUpdate: RatingUpdate? = null
 
     init {
@@ -39,51 +40,50 @@ class RatingManager(private val musicServiceFactory: MusicServiceFactory) :
     }
 
     internal fun submitRating(update: RatingUpdate) {
-        // Don't submit the same rating twice
+        // Don't submit the same rating twice. The marker is set immediately so that
+        // identical updates arriving while this one is still in flight are suppressed.
         if (update.id == lastUpdate?.id && update.rating == lastUpdate?.rating) return
+        lastUpdate = update
 
         val service = musicServiceFactory.getMusicService()
         val id = update.id
 
         Timber.i("Submitting rating to server: ${update.rating} for $id")
 
-        if (update.rating is HeartRating) {
-            launch {
-                var success = false
-                withContext(Dispatchers.IO) {
-                    try {
-                        if (update.rating.isHeart) {
-                            service.star(id)
-                        } else {
-                            service.unstar(id)
+        launch {
+            var success = false
+            withContext(Dispatchers.IO) {
+                try {
+                    when (val rating = update.rating) {
+                        is HeartRating -> {
+                            if (rating.isHeart) {
+                                service.star(id)
+                            } else {
+                                service.unstar(id)
+                            }
                         }
-                        success = true
-                    } catch (all: Exception) {
-                        Timber.e(all)
+
+                        is StarRating -> service.setRating(id, rating.starRating.toInt())
                     }
+                    success = true
+                } catch (all: Exception) {
+                    Timber.e(all)
                 }
-                UltrasonicBus.publishRatingPublished(
-                    update.copy(success = success)
-                )
             }
-        } else if (update.rating is StarRating) {
-            launch {
-                var success = false
-                withContext(Dispatchers.IO) {
-                    try {
-                        musicServiceFactory
-                            .getMusicService()
-                            .setRating(id, update.rating.starRating.toInt())
-                        success = true
-                    } catch (all: Exception) {
-                        Timber.e(all)
-                    }
-                }
-                UltrasonicBus.publishRatingPublished(
-                    update.copy(success = success)
-                )
-            }
+
+            // A failed submission must stay retryable: drop the dedupe marker, otherwise
+            // submitting the exact same rating again would silently do nothing.
+            if (!success) clearLastUpdate(update)
+
+            UltrasonicBus.publishRatingPublished(
+                update.copy(success = success)
+            )
         }
-        lastUpdate = update
+    }
+
+    @Synchronized
+    private fun clearLastUpdate(update: RatingUpdate) {
+        // Only clear if no newer rating was recorded in the meantime.
+        if (lastUpdate == update) lastUpdate = null
     }
 }
