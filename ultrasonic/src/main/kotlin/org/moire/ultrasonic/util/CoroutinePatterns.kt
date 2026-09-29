@@ -12,9 +12,11 @@ import android.os.Looper
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import org.moire.ultrasonic.util.Util.toast
@@ -28,6 +30,16 @@ object CoroutinePatterns {
             }
         }
     }
+
+    /**
+     * Creates a scope for app- or service-lifetime background work.
+     *
+     * A failure in one coroutine neither cancels its siblings ([SupervisorJob]) nor
+     * crashes the process: the exception is logged through [loggingExceptionHandler].
+     * Use this instead of bare `CoroutineScope(Dispatchers.X)` delegations.
+     */
+    fun loggingScope(dispatcher: CoroutineDispatcher): CoroutineScope =
+        CoroutineScope(SupervisorJob() + dispatcher + loggingExceptionHandler)
 }
 
 fun Fragment.toastingExceptionHandler(prefix: String = ""): CoroutineExceptionHandler =

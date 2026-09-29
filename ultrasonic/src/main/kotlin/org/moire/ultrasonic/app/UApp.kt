@@ -13,7 +13,6 @@ import coil3.ImageLoader
 import coil3.SingletonImageLoader
 import coil3.memory.MemoryCache
 import coil3.request.crossfade
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import org.koin.android.ext.koin.androidContext
@@ -31,6 +30,7 @@ import org.moire.ultrasonic.imageloader.CoverArtFetcher
 import org.moire.ultrasonic.imageloader.CoverArtKeyer
 import org.moire.ultrasonic.log.FileLoggerTree
 import org.moire.ultrasonic.log.TimberKoinLogger
+import org.moire.ultrasonic.util.CoroutinePatterns
 import org.moire.ultrasonic.util.FileUtil
 import org.moire.ultrasonic.util.Settings
 import org.moire.ultrasonic.util.Storage
@@ -46,7 +46,7 @@ class UApp :
     Application(),
     SingletonImageLoader.Factory {
 
-    private var ioScope = CoroutineScope(Dispatchers.IO)
+    private var ioScope = CoroutinePatterns.loggingScope(Dispatchers.IO)
 
     init {
         instance = this

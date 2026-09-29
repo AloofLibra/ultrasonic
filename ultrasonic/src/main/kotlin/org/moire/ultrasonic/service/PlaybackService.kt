@@ -60,6 +60,7 @@ import org.moire.ultrasonic.provider.UltrasonicAppWidgetProvider
 import org.moire.ultrasonic.service.MusicServiceFactory
 import org.moire.ultrasonic.service.UltrasonicBus
 import org.moire.ultrasonic.util.Constants
+import org.moire.ultrasonic.util.CoroutinePatterns
 import org.moire.ultrasonic.util.Settings
 import org.moire.ultrasonic.util.Storage
 import org.moire.ultrasonic.util.Util
@@ -77,7 +78,7 @@ internal fun isPlaybackConnectivityError(errorCode: Int): Boolean =
 class PlaybackService :
     MediaLibraryService(),
     KoinComponent,
-    CoroutineScope by CoroutineScope(Dispatchers.IO) {
+    CoroutineScope by CoroutinePatterns.loggingScope(Dispatchers.IO) {
     private lateinit var player: Player
     private lateinit var mediaLibrarySession: MediaLibrarySession
     private var equalizer: EqualizerController? = null

@@ -99,6 +99,7 @@ import org.moire.ultrasonic.subsonic.ImageLoaderProvider
 import org.moire.ultrasonic.subsonic.NetworkAndStorageChecker
 import org.moire.ultrasonic.subsonic.ShareHandler
 import org.moire.ultrasonic.util.CommunicationError
+import org.moire.ultrasonic.util.CoroutinePatterns
 import org.moire.ultrasonic.util.ConfirmationDialog
 import org.moire.ultrasonic.util.Settings
 import org.moire.ultrasonic.util.Util
@@ -117,7 +118,7 @@ class PlayerFragment :
     ScopeFragment(),
     GestureDetector.OnGestureListener,
     KoinScopeComponent,
-    CoroutineScope by CoroutineScope(Dispatchers.Main) {
+    CoroutineScope by CoroutinePatterns.loggingScope(Dispatchers.Main) {
 
     // Settings
     private var swipeDistance = 0
@@ -139,7 +140,7 @@ class PlayerFragment :
     private var currentSong: Track? = null
     private lateinit var viewManager: LinearLayoutManager
     private var progressJob: Job? = null
-    private var ioScope = CoroutineScope(Dispatchers.IO)
+    private var ioScope = CoroutinePatterns.loggingScope(Dispatchers.IO)
     private var pendingPlaylists: List<Playlist> = emptyList()
     private var pendingTrackForPlaylist: Track? = null
 

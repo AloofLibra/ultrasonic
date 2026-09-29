@@ -15,6 +15,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.moire.ultrasonic.data.RatingUpdate
+import org.moire.ultrasonic.util.CoroutinePatterns
 import timber.log.Timber
 
 /*
@@ -24,7 +25,7 @@ import timber.log.Timber
 * Only the manager should publish RatingSubmitted events
 */
 class RatingManager(private val musicServiceFactory: MusicServiceFactory) :
-    CoroutineScope by CoroutineScope(Dispatchers.Default) {
+    CoroutineScope by CoroutinePatterns.loggingScope(Dispatchers.Default) {
     private var ratingSubscription: Job? = null
 
     var lastUpdate: RatingUpdate? = null

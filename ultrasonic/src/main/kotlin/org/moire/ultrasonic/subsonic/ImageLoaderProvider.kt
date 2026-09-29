@@ -29,7 +29,7 @@ import timber.log.Timber
  */
 class ImageLoaderProvider :
     KoinComponent,
-    CoroutineScope by CoroutineScope(Dispatchers.IO) {
+    CoroutineScope by CoroutinePatterns.loggingScope(Dispatchers.IO) {
     private var imageLoader: ImageLoader? = null
     private var serverID: String = get(named("ServerID"))
 

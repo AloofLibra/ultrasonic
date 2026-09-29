@@ -17,10 +17,6 @@ import android.widget.TextView
 import androidx.core.view.isVisible
 import androidx.recyclerview.widget.RecyclerView
 import com.drakeet.multitype.ItemViewBinder
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import org.moire.ultrasonic.R
 import org.moire.ultrasonic.data.ActiveServerProvider
 import org.moire.ultrasonic.domain.ArtistOrIndex
@@ -64,21 +60,17 @@ class ArtistRowBinder(
 
         if (showArtistPicture()) {
             holder.coverArt.visibility = View.VISIBLE
-            CoroutineScope(Dispatchers.IO).launch {
-                val key = FileUtil.getArtistArtKey(item.name, false)
-
-                withContext(Dispatchers.Main) {
-                    imageLoaderProvider.executeOn {
-                        it.loadImage(
-                            view = holder.coverArt,
-                            id = holder.coverArtId,
-                            key = key,
-                            large = false,
-                            size = 0,
-                            defaultResourceId = R.drawable.ic_contact_picture
-                        )
-                    }
-                }
+            // executeOn dispatches to a background thread and back to the main thread itself;
+            // no ad-hoc scope is needed here.
+            imageLoaderProvider.executeOn {
+                it.loadImage(
+                    view = holder.coverArt,
+                    id = holder.coverArtId,
+                    key = FileUtil.getArtistArtKey(item.name, false),
+                    large = false,
+                    size = 0,
+                    defaultResourceId = R.drawable.ic_contact_picture
+                )
             }
         } else {
             holder.coverArt.visibility = View.GONE

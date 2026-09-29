@@ -37,7 +37,7 @@ import timber.log.Timber
  * Responsible for cleaning up files from the offline download cache on the filesystem.
  */
 class CacheCleaner :
-    CoroutineScope by CoroutineScope(Dispatchers.IO),
+    CoroutineScope by CoroutinePatterns.loggingScope(Dispatchers.IO),
     KoinComponent {
 
     private val activeServerProvider by inject<ActiveServerProvider>()
