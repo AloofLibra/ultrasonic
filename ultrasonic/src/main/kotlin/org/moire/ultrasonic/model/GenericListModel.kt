@@ -35,6 +35,7 @@ open class GenericListModel(application: Application) :
     KoinComponent {
 
     val activeServerProvider: ActiveServerProvider by inject()
+    val musicServiceFactory: MusicServiceFactory by inject()
 
     val activeServer: ServerSetting
         get() = activeServerProvider.getActiveServer()
@@ -59,7 +60,7 @@ open class GenericListModel(application: Application) :
     /**
      * Helper function to check online status
      */
-    fun isOffline(): Boolean = ActiveServerProvider.isOffline()
+    fun isOffline(): Boolean = activeServerProvider.isOffline()
 
     /**
      * Refreshes the cached items from the server
@@ -107,9 +108,9 @@ open class GenericListModel(application: Application) :
      */
     private suspend fun loadFromServer(refresh: Boolean) {
         withContext(Dispatchers.IO) {
-            val musicService = MusicServiceFactory.getMusicService()
-            val isOffline = ActiveServerProvider.isOffline()
-            val useId3Tags = ActiveServerProvider.shouldUseId3Tags()
+            val musicService = musicServiceFactory.getMusicService()
+            val isOffline = activeServerProvider.isOffline()
+            val useId3Tags = activeServerProvider.shouldUseId3Tags()
 
             try {
                 load(isOffline, useId3Tags, musicService, refresh)

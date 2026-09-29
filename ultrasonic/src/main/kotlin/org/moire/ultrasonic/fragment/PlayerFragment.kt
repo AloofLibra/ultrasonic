@@ -80,9 +80,9 @@ import org.moire.ultrasonic.R
 import org.moire.ultrasonic.adapters.BaseAdapter
 import org.moire.ultrasonic.adapters.TrackViewBinder
 import org.moire.ultrasonic.api.subsonic.models.AlbumListType
+import org.moire.ultrasonic.app.UApp
 import org.moire.ultrasonic.audiofx.EqualizerController
-import org.moire.ultrasonic.data.ActiveServerProvider.Companion.isOffline
-import org.moire.ultrasonic.data.ActiveServerProvider.Companion.shouldUseId3Tags
+import org.moire.ultrasonic.data.ActiveServerProvider
 import org.moire.ultrasonic.data.RatingUpdate
 import org.moire.ultrasonic.databinding.CurrentPlayingBinding
 import org.moire.ultrasonic.domain.Identifiable
@@ -91,7 +91,7 @@ import org.moire.ultrasonic.domain.Playlist
 import org.moire.ultrasonic.domain.Track
 import org.moire.ultrasonic.fragment.FragmentTitle.setTitle
 import org.moire.ultrasonic.model.PlayerViewModel
-import org.moire.ultrasonic.service.MusicServiceFactory.getMusicService
+import org.moire.ultrasonic.service.MusicServiceFactory
 import org.moire.ultrasonic.service.PlaybackBackend
 import org.moire.ultrasonic.service.PlaybackProgress
 import org.moire.ultrasonic.service.UltrasonicBus
@@ -130,6 +130,8 @@ class PlayerFragment :
     private lateinit var dragTouchHelper: ItemTouchHelper
 
     // Data & Services
+    private val activeServerProvider: ActiveServerProvider by inject()
+    private val musicServiceFactory: MusicServiceFactory by inject()
     private val networkAndStorageChecker: NetworkAndStorageChecker by inject()
     private val playerViewModel: PlayerViewModel by viewModel()
     private val shareHandler: ShareHandler by inject()
@@ -439,7 +441,7 @@ class PlayerFragment :
         // Query the Jukebox state in an IO Context
         ioScope.launch(CommunicationError.getHandler(context)) {
             try {
-                jukeboxAvailable = getMusicService().isJukeboxAvailable()
+                jukeboxAvailable = musicServiceFactory.getMusicService().isJukeboxAvailable()
             } catch (all: Exception) {
                 Timber.e(all)
             }
@@ -544,6 +546,13 @@ class PlayerFragment :
         super.onDestroyView()
     }
 
+    override fun onDestroy() {
+        // ioScope outlives the view (it may serve UI updates from background work),
+        // so it is cancelled only when the fragment itself is destroyed.
+        ioScope.cancel()
+        super.onDestroy()
+    }
+
     private val menuProvider: MenuProvider = object : MenuProvider {
         override fun onPrepareMenu(menu: Menu) {
             setupOptionsMenu(menu)
@@ -571,7 +580,7 @@ class PlayerFragment :
         val bookmarkMenuItem = menu.findItem(R.id.menu_item_bookmark_set)
         val bookmarkRemoveMenuItem = menu.findItem(R.id.menu_item_bookmark_delete)
 
-        if (isOffline()) {
+        if (activeServerProvider.isOffline()) {
             if (shareMenuItem != null) {
                 shareMenuItem.isVisible = false
             }
@@ -596,7 +605,7 @@ class PlayerFragment :
 
         if (currentSong != null) {
             shareSongMenuItem.isVisible = true
-            addToPlaylistMenuItem?.isVisible = !isOffline()
+            addToPlaylistMenuItem?.isVisible = !activeServerProvider.isOffline()
             goToAlbum.isVisible = true
             goToArtist.isVisible = true
         } else {
@@ -636,10 +645,11 @@ class PlayerFragment :
         }
 
         // Only show the menu if the ID3 tags are available
-        popup.menu.findItem(R.id.menu_show_artist)?.isVisible = shouldUseId3Tags()
+        popup.menu.findItem(R.id.menu_show_artist)?.isVisible =
+            activeServerProvider.shouldUseId3Tags()
 
         // Only show the lyrics when the user is online
-        popup.menu.findItem(R.id.menu_lyrics)?.isVisible = !isOffline()
+        popup.menu.findItem(R.id.menu_lyrics)?.isVisible = !activeServerProvider.isOffline()
         popup.show()
         return popup
     }
@@ -672,7 +682,11 @@ class PlayerFragment :
             R.id.menu_show_album -> {
                 if (track == null) return false
 
-                val albumId = if (shouldUseId3Tags()) track.albumId else track.parent
+                val albumId = if (activeServerProvider.shouldUseId3Tags()) {
+                    track.albumId
+                } else {
+                    track.parent
+                }
 
                 val action = PlayerFragmentDirections.playerToSelectAlbum(
                     id = albumId,
@@ -758,7 +772,11 @@ class PlayerFragment :
                     track.bookmarkPosition = playerPosition
                     val bookmarkTime = Util.formatTotalDuration(playerPosition.toLong(), true)
                     withContext(Dispatchers.IO) {
-                        runCatching { getMusicService().createBookmark(songId, playerPosition) }
+                        runCatching {
+                            musicServiceFactory
+                                .getMusicService()
+                                .createBookmark(songId, playerPosition)
+                        }
                             .onFailure { Timber.e(it) }
                     }
                     toast(
@@ -777,7 +795,7 @@ class PlayerFragment :
                 val bookmarkSongId = track.id
                 track.bookmarkPosition = 0
                 Thread {
-                    val musicService = getMusicService()
+                    val musicService = musicServiceFactory.getMusicService()
                     try {
                         musicService.deleteBookmark(bookmarkSongId)
                     } catch (all: Exception) {
@@ -829,7 +847,7 @@ class PlayerFragment :
         }
 
         ioScope.launch {
-            val musicService = getMusicService()
+            val musicService = musicServiceFactory.getMusicService()
             musicService.createPlaylist(null, playlistName, entries)
         }.invokeOnCompletion {
             if (it == null || it is CancellationException) {
@@ -1100,7 +1118,7 @@ class PlayerFragment :
                 var bitRate = ""
                 if (currentSong!!.bitRate != null && currentSong!!.bitRate!! > 0) {
                     bitRate = String.format(
-                        Util.appContext().getString(R.string.song_details_kbps),
+                        UApp.applicationContext().getString(R.string.song_details_kbps),
                         currentSong!!.bitRate
                     )
                 }
@@ -1376,7 +1394,9 @@ class PlayerFragment :
             viewLifecycleOwner.lifecycleScope.launch {
                 try {
                     withContext(Dispatchers.IO) {
-                        getMusicService().addSongToPlaylist(playlist.id, track.id)
+                        musicServiceFactory
+                            .getMusicService()
+                            .addSongToPlaylist(playlist.id, track.id)
                     }
                     toast(R.string.download_add_to_playlist_success)
                 } catch (all: Exception) {
@@ -1390,7 +1410,9 @@ class PlayerFragment :
     private fun showAddToPlaylistDialog(track: Track) {
         viewLifecycleOwner.lifecycleScope.launch {
             val playlists = try {
-                withContext(Dispatchers.IO) { getMusicService().getPlaylists(false) }
+                withContext(Dispatchers.IO) {
+                    musicServiceFactory.getMusicService().getPlaylists(false)
+                }
             } catch (all: Exception) {
                 Timber.e(all)
                 toast(R.string.download_load_playlists_error)

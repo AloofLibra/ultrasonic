@@ -16,7 +16,18 @@ import org.moire.ultrasonic.data.MIGRATION_4_5
 import org.moire.ultrasonic.data.MIGRATION_5_4
 import org.moire.ultrasonic.data.MIGRATION_5_6
 import org.moire.ultrasonic.data.MIGRATION_6_5
+import org.moire.ultrasonic.fragment.DownloadListModel
+import org.moire.ultrasonic.model.AlbumListModel
+import org.moire.ultrasonic.model.ArtistListModel
+import org.moire.ultrasonic.model.ChatViewModel
+import org.moire.ultrasonic.model.EditServerModel
+import org.moire.ultrasonic.model.GenreListModel
+import org.moire.ultrasonic.model.PlaylistListModel
+import org.moire.ultrasonic.model.PodcastListModel
+import org.moire.ultrasonic.model.SearchListModel
 import org.moire.ultrasonic.model.ServerSettingsModel
+import org.moire.ultrasonic.model.ShareListModel
+import org.moire.ultrasonic.model.TrackCollectionModel
 import org.moire.ultrasonic.util.Settings
 
 const val SP_NAME = "Default_SP"
@@ -50,4 +61,16 @@ val appPermanentStorage = module {
     single { get<AppDatabase>().serverSettingDao() }
 
     viewModel { ServerSettingsModel(get(), get(), get()) }
+
+    viewModel { EditServerModel(get()) }
+    viewModel { ChatViewModel() }
+    viewModel { AlbumListModel(get()) }
+    viewModel { ArtistListModel(get()) }
+    viewModel { GenreListModel(get()) }
+    viewModel { PlaylistListModel(get()) }
+    viewModel { PodcastListModel(get()) }
+    viewModel { SearchListModel(get()) }
+    viewModel { ShareListModel(get()) }
+    viewModel { TrackCollectionModel(get()) }
+    viewModel { DownloadListModel(get()) }
 }

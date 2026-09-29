@@ -18,7 +18,6 @@ import android.view.View
 import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.TextView
-import androidx.fragment.app.viewModels
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.lifecycleScope
 import androidx.navigation.fragment.findNavController
@@ -30,6 +29,7 @@ import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.koin.androidx.viewmodel.ext.android.viewModel
 import org.koin.core.component.KoinScopeComponent
 import org.moire.ultrasonic.NavigationGraphDirections
 import org.moire.ultrasonic.R
@@ -37,7 +37,6 @@ import org.moire.ultrasonic.adapters.ShareRowBinder
 import org.moire.ultrasonic.domain.Share
 import org.moire.ultrasonic.fragment.FragmentTitle.setTitle
 import org.moire.ultrasonic.model.ShareListModel
-import org.moire.ultrasonic.service.MusicServiceFactory.getMusicService
 import org.moire.ultrasonic.service.QueueInsertionMode
 import org.moire.ultrasonic.util.ConfirmationDialog
 import org.moire.ultrasonic.util.ContextMenuUtil
@@ -58,7 +57,7 @@ class SharesFragment :
     /**
      * The ViewModel to use to get the data
      */
-    override val listModel: ShareListModel by viewModels()
+    override val listModel: ShareListModel by viewModel()
 
     /**
      * The list is cached locally, no need to refresh it on creation
@@ -162,7 +161,7 @@ class SharesFragment :
                     )
                 ) {
                     withContext(Dispatchers.IO) {
-                        getMusicService().deleteShare(share.id)
+                        musicServiceFactory.getMusicService().deleteShare(share.id)
                     }
 
                     listModel.onShareDeleted(share)
@@ -307,7 +306,7 @@ class SharesFragment :
             toastingExceptionHandler()
         ) {
             withContext(Dispatchers.IO) {
-                getMusicService().updateShare(share.id, description, millis)
+                musicServiceFactory.getMusicService().updateShare(share.id, description, millis)
             }
 
             listModel.getItems(true)

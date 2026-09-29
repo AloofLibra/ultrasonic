@@ -20,21 +20,19 @@ import android.view.ViewGroup
 import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.TextView
-import androidx.fragment.app.viewModels
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.lifecycleScope
 import androidx.navigation.fragment.findNavController
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.koin.androidx.viewmodel.ext.android.viewModel
 import org.moire.ultrasonic.NavigationGraphDirections
 import org.moire.ultrasonic.R
 import org.moire.ultrasonic.adapters.TextRowBinder
-import org.moire.ultrasonic.data.ActiveServerProvider.Companion.isOffline
 import org.moire.ultrasonic.domain.Playlist
 import org.moire.ultrasonic.fragment.FragmentTitle.setTitle
 import org.moire.ultrasonic.model.PlaylistListModel
-import org.moire.ultrasonic.service.MusicServiceFactory.getMusicService
 import org.moire.ultrasonic.util.ConfirmationDialog
 import org.moire.ultrasonic.util.DownloadAction
 import org.moire.ultrasonic.util.DownloadUtil
@@ -50,7 +48,7 @@ class PlaylistsFragment : MultiListFragment<Playlist>() {
     /**
      * The ViewModel to use to get the data
      */
-    override val listModel: PlaylistListModel by viewModels()
+    override val listModel: PlaylistListModel by viewModel()
 
     /**
      * The list is cached locally, no need to refresh it on creation
@@ -78,7 +76,7 @@ class PlaylistsFragment : MultiListFragment<Playlist>() {
                     onContextMenuItemSelected(menuItem, item)
                 },
                 contextMenuLayout = {
-                    if (isOffline()) {
+                    if (activeServerProvider.isOffline()) {
                         R.menu.select_playlist_context_offline
                     } else {
                         R.menu.select_playlist_context
@@ -164,7 +162,7 @@ class PlaylistsFragment : MultiListFragment<Playlist>() {
                     )
                 ) {
                     withContext(Dispatchers.IO) {
-                        val musicService = getMusicService()
+                        val musicService = musicServiceFactory.getMusicService()
                         musicService.deletePlaylist(playlist.id)
                     }
 
@@ -233,7 +231,7 @@ class PlaylistsFragment : MultiListFragment<Playlist>() {
                 val comment = commentBox.text?.toString()
 
                 withContext(Dispatchers.IO) {
-                    getMusicService().updatePlaylist(
+                    musicServiceFactory.getMusicService().updatePlaylist(
                         playlist.id,
                         name,
                         comment,

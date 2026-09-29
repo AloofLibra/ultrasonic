@@ -19,9 +19,10 @@ import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.koin.android.ext.android.inject
 import org.moire.ultrasonic.R
 import org.moire.ultrasonic.fragment.FragmentTitle.setTitle
-import org.moire.ultrasonic.service.MusicServiceFactory.getMusicService
+import org.moire.ultrasonic.service.MusicServiceFactory
 import org.moire.ultrasonic.util.RefreshableFragment
 import org.moire.ultrasonic.util.Util.applyTheme
 import org.moire.ultrasonic.util.toastingExceptionHandler
@@ -32,6 +33,7 @@ import org.moire.ultrasonic.util.toastingExceptionHandler
 class LyricsFragment :
     Fragment(),
     RefreshableFragment {
+    private val musicServiceFactory: MusicServiceFactory by inject()
     private var artistView: TextView? = null
     private var titleView: TextView? = null
     private var textView: TextView? = null
@@ -66,7 +68,7 @@ class LyricsFragment :
             toastingExceptionHandler()
         ) {
             val result = withContext(Dispatchers.IO) {
-                val musicService = getMusicService()
+                val musicService = musicServiceFactory.getMusicService()
                 musicService.getLyrics(navArgs.artist, navArgs.title)!!
             }
             swipeRefresh?.isRefreshing = false

@@ -9,10 +9,10 @@ package org.moire.ultrasonic.fragment
 
 import android.os.Bundle
 import android.view.View
-import androidx.fragment.app.viewModels
 import androidx.lifecycle.LiveData
 import androidx.navigation.fragment.findNavController
 import androidx.navigation.fragment.navArgs
+import org.koin.androidx.viewmodel.ext.android.viewModel
 import org.moire.ultrasonic.NavigationGraphDirections
 import org.moire.ultrasonic.R
 import org.moire.ultrasonic.adapters.ArtistRowBinder
@@ -29,7 +29,7 @@ class ArtistListFragment : EntryListFragment<ArtistOrIndex>() {
     /**
      * The ViewModel to use to get the data
      */
-    override val listModel: ArtistListModel by viewModels()
+    override val listModel: ArtistListModel by viewModel()
 
     /**
      * The id of the main layout
@@ -51,7 +51,9 @@ class ArtistListFragment : EntryListFragment<ArtistOrIndex>() {
         viewAdapter.register(
             ArtistRowBinder(
                 { entry -> onItemClick(entry) },
-                { menuItem, entry -> onContextMenuItemSelected(menuItem, entry) }
+                { menuItem, entry -> onContextMenuItemSelected(menuItem, entry) },
+                imageLoaderProvider = imageLoaderProvider,
+                activeServerProvider = activeServerProvider
             )
         )
     }

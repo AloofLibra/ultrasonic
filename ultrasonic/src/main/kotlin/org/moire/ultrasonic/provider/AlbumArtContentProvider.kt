@@ -17,6 +17,7 @@ import java.io.File
 import java.util.Locale
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
+import org.koin.core.context.GlobalContext
 import org.moire.ultrasonic.app.UApp
 import org.moire.ultrasonic.domain.Track
 import org.moire.ultrasonic.subsonic.ImageLoaderProvider
@@ -62,9 +63,15 @@ class AlbumArtContentProvider :
         Timber.d("AlbumArtContentProvider openFile id: %s; file: %s", parts[0], albumArtFile)
 
         // TODO: Check if the dependency on the image loader could be removed.
-        // TODO: This method can be called outside of our regular lifecycle, where Koin might not exist yet
-        imageLoaderProvider.executeOn {
-            it.downloadCoverArt(parts[0], albumArtFile)
+        // Content providers are initialized before Application.onCreate, and openFile can be
+        // called from other processes before Koin was started. In that case serve the file
+        // from the cache, but don't trigger a download.
+        if (GlobalContext.getOrNull() != null) {
+            imageLoaderProvider.executeOn {
+                it.downloadCoverArt(parts[0], albumArtFile)
+            }
+        } else {
+            Timber.w("AlbumArtContentProvider queried before Koin started, serving cache only")
         }
         val file = File(albumArtFile)
         if (!file.exists()) return null

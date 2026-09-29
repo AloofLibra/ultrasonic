@@ -21,6 +21,7 @@ import org.moire.ultrasonic.util.Util.navigateToCurrent
 
 object ContextMenuUtil : KoinComponent {
     private val playbackQueue: PlaybackQueueActions by inject()
+    private val shareHandler: ShareHandler by inject()
 
     /*
      * Callback for menu items of collections (albums, artists etc)
@@ -140,7 +141,6 @@ object ContextMenuUtil : KoinComponent {
             }
 
             R.id.song_menu_share -> {
-                val shareHandler: ShareHandler by inject()
                 shareHandler.createShare(
                     fragment = fragment,
                     tracks = tracks

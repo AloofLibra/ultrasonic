@@ -57,7 +57,7 @@ import org.moire.ultrasonic.data.CachedDataSource
 import org.moire.ultrasonic.domain.Track
 import org.moire.ultrasonic.imageloader.ArtworkBitmapLoader
 import org.moire.ultrasonic.provider.UltrasonicAppWidgetProvider
-import org.moire.ultrasonic.service.MusicServiceFactory.getMusicService
+import org.moire.ultrasonic.service.MusicServiceFactory
 import org.moire.ultrasonic.service.UltrasonicBus
 import org.moire.ultrasonic.util.Constants
 import org.moire.ultrasonic.util.Settings
@@ -82,14 +82,15 @@ class PlaybackService :
     private lateinit var mediaLibrarySession: MediaLibrarySession
     private var equalizer: EqualizerController? = null
     private val activeServerProvider: ActiveServerProvider by inject()
+    private val musicServiceFactory: MusicServiceFactory by inject()
     private val playbackStateSerializer: PlaybackStateSerializer by inject()
 
     private lateinit var librarySessionCallback: MediaLibrarySessionCallback
     private lateinit var playbackStateStore: PlaybackStateStore
     private var headsetReceiver: BroadcastReceiver? = null
-    private val scrobbler = Scrobbler()
+    private val scrobbler = Scrobbler(activeServerProvider, musicServiceFactory)
     private var previousMediaItem: MediaItem? = null
-    private var selectedServerId = ActiveServerProvider.getSelectedServerId()
+    private var selectedServerId = activeServerProvider.getSelectedServerId()
     private var serverSelectionChanged = false
     private var backendSwitchGeneration = 0L
 
@@ -107,7 +108,7 @@ class PlaybackService :
     }
 
     private fun getWakeModeFlag(): Int =
-        if (ActiveServerProvider.isOffline()) C.WAKE_MODE_LOCAL else C.WAKE_MODE_NETWORK
+        if (activeServerProvider.isOffline()) C.WAKE_MODE_LOCAL else C.WAKE_MODE_NETWORK
 
     override fun onDestroy() {
         Timber.i("onDestroy called")
@@ -147,7 +148,7 @@ class PlaybackService :
         val components = it.uri.toString().split('|')
         val id = components[0]
         val bitrate = components[1].toInt()
-        val uri = getMusicService().getStreamUrl(id, bitrate, null)!!
+        val uri = musicServiceFactory.getMusicService().getStreamUrl(id, bitrate, null)!!
 
         val headers = HashMap<String, String>()
         val httpUrl = uri.toHttpUrl()
@@ -170,7 +171,7 @@ class PlaybackService :
     private fun initializeSessionAndPlayer() {
         if (isStarted) return
 
-        val desiredBackend = if (!ActiveServerProvider.isOffline() &&
+        val desiredBackend = if (!activeServerProvider.isOffline() &&
             activeServerProvider.getActiveServer().jukeboxByDefault
         ) {
             Timber.i("Jukebox enabled by default")
@@ -214,7 +215,7 @@ class PlaybackService :
         // Set a listener to update the API client when the active server has changed
         busSubscription = launch(Dispatchers.Main) {
             UltrasonicBus.activeServerChanged.collect {
-                val desiredBackend = if (!ActiveServerProvider.isOffline() &&
+                val desiredBackend = if (!activeServerProvider.isOffline() &&
                     activeServerProvider.getActiveServer().jukeboxByDefault
                 ) {
                     PlaybackBackend.JUKEBOX
@@ -227,7 +228,7 @@ class PlaybackService :
                 serverSelectionChanged = false
                 updateBackend(
                     desiredBackend,
-                    retainDownloadsOnly = ActiveServerProvider.isOffline() || changedServer,
+                    retainDownloadsOnly = activeServerProvider.isOffline() || changedServer,
                     discardQueue = changedServer && desiredBackend == PlaybackBackend.JUKEBOX
                 )
                 // Set the player wake mode
@@ -274,14 +275,14 @@ class PlaybackService :
         updateBackend(
             newBackend,
             resumePlayback = false,
-            retainDownloadsOnly = ActiveServerProvider.isOffline()
+            retainDownloadsOnly = activeServerProvider.isOffline()
         )
     }
 
     private fun updateBackend(
         newBackend: PlaybackBackend,
         resumePlayback: Boolean? = null,
-        retainDownloadsOnly: Boolean = ActiveServerProvider.isOffline(),
+        retainDownloadsOnly: Boolean = activeServerProvider.isOffline(),
         discardQueue: Boolean = false
     ) {
         Timber.i("Switching player backends")
@@ -300,7 +301,7 @@ class PlaybackService :
                     val serverId = if (track.serverId > 0) {
                         track.serverId
                     } else {
-                        ActiveServerProvider.getSelectedServerId()
+                        activeServerProvider.getSelectedServerId()
                     }
                     catalog.get(serverId, track.id)?.let { entry ->
                         if (entry.complete && Storage.isPathExists(entry.localPath)) {
@@ -390,7 +391,8 @@ class PlaybackService :
         equalizer = null
     }
 
-    private fun getJukeboxPlayer(): Player = JukeboxMediaPlayer()
+    private fun getJukeboxPlayer(): Player =
+        JukeboxMediaPlayer(activeServerProvider, musicServiceFactory)
 
     private fun getLocalPlayer(): Player {
         // Create a new plain OkHttpClient
@@ -490,7 +492,9 @@ class PlaybackService :
                 Settings.shouldClearBookmark
             ) {
                 launch {
-                    runCatching { getMusicService().deleteBookmark(previousTrack.id) }
+                    runCatching {
+                        musicServiceFactory.getMusicService().deleteBookmark(previousTrack.id)
+                    }
                         .onFailure { Timber.w(it, "Failed to clear completed bookmark") }
                 }
             }

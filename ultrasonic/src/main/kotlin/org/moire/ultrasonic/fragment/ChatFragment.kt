@@ -25,7 +25,6 @@ import android.widget.TextView.OnEditorActionListener
 import androidx.core.view.MenuHost
 import androidx.core.view.MenuProvider
 import androidx.fragment.app.Fragment
-import androidx.fragment.app.viewModels
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
@@ -36,13 +35,14 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.koin.androidx.viewmodel.ext.android.viewModel
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 import org.moire.ultrasonic.R
 import org.moire.ultrasonic.data.ActiveServerProvider
 import org.moire.ultrasonic.fragment.FragmentTitle.setTitle
 import org.moire.ultrasonic.model.ChatViewModel
-import org.moire.ultrasonic.service.MusicServiceFactory.getMusicService
+import org.moire.ultrasonic.service.MusicServiceFactory
 import org.moire.ultrasonic.util.RefreshableFragment
 import org.moire.ultrasonic.util.Settings
 import org.moire.ultrasonic.util.Util.applyTheme
@@ -59,8 +59,9 @@ class ChatFragment :
     private lateinit var sendButton: MaterialButton
     override var swipeRefresh: SwipeRefreshLayout? = null
     private val activeServerProvider: ActiveServerProvider by inject()
+    private val musicServiceFactory: MusicServiceFactory by inject()
 
-    private val chatViewModel: ChatViewModel by viewModels()
+    private val chatViewModel: ChatViewModel by viewModel()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -178,7 +179,7 @@ class ChatFragment :
                 toastingExceptionHandler()
             ) {
                 withContext(Dispatchers.IO) {
-                    val musicService = getMusicService()
+                    val musicService = musicServiceFactory.getMusicService()
                     musicService.addChatMessage(message)
                 }
                 load()
@@ -191,7 +192,7 @@ class ChatFragment :
             toastingExceptionHandler()
         ) {
             val result = withContext(Dispatchers.IO) {
-                val musicService = getMusicService()
+                val musicService = musicServiceFactory.getMusicService()
                 musicService.getChatMessages(chatViewModel.lastChatMessageTime)?.filterNotNull()
             }
             swipeRefresh?.isRefreshing = false

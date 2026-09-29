@@ -24,33 +24,73 @@ import org.koin.core.context.loadKoinModules
 import org.koin.core.context.unloadKoinModules
 import org.koin.core.qualifier.named
 import org.moire.ultrasonic.data.ActiveServerProvider
+import org.moire.ultrasonic.data.LibraryAccessState
 import org.moire.ultrasonic.di.OFFLINE_MUSIC_SERVICE
 import org.moire.ultrasonic.di.ONLINE_MUSIC_SERVICE
 import org.moire.ultrasonic.di.musicServiceModule
 import timber.log.Timber
 
 /*
- * TODO: When resetMusicService is called, a large number of classes are completely newly instantiated,
- * which take quite a bit of time.
- *
- * Instead it would probably be faster to listen to Rx
+ * TODO: When the music service module is regenerated, a large number of classes are completely
+ * newly instantiated, which take quite a bit of time.
  */
-object MusicServiceFactory : KoinComponent {
-    @JvmStatic
-    fun getMusicService(): MusicService = if (ActiveServerProvider.isOffline()) {
-        get(named(OFFLINE_MUSIC_SERVICE))
-    } else {
-        get(named(ONLINE_MUSIC_SERVICE))
+
+/**
+ * Provides the [MusicService] matching the current library access state.
+ *
+ * The Subsonic client snapshots the server settings when its Koin module is loaded, so
+ * after an access state change (server switch, offline transition, ...) the module must
+ * be regenerated before the next service is handed out. Instead of relying on an
+ * external reset call, [getMusicService] checks for itself whether the module is still
+ * valid for the current state, and regenerates it if needed.
+ */
+class MusicServiceFactory(private val activeServerProvider: ActiveServerProvider) :
+    KoinComponent {
+
+    // Identifies the access state the module was last loaded for. Only the transition
+    // dimensions are compared: server property edits (invalidateCache) intentionally do
+    // not regenerate the module.
+    private var loadedStateKey: Triple<Int, Boolean, LibraryAccessState.AutomaticOfflineReason?>? =
+        null
+
+    private val accessStateKey: Triple<Int, Boolean, LibraryAccessState.AutomaticOfflineReason?>
+        get() {
+            val state = activeServerProvider.getLibraryAccessState()
+            return Triple(
+                state.selectedServerId,
+                state.explicitOffline,
+                state.automaticOfflineReason
+            )
+        }
+
+    fun getMusicService(): MusicService {
+        ensureMusicServiceUpToDate()
+        return if (activeServerProvider.isOffline()) {
+            get(named(OFFLINE_MUSIC_SERVICE))
+        } else {
+            get(named(ONLINE_MUSIC_SERVICE))
+        }
     }
 
     /**
-     * Resets [MusicService] to initial state, so on next call to [.getMusicService]
-     * it will return updated instance of it.
+     * Regenerates the music service module immediately, e.g. after the properties of
+     * the active server were edited. The next [getMusicService] call then serves the
+     * updated services.
      */
-    @JvmStatic
+    @Synchronized
     fun resetMusicService() {
         Timber.i("Regenerating Koin Music Service Module")
         unloadKoinModules(musicServiceModule)
         loadKoinModules(musicServiceModule)
+        loadedStateKey = accessStateKey
+    }
+
+    // Regenerate the module if the access state changed since the last load.
+    @Synchronized
+    private fun ensureMusicServiceUpToDate() {
+        val currentKey = accessStateKey
+        if (currentKey == loadedStateKey) return
+
+        resetMusicService()
     }
 }

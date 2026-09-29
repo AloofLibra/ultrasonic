@@ -27,11 +27,11 @@ class AlbumListModel(application: Application) : GenericListModel(application) {
 
     suspend fun getAlbumsOfArtist(id: String, name: String?) {
         withContext(Dispatchers.IO) {
-            val service = MusicServiceFactory.getMusicService()
+            val service = musicServiceFactory.getMusicService()
             // Render the Room cache first, then replace it with a fresh server response.
             // Keeping this independent of `refresh` also makes manual refreshes responsive.
             list.postValue(service.getAlbumsOfArtist(id, name, false))
-            if (!ActiveServerProvider.isOffline()) {
+            if (!activeServerProvider.isOffline()) {
                 list.postValue(service.getAlbumsOfArtist(id, name, true))
             }
         }
@@ -53,7 +53,7 @@ class AlbumListModel(application: Application) : GenericListModel(application) {
         lastType = albumListType
 
         withContext(Dispatchers.IO) {
-            val service = MusicServiceFactory.getMusicService()
+            val service = musicServiceFactory.getMusicService()
             val effectiveOffset = if (append) offset + size + loadedUntil else offset
             val musicFolderId = if (showSelectFolderHeader()) {
                 activeServerProvider.getActiveServer().musicFolderId
@@ -81,7 +81,7 @@ class AlbumListModel(application: Application) : GenericListModel(application) {
 
             // CachedMusicService returns Room data for the initial request. Revalidate it without
             // clearing the visible list, so a slow server only replaces already-visible content.
-            if (!ActiveServerProvider.isOffline() && !append) {
+            if (!activeServerProvider.isOffline() && !append) {
                 list.postValue(
                     refreshAlbumList(
                         service,
@@ -106,7 +106,7 @@ class AlbumListModel(application: Application) : GenericListModel(application) {
         offset: Int,
         genre: String?,
         musicFolderId: String?
-    ): List<Album> = if (ActiveServerProvider.shouldUseId3Tags()) {
+    ): List<Album> = if (activeServerProvider.shouldUseId3Tags()) {
         service.getAlbumList2(albumListType, size, offset, genre, musicFolderId)
     } else {
         service.getAlbumList(albumListType, size, offset, musicFolderId)
@@ -129,7 +129,7 @@ class AlbumListModel(application: Application) : GenericListModel(application) {
         offset: Int,
         genre: String?,
         musicFolderId: String?
-    ): List<Album> = if (ActiveServerProvider.shouldUseId3Tags()) {
+    ): List<Album> = if (activeServerProvider.shouldUseId3Tags()) {
         (service as? CachedMusicService)?.refreshAlbumList2(
             albumListType,
             size,
@@ -147,7 +147,7 @@ class AlbumListModel(application: Application) : GenericListModel(application) {
     }
 
     suspend fun getGenres(refresh: Boolean): List<Genre> = withContext(Dispatchers.IO) {
-        val musicService = MusicServiceFactory.getMusicService()
+        val musicService = musicServiceFactory.getMusicService()
         musicService.getGenres(refresh)
     }
 
@@ -175,7 +175,7 @@ class AlbumListModel(application: Application) : GenericListModel(application) {
         val isAlphabetical = (lastType == AlbumListType.SORTED_BY_NAME) ||
             (lastType == AlbumListType.SORTED_BY_ARTIST)
 
-        return !isOffline() && !ActiveServerProvider.shouldUseId3Tags() && isAlphabetical
+        return !isOffline() && !activeServerProvider.shouldUseId3Tags() && isAlphabetical
     }
 
     private fun isCollectionSortable(albumListType: AlbumListType): Boolean = when (albumListType) {

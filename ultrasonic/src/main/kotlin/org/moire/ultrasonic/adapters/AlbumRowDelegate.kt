@@ -18,8 +18,6 @@ import android.widget.TextView
 import androidx.media3.common.HeartRating
 import androidx.recyclerview.widget.RecyclerView
 import com.drakeet.multitype.ItemViewDelegate
-import org.koin.core.component.KoinComponent
-import org.koin.core.component.inject
 import org.moire.ultrasonic.R
 import org.moire.ultrasonic.data.RatingUpdate
 import org.moire.ultrasonic.domain.Album
@@ -32,9 +30,9 @@ import org.moire.ultrasonic.util.LayoutType
  */
 open class AlbumRowDelegate(
     open val onItemClick: (Album) -> Unit,
-    open val onContextMenuClick: (MenuItem, Album) -> Boolean
-) : ItemViewDelegate<Album, AlbumRowDelegate.ListViewHolder>(),
-    KoinComponent {
+    open val onContextMenuClick: (MenuItem, Album) -> Boolean,
+    private val imageLoaderProvider: ImageLoaderProvider
+) : ItemViewDelegate<Album, AlbumRowDelegate.ListViewHolder>() {
 
     private val starDrawable: Int = R.drawable.rating_star_full
     private val starHollowDrawable: Int = R.drawable.rating_star_hollow
@@ -59,7 +57,6 @@ open class AlbumRowDelegate(
         holder.star.setImageResource(if (item.starred) starDrawable else starHollowDrawable)
         holder.star.setOnClickListener { onStarClick(item, holder.star) }
 
-        val imageLoaderProvider: ImageLoaderProvider by inject()
         imageLoaderProvider.executeOn {
             it.loadImage(
                 holder.coverArt,
@@ -137,7 +134,8 @@ open class AlbumRowDelegate(
 
 class AlbumGridDelegate(
     onItemClick: (Album) -> Unit,
-    onContextMenuClick: (MenuItem, Album) -> Boolean
-) : AlbumRowDelegate(onItemClick, onContextMenuClick) {
+    onContextMenuClick: (MenuItem, Album) -> Boolean,
+    imageLoaderProvider: ImageLoaderProvider
+) : AlbumRowDelegate(onItemClick, onContextMenuClick, imageLoaderProvider) {
     override var layoutType = LayoutType.COVER
 }

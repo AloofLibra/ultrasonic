@@ -23,7 +23,7 @@ object Settings {
 
     @JvmStatic
     val preferences: SharedPreferences
-        get() = PreferenceManager.getDefaultSharedPreferences(Util.appContext())
+        get() = PreferenceManager.getDefaultSharedPreferences(UApp.applicationContext())
 
     @JvmStatic
     var theme by StringSetting(
@@ -245,7 +245,7 @@ object Settings {
     @JvmStatic
     val shareGreeting: String?
         get() {
-            val context = Util.appContext()
+            val context = UApp.applicationContext()
             val defaultVal = String.format(
                 context.resources.getString(R.string.share_default_greeting),
                 context.resources.getString(R.string.common_appname)

@@ -8,6 +8,7 @@
 package org.moire.ultrasonic.data
 
 import androidx.room.Room
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -20,7 +21,6 @@ import org.moire.ultrasonic.R
 import org.moire.ultrasonic.api.subsonic.SubsonicAPIClient.Companion.OFFLINE_DB_URL
 import org.moire.ultrasonic.app.UApp
 import org.moire.ultrasonic.di.DB_FILENAME
-import org.moire.ultrasonic.service.MusicServiceFactory.resetMusicService
 import org.moire.ultrasonic.service.UltrasonicBus
 import org.moire.ultrasonic.util.Constants
 import org.moire.ultrasonic.util.Settings
@@ -28,19 +28,56 @@ import org.moire.ultrasonic.util.Util
 import timber.log.Timber
 
 /**
- * This class can be used to retrieve the properties of the Active Server
- * It caches the settings read up from the DB to improve performance.
+ * This class can be used to retrieve the properties of the Active Server.
+ *
+ * All state lives in the instance; there is no static half anymore. The resolved
+ * effective [ServerSetting] travels inside [LibraryAccessState], so reads are pure
+ * [StateFlow] value lookups: [getActiveServer] never touches the database on the
+ * hot path, because every state transition resolves the server on Dispatchers.IO
+ * before the state is published.
  */
 class ActiveServerProvider(private val repository: ServerSettingDao) :
     CoroutineScope by CoroutineScope(Dispatchers.IO) {
-    private var cachedServer: ServerSetting? = null
+
     private var cachedDatabase: MetaDatabase? = null
     private var cachedServerId: Int? = null
 
-    @Volatile private var automaticOfflineReason: LibraryAccessState.AutomaticOfflineReason? = null
+    private val _accessState = MutableStateFlow(
+        LibraryAccessState(Settings.activeServer, Settings.explicitOffline)
+    )
+
+    /** Completed once the effective server of the initial access state is resolved. */
+    private val warmUp = CompletableDeferred<Unit>()
+
+    /** The pseudo server representing Offline mode. */
+    val offlineServer: ServerSetting by lazy {
+        ServerSetting(
+            id = OFFLINE_DB_ID,
+            index = OFFLINE_DB_INDEX,
+            name = UApp.applicationContext().getString(R.string.main_offline),
+            url = OFFLINE_DB_URL,
+            userName = "",
+            password = "",
+            jukeboxByDefault = false,
+            allowSelfSignedCertificate = false,
+            forcePlainTextPassword = false,
+            musicFolderId = "",
+            minimumApiVersion = null,
+            bookmarkSupport = false,
+            podcastSupport = false,
+            shareSupport = false,
+            chatSupport = false,
+            videoSupport = false,
+            jukeboxSupport = false
+        )
+    }
 
     init {
-        _accessState.value = LibraryAccessState(Settings.activeServer, Settings.explicitOffline)
+        // Resolve the server of the initial state in the background; getActiveServer()
+        // waits for this on the (practically unreachable) cold-start race only.
+        launch {
+            refreshEffectiveServer()
+        }
     }
 
     fun getLibraryAccessState(): LibraryAccessState = _accessState.value
@@ -52,27 +89,68 @@ class ActiveServerProvider(private val repository: ServerSettingDao) :
     // Named "accessState" so ktlint recognizes it as the backing property of _accessState
     val accessState: StateFlow<LibraryAccessState> get() = _accessState.asStateFlow()
 
+    /**
+     * Effective server for UI and service capability checks.
+     * This is a pure read: the resolved [ServerSetting] is carried by the access state.
+     */
+    fun getActiveServer(): ServerSetting {
+        val server = _accessState.value.server
+        if (server != null) return server
+
+        // Only reachable in the cold-start race before the initial resolution launched
+        // in init has completed. Wait for it instead of serving a wrong server.
+        return runBlocking {
+            warmUp.await()
+            _accessState.value.server!!
+        }
+    }
+
+    fun isOffline(): Boolean = _accessState.value.isOffline
+
+    // The server selected by the user; this is not the effective server while offline.
+    fun getSelectedServerId(): Int = Settings.activeServer
+
+    /**
+     * Queries if Scrobbling is enabled
+     */
+    fun isScrobblingEnabled(): Boolean {
+        if (isOffline()) {
+            return false
+        }
+        return Settings.scrobbleEnabled
+    }
+
+    /**
+     * Queries if ID3 tags should be used
+     */
+    fun shouldUseId3Tags(): Boolean =
+        Settings.id3TagsEnabledOnline && (!isOffline() || Settings.id3TagsEnabledOffline)
+
     // Selects manual offline mode without replacing the user's selected server.
     fun setExplicitOffline(enabled: Boolean) {
-        val old = _accessState.value
-        if (old.explicitOffline == enabled) return
-        Settings.explicitOffline = enabled
-        publishAccessState(
-            old.copy(explicitOffline = enabled, automaticOfflineReason = automaticOfflineReason)
-        )
+        launch {
+            val old = _accessState.value
+            if (old.explicitOffline == enabled) return@launch
+            Settings.explicitOffline = enabled
+            publishResolvedAccessState(old.selectedServerId, enabled, old.automaticOfflineReason)
+        }
     }
 
     // Called only for transport failures; auth and API failures must remain visible to the user.
     fun enterAutomaticOffline(reason: LibraryAccessState.AutomaticOfflineReason) {
-        if (_accessState.value.explicitOffline || automaticOfflineReason == reason) return
-        automaticOfflineReason = reason
-        publishAccessState(_accessState.value.copy(automaticOfflineReason = reason))
+        launch {
+            val old = _accessState.value
+            if (old.explicitOffline || old.automaticOfflineReason == reason) return@launch
+            publishResolvedAccessState(old.selectedServerId, old.explicitOffline, reason)
+        }
     }
 
     fun restoreOnline() {
-        if (automaticOfflineReason == null) return
-        automaticOfflineReason = null
-        publishAccessState(_accessState.value.copy(automaticOfflineReason = null))
+        launch {
+            val old = _accessState.value
+            if (old.automaticOfflineReason == null) return@launch
+            publishResolvedAccessState(old.selectedServerId, old.explicitOffline, null)
+        }
     }
 
     // Converts only transport failures into automatic offline mode. HTTP and Subsonic API errors
@@ -84,77 +162,76 @@ class ActiveServerProvider(private val repository: ServerSettingDao) :
         val state = _accessState.value
         if (state.explicitOffline || state.selectedServerId < 1) return false
         val reason = classifyTransportFailure(error, playback) ?: return false
-        // activeServerChanging is synchronous and its subscribers interact with Media3.
-        // Network callers commonly run on Dispatchers.IO, so move the whole transition to
-        // the main thread before publishing it.
-        launch {
-            withContext(Dispatchers.Main) {
-                enterAutomaticOffline(reason)
-            }
-        }
+        enterAutomaticOffline(reason)
         return true
     }
 
-    private fun publishAccessState(newState: LibraryAccessState) {
-        val oldState = _accessState.value
-        if (oldState == newState) return
-        _accessState.value = newState
-        resetMusicService()
-        // Consumers receive the effective server. The selected server ID remains available
-        // through getSelectedServerId() while offline.
-        UltrasonicBus.publishActiveServerChanged(getActiveServer())
+    /**
+     * Resolves the effective [ServerSetting] for the given selection and publishes the
+     * new [LibraryAccessState]. The resolution reads the database on Dispatchers.IO,
+     * while the state flip happens on the main thread, preserving the old serialization
+     * of server transitions.
+     */
+    private suspend fun publishResolvedAccessState(
+        selectedServerId: Int,
+        explicitOffline: Boolean,
+        automaticOfflineReason: LibraryAccessState.AutomaticOfflineReason?
+    ) {
+        val isOffline = explicitOffline ||
+            automaticOfflineReason != null ||
+            selectedServerId < 1
+        val server = if (isOffline) {
+            offlineServer
+        } else {
+            resolveSelectedServer(selectedServerId)
+        }
+
+        withContext(Dispatchers.Main) {
+            publishAccessState(
+                LibraryAccessState(
+                    selectedServerId,
+                    explicitOffline,
+                    automaticOfflineReason,
+                    server
+                )
+            )
+        }
     }
 
-    // Effective server for UI and service capability checks.
-    fun getActiveServer(): ServerSetting =
-        if (isOffline()) OFFLINE_DB else getActiveServer(getSelectedServerId())
+    // Re-reads the selected server from the database and refreshes the access state
+    // without emitting access state change events.
+    private suspend fun refreshEffectiveServer() {
+        val state = _accessState.value
+        val isOffline = state.isOffline
+        val server = if (isOffline) offlineServer else resolveSelectedServer(state.selectedServerId)
+        _accessState.value = state.copy(server = server)
+        warmUp.complete(Unit)
+    }
 
-    // Settings for a concrete server, irrespective of the current access state.
-    fun getActiveServer(serverId: Int): ServerSetting {
+    // Settings for a concrete server id, irrespective of the current access state.
+    private suspend fun resolveSelectedServer(serverId: Int): ServerSetting {
         if (serverId > OFFLINE_DB_ID) {
-            if (cachedServer != null && cachedServer!!.id == serverId) return cachedServer!!
-
-            // Ideally this is the only call where we block the thread while using the repository
-            runBlocking {
-                withContext(Dispatchers.IO) {
-                    cachedServer = repository.findById(serverId)
-                }
-                Timber.d(
-                    "getActiveServer retrieved from DataBase, id: %s cachedServer: %s",
-                    serverId,
-                    cachedServer
-                )
-            }
-
-            if (cachedServer != null) {
-                return cachedServer!!
+            val server = repository.findById(serverId)
+            if (server != null) {
+                Timber.d("resolveSelectedServer retrieved from DataBase, id: %s", serverId)
+                return server
             }
 
             // A deleted server has no meaningful online state to preserve.
             clearSelectedServer()
         }
 
-        return OFFLINE_DB
+        return offlineServer
     }
 
-    /**
-     * Resolves the index (sort order) of a server to its id (unique)
-     * @param index: The index of the server in the server selector
-     * @return id: The unique id of the server
-     */
-    fun getServerIdFromIndex(index: Int): Int {
-        if (index <= OFFLINE_DB_INDEX) {
-            // Offline mode is selected
-            return OFFLINE_DB_ID
-        }
-
-        var id: Int
-
-        runBlocking {
-            id = repository.findByIndex(index)?.id ?: 0
-        }
-
-        return id
+    private fun publishAccessState(newState: LibraryAccessState) {
+        val oldState = _accessState.value
+        if (oldState == newState) return
+        _accessState.value = newState
+        // The MusicServiceFactory regenerates its Koin module when it notices the new state.
+        // Consumers receive the effective server. The selected server ID remains available
+        // through getSelectedServerId() while offline.
+        UltrasonicBus.publishActiveServerChanged(getActiveServer())
     }
 
     /**
@@ -196,8 +273,7 @@ class ActiveServerProvider(private val repository: ServerSettingDao) :
             withContext(Dispatchers.Main) {
                 Settings.activeServer = serverId
                 Settings.explicitOffline = false
-                automaticOfflineReason = null
-                publishAccessState(LibraryAccessState(serverId))
+                publishResolvedAccessState(serverId, explicitOffline = false, null)
                 Timber.i("setActiveServerById done, new id: %s", serverId)
             }
         }
@@ -207,15 +283,13 @@ class ActiveServerProvider(private val repository: ServerSettingDao) :
     fun clearSelectedServer() {
         launch {
             withContext(Dispatchers.Main) {
-                if (_accessState.value.selectedServerId == OFFLINE_DB_ID &&
-                    _accessState.value.explicitOffline
-                ) {
+                val state = _accessState.value
+                if (state.selectedServerId == OFFLINE_DB_ID && state.explicitOffline) {
                     return@withContext
                 }
                 Settings.activeServer = OFFLINE_DB_ID
                 Settings.explicitOffline = true
-                automaticOfflineReason = null
-                publishAccessState(LibraryAccessState(OFFLINE_DB_ID, explicitOffline = true))
+                publishResolvedAccessState(OFFLINE_DB_ID, explicitOffline = true, null)
             }
         }
     }
@@ -276,20 +350,26 @@ class ActiveServerProvider(private val repository: ServerSettingDao) :
      */
     fun setMinimumApiVersion(apiVersion: String) {
         launch {
-            if (cachedServer != null) {
-                cachedServer!!.minimumApiVersion = apiVersion
-                repository.update(cachedServer!!)
-            }
+            val server = _accessState.value.server ?: return@launch
+            val updated = server.copy(minimumApiVersion = apiVersion)
+            repository.update(updated)
+            _accessState.value = _accessState.value.copy(server = updated)
         }
     }
 
     /**
-     * Invalidates the Active Server Setting cache
-     * This should be called when the Active Server or one of its properties changes
+     * Re-reads the selected server from the database and refreshes the access state.
+     * This should be called when the Active Server or one of its properties changes,
+     * so subsequent reads see the updated server settings.
      */
-    fun invalidateCache() {
+    suspend fun invalidateCache() {
         Timber.d("Cache is invalidated")
-        cachedServer = null
+        val state = _accessState.value
+        if (state.isOffline) return
+
+        // A silent refresh: unlike an access state transition this must not notify
+        // consumers (e.g. editing a server name must not restart the player).
+        refreshEffectiveServer()
     }
 
     /**
@@ -322,72 +402,5 @@ class ActiveServerProvider(private val repository: ServerSettingDao) :
         const val METADATA_DB = "$DB_FILENAME-meta-"
         const val OFFLINE_DB_ID = -1
         const val OFFLINE_DB_INDEX = 0
-
-        val OFFLINE_DB = ServerSetting(
-            id = OFFLINE_DB_ID,
-            index = OFFLINE_DB_INDEX,
-            name = UApp.applicationContext().getString(R.string.main_offline),
-            url = OFFLINE_DB_URL,
-            userName = "",
-            password = "",
-            jukeboxByDefault = false,
-            allowSelfSignedCertificate = false,
-            forcePlainTextPassword = false,
-            musicFolderId = "",
-            minimumApiVersion = null,
-            bookmarkSupport = false,
-            podcastSupport = false,
-            shareSupport = false,
-            chatSupport = false,
-            videoSupport = false,
-            jukeboxSupport = false
-        )
-
-        /**
-         * Queries if the Active Server is the "Offline" mode of Ultrasonic
-         * @return True, if the "Offline" mode is selected
-         */
-        fun isOffline(): Boolean = _accessState.value.isOffline
-
-        /**
-         * Queries the Id of the Active Server
-         */
-
-        // The server selected by the user; this is not the effective server while offline.
-        fun getSelectedServerId(): Int = Settings.activeServer
-
-        // Deprecated: use getSelectedServerId() when referring to the user's selected server.
-        // This name predates the separation between server selection and access state.
-        @Deprecated("Use getSelectedServerId()")
-        fun getActiveServerId(): Int = getSelectedServerId()
-
-        private val _accessState: MutableStateFlow<LibraryAccessState> =
-            MutableStateFlow(LibraryAccessState(Settings.activeServer, Settings.explicitOffline))
-
-        /**
-         * Queries if Scrobbling is enabled
-         */
-        fun isScrobblingEnabled(): Boolean {
-            if (isOffline()) {
-                return false
-            }
-            return Settings.scrobbleEnabled
-        }
-
-        /**
-         * Queries if ID3 tags should be used
-         */
-        fun shouldUseId3Tags(): Boolean =
-            Settings.id3TagsEnabledOnline && (!isOffline() || Settings.id3TagsEnabledOffline)
-
-        /**
-         * Queries if Server Scaling is enabled
-         */
-        fun isServerScalingEnabled(): Boolean {
-            if (isOffline()) {
-                return false
-            }
-            return Settings.serverScaling
-        }
     }
 }

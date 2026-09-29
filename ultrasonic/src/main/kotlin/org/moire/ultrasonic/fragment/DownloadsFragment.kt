@@ -12,10 +12,11 @@ import android.os.Bundle
 import android.view.MenuItem
 import android.view.View
 import androidx.core.view.isVisible
-import androidx.fragment.app.viewModels
 import androidx.lifecycle.LiveData
+import org.koin.androidx.viewmodel.ext.android.viewModel
 import org.moire.ultrasonic.R
 import org.moire.ultrasonic.adapters.TrackViewBinder
+import org.moire.ultrasonic.app.UApp
 import org.moire.ultrasonic.domain.Track
 import org.moire.ultrasonic.model.GenericListModel
 import org.moire.ultrasonic.service.DownloadService
@@ -35,7 +36,7 @@ class DownloadsFragment : MultiListFragment<Track>() {
     /**
      * The ViewModel to use to get the data
      */
-    override val listModel: DownloadListModel by viewModels()
+    override val listModel: DownloadListModel by viewModel()
 
     /**
      * The central function to pass a query to the model and return a LiveData object
@@ -44,7 +45,7 @@ class DownloadsFragment : MultiListFragment<Track>() {
         listModel.getList()
 
     override fun setTitle(title: String?) {
-        FragmentTitle.setTitle(this, Util.appContext().getString(R.string.menu_downloads))
+        FragmentTitle.setTitle(this, UApp.applicationContext().getString(R.string.menu_downloads))
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {

@@ -11,12 +11,12 @@ import android.os.Bundle
 import android.view.MenuItem
 import android.view.View
 import androidx.core.view.isVisible
-import androidx.fragment.app.viewModels
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.fragment.findNavController
 import androidx.navigation.fragment.navArgs
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import kotlinx.coroutines.launch
+import org.koin.androidx.viewmodel.ext.android.viewModel
 import org.koin.core.component.KoinScopeComponent
 import org.koin.core.component.inject
 import org.moire.ultrasonic.R
@@ -57,7 +57,7 @@ class SearchFragment :
     override var swipeRefresh: SwipeRefreshLayout? = null
     private val playbackQueue: PlaybackQueueActions by inject()
     private val navArgs by navArgs<SearchFragmentArgs>()
-    override val listModel: SearchListModel by viewModels()
+    override val listModel: SearchListModel by viewModel()
     override val mainLayout: Int = R.layout.search
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
@@ -86,14 +86,17 @@ class SearchFragment :
             ArtistRowBinder(
                 onItemClick = ::onItemClick,
                 onContextMenuClick = ::onContextMenuItemSelected,
-                enableSections = false
+                enableSections = false,
+                imageLoaderProvider = imageLoaderProvider,
+                activeServerProvider = activeServerProvider
             )
         )
 
         viewAdapter.register(
             AlbumRowDelegate(
                 onItemClick = ::onItemClick,
-                onContextMenuClick = ::onContextMenuItemSelected
+                onContextMenuClick = ::onContextMenuItemSelected,
+                imageLoaderProvider = imageLoaderProvider
             )
         )
 

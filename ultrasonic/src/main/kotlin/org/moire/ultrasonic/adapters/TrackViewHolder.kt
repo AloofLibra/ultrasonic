@@ -24,10 +24,9 @@ import com.google.android.material.progressindicator.CircularProgressIndicator
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
-import org.koin.core.component.KoinComponent
-import org.koin.core.component.inject
 import org.moire.ultrasonic.R
 import org.moire.ultrasonic.data.ActiveServerProvider
 import org.moire.ultrasonic.data.RatingUpdate
@@ -47,11 +46,16 @@ const val INDICATOR_THICKNESS_DEFINITE = 10
 /**
  * Used to display songs and videos in a `ListView`.
  */
-class TrackViewHolder(val view: View) :
-    RecyclerView.ViewHolder(view),
-    Checkable,
-    KoinComponent,
-    CoroutineScope by CoroutineScope(Dispatchers.IO) {
+class TrackViewHolder(
+    val view: View,
+    private val playback: PlaybackRepository,
+    private val activeServerProvider: ActiveServerProvider
+) : RecyclerView.ViewHolder(view),
+    Checkable {
+
+    // Each recycled ViewHolder gets a fresh scope; the previous one is cancelled in
+    // dispose() instead of leaking idle scopes forever.
+    private var scope: CoroutineScope = CoroutineScope(Dispatchers.IO)
 
     companion object {
         val COLOR_HIGHLIGHT = com.google.android.material.R.attr.colorSecondaryContainer
@@ -83,7 +87,6 @@ class TrackViewHolder(val view: View) :
     private var busSubscription: Job? = null
     private var ratingSubscription: Job? = null
     private var playbackSubscription: Job? = null
-    private val playback by inject<PlaybackRepository>()
 
     @Suppress("ComplexMethod")
     fun setSong(
@@ -99,7 +102,7 @@ class TrackViewHolder(val view: View) :
         busSubscription?.cancel()
         ratingSubscription?.cancel()
         playbackSubscription?.cancel()
-        playbackSubscription = launch(Dispatchers.Main) {
+        playbackSubscription = scope.launch(Dispatchers.Main) {
             playback.snapshot.collect {
                 setPlayIcon(
                     it.isCurrentTrackAt(bindingAdapterPosition, song.id, showPlayingInPlayOrder)
@@ -107,7 +110,7 @@ class TrackViewHolder(val view: View) :
             }
         }
 
-        busSubscription = launch(Dispatchers.Main) {
+        busSubscription = scope.launch(Dispatchers.Main) {
             UltrasonicBus.trackDownloadState.collect {
                 if (it.id != song.id) return@collect
                 updateStatus(it.state, it.progress)
@@ -115,7 +118,7 @@ class TrackViewHolder(val view: View) :
         }
 
         // Listen for rating updates
-        ratingSubscription = launch(Dispatchers.Main) {
+        ratingSubscription = scope.launch(Dispatchers.Main) {
             UltrasonicBus.ratingPublished.collect {
                 // Ignore updates which are not for the current song
                 if (it.id != song.id) return@collect
@@ -145,7 +148,7 @@ class TrackViewHolder(val view: View) :
         if (checkValue) initChecked(isSelected)
         if (drag.isVisible != draggable) drag.isVisible = draggable
 
-        if (ActiveServerProvider.isOffline()) {
+        if (activeServerProvider.isOffline()) {
             star.isGone = true
         } else {
             setupRating(song)
@@ -153,7 +156,7 @@ class TrackViewHolder(val view: View) :
 
         // Instead of blocking the UI thread while looking up the current state,
         // launch the request in an IO thread and propagate the result through the bus
-        launch {
+        scope.launch {
             val state = DownloadService.getDownloadState(song)
             UltrasonicBus.publishTrackDownloadState(
                 UltrasonicBus.TrackDownloadState(song.id, state, null)
@@ -173,6 +176,8 @@ class TrackViewHolder(val view: View) :
         busSubscription?.cancel()
         ratingSubscription?.cancel()
         playbackSubscription?.cancel()
+        scope.cancel()
+        scope = CoroutineScope(Dispatchers.IO)
     }
 
     private val playingIcon by lazy {

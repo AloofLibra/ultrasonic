@@ -10,9 +10,12 @@ import android.widget.PopupMenu
 import androidx.lifecycle.LifecycleOwner
 import com.drakeet.multitype.ItemViewBinder
 import org.koin.core.component.KoinComponent
+import org.koin.core.component.inject
 import org.moire.ultrasonic.R
+import org.moire.ultrasonic.data.ActiveServerProvider
 import org.moire.ultrasonic.domain.Identifiable
 import org.moire.ultrasonic.domain.Track
+import org.moire.ultrasonic.service.PlaybackRepository
 
 @Suppress("LongParameterList")
 class TrackViewBinder(
@@ -33,11 +36,20 @@ class TrackViewBinder(
 
     var startDrag: ((TrackViewHolder) -> Unit)? = null
 
+    // Resolved once per binder (which lives as long as the fragment) instead of
+    // once per recycled ViewHolder.
+    private val playback: PlaybackRepository by inject()
+    private val activeServerProvider: ActiveServerProvider by inject()
+
     // Set our layout files
     val layout = R.layout.list_item_track
 
     override fun onCreateViewHolder(inflater: LayoutInflater, parent: ViewGroup): TrackViewHolder =
-        TrackViewHolder(inflater.inflate(layout, parent, false))
+        TrackViewHolder(
+            inflater.inflate(layout, parent, false),
+            playback,
+            activeServerProvider
+        )
 
     @SuppressLint("ClickableViewAccessibility")
     @Suppress("LongMethod")

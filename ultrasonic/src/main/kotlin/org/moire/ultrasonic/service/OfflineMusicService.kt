@@ -560,7 +560,7 @@ class OfflineMusicService :
                     sourceServerId = if (track.serverId > 0) {
                         track.serverId
                     } else {
-                        ActiveServerProvider.getSelectedServerId()
+                        activeServerProvider.getSelectedServerId()
                     },
                     localPath = localPath,
                     pinned = localPath == track.getPinnedFile()
