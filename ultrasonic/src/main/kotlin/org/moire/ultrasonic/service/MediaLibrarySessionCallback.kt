@@ -116,6 +116,8 @@ class MediaLibrarySessionCallback(
     KoinComponent {
 
     private val activeServerProvider: ActiveServerProvider by inject()
+    private val musicServiceFactory: MusicServiceFactory by inject()
+    private val ratingManager: RatingManager by inject()
 
     private val serviceJob = SupervisorJob()
     private val serviceScope = CoroutineScope(Dispatchers.IO + serviceJob)
@@ -126,8 +128,8 @@ class MediaLibrarySessionCallback(
     private var randomSongsCache: List<Track>? = null
     private var searchSongsCache: List<Track>? = null
 
-    private val musicService get() = MusicServiceFactory.getMusicService()
-    private val isOffline get() = ActiveServerProvider.isOffline()
+    private val musicService get() = musicServiceFactory.getMusicService()
+    private val isOffline get() = activeServerProvider.isOffline()
     private val musicFolderId get() = activeServerProvider.getActiveServer().musicFolderId
 
     private val placeholderButton = getPlaceholderButton()
@@ -560,7 +562,7 @@ class MediaLibrarySessionCallback(
             // actually called every time we set the rating on an MediaItem.
             // To avoid an event loop it does not emit a RatingUpdate event,
             // but calls the Manager directly
-            RatingManager.instance.submitRating(
+            ratingManager.submitRating(
                 RatingUpdate(
                     id = mediaId,
                     rating = rating
@@ -864,7 +866,7 @@ class MediaLibrarySessionCallback(
 
     private fun playAllForArtist(id: String, name: String): List<Track>? {
         val albums = serviceScope.future {
-            if (ActiveServerProvider.shouldUseId3Tags()) {
+            if (activeServerProvider.shouldUseId3Tags()) {
                 callWithErrorHandling { musicService.getAlbumsOfArtist(id, name, false) }
             } else {
                 callWithErrorHandling {
@@ -999,7 +1001,7 @@ class MediaLibrarySessionCallback(
             var childMediaId: String = MEDIA_ARTIST_ITEM
 
             var artists = serviceScope.future {
-                if (ActiveServerProvider.shouldUseId3Tags()) {
+                if (activeServerProvider.shouldUseId3Tags()) {
                     // TODO this list can be big so we're not refreshing.
                     //  Maybe a refresh menu item can be added
                     callWithErrorHandling { musicService.getArtists(false) }
@@ -1053,7 +1055,7 @@ class MediaLibrarySessionCallback(
 
         return mainScope.future {
             val albums = serviceScope.future {
-                if (ActiveServerProvider.shouldUseId3Tags()) {
+                if (activeServerProvider.shouldUseId3Tags()) {
                     callWithErrorHandling { musicService.getAlbumsOfArtist(id, name, false) }
                 } else {
                     callWithErrorHandling {
@@ -1143,7 +1145,7 @@ class MediaLibrarySessionCallback(
             val offset = (page ?: 0) * DISPLAY_LIMIT
 
             val albums = serviceScope.future {
-                if (ActiveServerProvider.shouldUseId3Tags()) {
+                if (activeServerProvider.shouldUseId3Tags()) {
                     callWithErrorHandling {
                         musicService.getAlbumList2(
                             type,
@@ -1556,7 +1558,7 @@ class MediaLibrarySessionCallback(
 
     private fun listSongsInMusicService(id: String, name: String?): MusicDirectory? =
         serviceScope.future {
-            if (ActiveServerProvider.shouldUseId3Tags()) {
+            if (activeServerProvider.shouldUseId3Tags()) {
                 callWithErrorHandling { musicService.getAlbumAsDir(id, name, false) }
             } else {
                 callWithErrorHandling { musicService.getMusicDirectory(id, name, false) }
@@ -1564,7 +1566,7 @@ class MediaLibrarySessionCallback(
         }.get()
 
     private fun listStarredSongsInMusicService(): SearchResult? = serviceScope.future {
-        if (ActiveServerProvider.shouldUseId3Tags()) {
+        if (activeServerProvider.shouldUseId3Tags()) {
             callWithErrorHandling { musicService.getStarred2() }
         } else {
             callWithErrorHandling { musicService.getStarred() }

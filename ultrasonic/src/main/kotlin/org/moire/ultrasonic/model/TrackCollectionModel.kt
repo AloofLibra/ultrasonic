@@ -34,7 +34,7 @@ class TrackCollectionModel(application: Application) : GenericListModel(applicat
      */
     suspend fun getMusicDirectory(refresh: Boolean, id: String, name: String?) {
         withContext(Dispatchers.IO) {
-            val service = MusicServiceFactory.getMusicService()
+            val service = musicServiceFactory.getMusicService()
             val musicDirectory = service.getMusicDirectory(id, name, refresh)
             currentListIsSortable = true
             updateList(musicDirectory)
@@ -43,7 +43,7 @@ class TrackCollectionModel(application: Application) : GenericListModel(applicat
 
     suspend fun getAlbum(refresh: Boolean, id: String, name: String?) {
         withContext(Dispatchers.IO) {
-            val service = MusicServiceFactory.getMusicService()
+            val service = musicServiceFactory.getMusicService()
             val musicDirectory: MusicDirectory = service.getAlbumAsDir(id, name, refresh)
             currentListIsSortable = true
             updateList(musicDirectory)
@@ -57,7 +57,7 @@ class TrackCollectionModel(application: Application) : GenericListModel(applicat
         if (append) newOffset += (count + loadedUntil)
 
         withContext(Dispatchers.IO) {
-            val service = MusicServiceFactory.getMusicService()
+            val service = musicServiceFactory.getMusicService()
             val musicDirectory = service.getSongsByGenre(genre, count, newOffset)
             currentListIsSortable = false
             updateList(musicDirectory, append)
@@ -69,10 +69,10 @@ class TrackCollectionModel(application: Application) : GenericListModel(applicat
 
     suspend fun getStarred() {
         withContext(Dispatchers.IO) {
-            val service = MusicServiceFactory.getMusicService()
+            val service = musicServiceFactory.getMusicService()
             val musicDirectory: MusicDirectory
 
-            musicDirectory = if (ActiveServerProvider.shouldUseId3Tags()) {
+            musicDirectory = if (activeServerProvider.shouldUseId3Tags()) {
                 Util.getSongsFromSearchResult(service.getStarred2())
             } else {
                 Util.getSongsFromSearchResult(service.getStarred())
@@ -86,7 +86,7 @@ class TrackCollectionModel(application: Application) : GenericListModel(applicat
         showHeader = false
 
         withContext(Dispatchers.IO) {
-            val service = MusicServiceFactory.getMusicService()
+            val service = musicServiceFactory.getMusicService()
             val videos = service.getVideos(refresh)
             if (videos != null) {
                 currentListIsSortable = false
@@ -97,7 +97,7 @@ class TrackCollectionModel(application: Application) : GenericListModel(applicat
 
     suspend fun getRandom(size: Int, append: Boolean) {
         withContext(Dispatchers.IO) {
-            val service = MusicServiceFactory.getMusicService()
+            val service = musicServiceFactory.getMusicService()
             val musicDirectory = service.getRandomSongs(size)
             currentListIsSortable = false
             updateList(musicDirectory, append)
@@ -106,7 +106,7 @@ class TrackCollectionModel(application: Application) : GenericListModel(applicat
 
     suspend fun getPlaylist(playlistId: String, playlistName: String) {
         withContext(Dispatchers.IO) {
-            val service = MusicServiceFactory.getMusicService()
+            val service = musicServiceFactory.getMusicService()
             val musicDirectory = service.getPlaylist(playlistId, playlistName)
             currentListIsSortable = false
             updateList(musicDirectory)
@@ -115,7 +115,7 @@ class TrackCollectionModel(application: Application) : GenericListModel(applicat
 
     suspend fun getPodcastEpisodes(podcastChannelId: String) {
         withContext(Dispatchers.IO) {
-            val service = MusicServiceFactory.getMusicService()
+            val service = musicServiceFactory.getMusicService()
             val musicDirectory = service.getPodcastEpisodes(podcastChannelId)
             if (musicDirectory != null) {
                 currentListIsSortable = false
@@ -126,7 +126,7 @@ class TrackCollectionModel(application: Application) : GenericListModel(applicat
 
     suspend fun getShare(shareId: String) {
         withContext(Dispatchers.IO) {
-            val service = MusicServiceFactory.getMusicService()
+            val service = musicServiceFactory.getMusicService()
             val musicDirectory = MusicDirectory()
 
             val shares = service.getShares(true)
@@ -146,7 +146,7 @@ class TrackCollectionModel(application: Application) : GenericListModel(applicat
 
     suspend fun getBookmarks() {
         withContext(Dispatchers.IO) {
-            val service = MusicServiceFactory.getMusicService()
+            val service = musicServiceFactory.getMusicService()
             val musicDirectory = Util.getSongsFromBookmarks(service.getBookmarks())
             currentListIsSortable = false
             updateList(musicDirectory)

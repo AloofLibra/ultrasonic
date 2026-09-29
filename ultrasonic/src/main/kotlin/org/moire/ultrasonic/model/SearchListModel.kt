@@ -27,7 +27,7 @@ class SearchListModel(application: Application) : GenericListModel(application) 
 
         return withContext(Dispatchers.IO) {
             val criteria = SearchCriteria(query, maxArtists, maxAlbums, maxSongs)
-            val service = MusicServiceFactory.getMusicService()
+            val service = musicServiceFactory.getMusicService()
             val result = service.search(criteria)
 
             if (result != null) searchResult.postValue(result)

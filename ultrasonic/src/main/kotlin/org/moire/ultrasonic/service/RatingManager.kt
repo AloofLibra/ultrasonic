@@ -15,7 +15,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.moire.ultrasonic.data.RatingUpdate
-import org.moire.ultrasonic.service.MusicServiceFactory.getMusicService
 import timber.log.Timber
 
 /*
@@ -24,7 +23,8 @@ import timber.log.Timber
 * and submit them when back online.
 * Only the manager should publish RatingSubmitted events
 */
-class RatingManager : CoroutineScope by CoroutineScope(Dispatchers.Default) {
+class RatingManager(private val musicServiceFactory: MusicServiceFactory) :
+    CoroutineScope by CoroutineScope(Dispatchers.Default) {
     private var ratingSubscription: Job? = null
 
     var lastUpdate: RatingUpdate? = null
@@ -41,7 +41,7 @@ class RatingManager : CoroutineScope by CoroutineScope(Dispatchers.Default) {
         // Don't submit the same rating twice
         if (update.id == lastUpdate?.id && update.rating == lastUpdate?.rating) return
 
-        val service = getMusicService()
+        val service = musicServiceFactory.getMusicService()
         val id = update.id
 
         Timber.i("Submitting rating to server: ${update.rating} for $id")
@@ -70,7 +70,9 @@ class RatingManager : CoroutineScope by CoroutineScope(Dispatchers.Default) {
                 var success = false
                 withContext(Dispatchers.IO) {
                     try {
-                        getMusicService().setRating(id, update.rating.starRating.toInt())
+                        musicServiceFactory
+                            .getMusicService()
+                            .setRating(id, update.rating.starRating.toInt())
                         success = true
                     } catch (all: Exception) {
                         Timber.e(all)
@@ -82,11 +84,5 @@ class RatingManager : CoroutineScope by CoroutineScope(Dispatchers.Default) {
             }
         }
         lastUpdate = update
-    }
-
-    companion object {
-        val instance: RatingManager by lazy {
-            RatingManager()
-        }
     }
 }

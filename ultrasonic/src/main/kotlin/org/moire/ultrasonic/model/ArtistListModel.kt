@@ -42,7 +42,7 @@ class ArtistListModel(application: Application) : GenericListModel(application) 
 
         val musicFolderId = activeServer.musicFolderId
 
-        val result = if (ActiveServerProvider.shouldUseId3Tags()) {
+        val result = if (activeServerProvider.shouldUseId3Tags()) {
             musicService.getArtists(false)
         } else {
             musicService.getIndexes(musicFolderId, false)
@@ -52,7 +52,7 @@ class ArtistListModel(application: Application) : GenericListModel(application) 
 
         // Show the database result immediately and revalidate it in the background when online.
         if (!isOffline) {
-            val updated = if (ActiveServerProvider.shouldUseId3Tags()) {
+            val updated = if (activeServerProvider.shouldUseId3Tags()) {
                 musicService.getArtists(true)
             } else {
                 musicService.getIndexes(musicFolderId, true)

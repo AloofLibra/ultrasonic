@@ -18,7 +18,6 @@ import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AlertDialog
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
-import androidx.fragment.app.viewModels
 import androidx.lifecycle.lifecycleScope
 import androidx.navigation.fragment.findNavController
 import androidx.navigation.fragment.navArgs
@@ -59,6 +58,7 @@ class EditServerFragment : Fragment() {
 
     private val serverSettingsModel: ServerSettingsModel by viewModel()
     private val activeServerProvider: ActiveServerProvider by inject()
+    private val musicServiceFactory: MusicServiceFactory by inject()
 
     private var currentServerSetting: ServerSetting? = null
 
@@ -77,7 +77,7 @@ class EditServerFragment : Fragment() {
     private var selectedColor: Int? = null
 
     private val navArgs by navArgs<EditServerFragmentArgs>()
-    val model: EditServerModel by viewModels()
+    val model: EditServerModel by viewModel()
 
     @Override
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -131,7 +131,7 @@ class EditServerFragment : Fragment() {
                             activeServerProvider.getActiveServer().id ==
                             currentServerSetting!!.id
                         ) {
-                            MusicServiceFactory.resetMusicService()
+                            musicServiceFactory.resetMusicService()
                         }
                     }
                 }
@@ -145,7 +145,7 @@ class EditServerFragment : Fragment() {
                             activeServerProvider.getActiveServer().id ==
                             currentServerSetting!!.id
                         ) {
-                            MusicServiceFactory.resetMusicService()
+                            musicServiceFactory.resetMusicService()
                             UltrasonicBus.publishActiveServerChanged(currentServerSetting!!)
                         }
                         findNavController().navigateUp()

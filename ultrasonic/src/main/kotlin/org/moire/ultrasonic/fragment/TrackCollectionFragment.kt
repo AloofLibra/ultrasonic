@@ -15,7 +15,6 @@ import android.view.View
 import androidx.core.view.MenuHost
 import androidx.core.view.MenuProvider
 import androidx.core.view.isVisible
-import androidx.fragment.app.viewModels
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.lifecycleScope
@@ -29,6 +28,7 @@ import java.util.Collections
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import org.koin.android.ext.android.inject
+import org.koin.androidx.viewmodel.ext.android.viewModel
 import org.moire.ultrasonic.NavigationGraphDirections
 import org.moire.ultrasonic.R
 import org.moire.ultrasonic.adapters.AlbumHeader
@@ -37,7 +37,6 @@ import org.moire.ultrasonic.adapters.HeaderViewBinder
 import org.moire.ultrasonic.adapters.TrackViewBinder
 import org.moire.ultrasonic.adapters.Utils
 import org.moire.ultrasonic.data.ActiveServerProvider
-import org.moire.ultrasonic.data.ActiveServerProvider.Companion.isOffline
 import org.moire.ultrasonic.domain.Identifiable
 import org.moire.ultrasonic.domain.MusicDirectory
 import org.moire.ultrasonic.domain.Track
@@ -90,7 +89,7 @@ open class TrackCollectionFragment(initialOrder: SortOrder? = null) :
     internal val playbackQueue: PlaybackQueueActions by inject()
     private val shareHandler: ShareHandler by inject()
 
-    override val listModel: TrackCollectionModel by viewModels()
+    override val listModel: TrackCollectionModel by viewModel()
 
     private var sortOrder = initialOrder
 
@@ -161,7 +160,8 @@ open class TrackCollectionFragment(initialOrder: SortOrder? = null) :
         viewAdapter.register(
             AlbumRowDelegate(
                 { entry -> onItemClick(entry) },
-                { menuItem, entry -> onContextMenuItemSelected(menuItem, entry) }
+                { menuItem, entry -> onContextMenuItemSelected(menuItem, entry) },
+                imageLoaderProvider = imageLoaderProvider
             )
         )
 
@@ -437,7 +437,9 @@ open class TrackCollectionFragment(initialOrder: SortOrder? = null) :
             playLastButton?.isVisible = show.all && multipleSelection
             pinButton?.isVisible = show.all && show.pin
             unpinButton?.isVisible = show.all && show.unpin
-            downloadButton?.isVisible = show.all && show.download && !isOffline()
+            downloadButton?.isVisible = show.all &&
+                show.download &&
+                !activeServerProvider.isOffline()
             deleteButton?.isVisible = show.all && show.delete
         }
     }
@@ -474,7 +476,7 @@ open class TrackCollectionFragment(initialOrder: SortOrder? = null) :
         val isAlbumList = (navArgs.albumListType != null)
 
         playAllButtonVisible = !(isAlbumList || entryList.isEmpty()) && !allVideos
-        shareButtonVisible = !isOffline() && songCount > 0
+        shareButtonVisible = !activeServerProvider.isOffline() && songCount > 0
 
         playAllButton?.isVisible = playAllButtonVisible
         shareButton?.isVisible = shareButtonVisible
@@ -583,7 +585,7 @@ open class TrackCollectionFragment(initialOrder: SortOrder? = null) :
                 } else {
                     setTitle(name)
 
-                    if (isAlbum && ActiveServerProvider.shouldUseId3Tags()) {
+                    if (isAlbum && activeServerProvider.shouldUseId3Tags()) {
                         listModel.getAlbum(refresh2, id, name)
                     } else {
                         listModel.getMusicDirectory(refresh2, id, name)
@@ -684,7 +686,7 @@ open class TrackCollectionFragment(initialOrder: SortOrder? = null) :
     )
 
     private fun getListOfSortOrders(): List<SortOrder> {
-        val isOnline = !isOffline()
+        val isOnline = !activeServerProvider.isOffline()
         val supported = mutableListOf(SortOrder.RANDOM)
 
         if (isOnline) {

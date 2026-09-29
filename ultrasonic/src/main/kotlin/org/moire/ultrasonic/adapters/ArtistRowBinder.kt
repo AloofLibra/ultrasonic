@@ -21,8 +21,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import org.koin.core.component.KoinComponent
-import org.koin.core.component.inject
 import org.moire.ultrasonic.R
 import org.moire.ultrasonic.data.ActiveServerProvider
 import org.moire.ultrasonic.domain.ArtistOrIndex
@@ -38,9 +36,10 @@ import org.moire.ultrasonic.util.Util
 class ArtistRowBinder(
     val onItemClick: (ArtistOrIndex) -> Unit,
     val onContextMenuClick: (MenuItem, ArtistOrIndex) -> Boolean,
-    private val enableSections: Boolean = true
+    private val enableSections: Boolean = true,
+    private val imageLoaderProvider: ImageLoaderProvider,
+    private val activeServerProvider: ActiveServerProvider
 ) : ItemViewBinder<ArtistOrIndex, ArtistRowBinder.ViewHolder>(),
-    KoinComponent,
     Utils.SectionedBinder {
 
     val layout = R.layout.list_item_artist
@@ -62,8 +61,6 @@ class ArtistRowBinder(
         }
 
         holder.coverArtId = item.coverArt
-
-        val imageLoaderProvider: ImageLoaderProvider by inject()
 
         if (showArtistPicture()) {
             holder.coverArt.visibility = View.VISIBLE
@@ -124,7 +121,7 @@ class ArtistRowBinder(
     }
 
     private fun showArtistPicture(): Boolean =
-        ActiveServerProvider.shouldUseId3Tags() && Settings.shouldShowArtistPicture
+        activeServerProvider.shouldUseId3Tags() && Settings.shouldShowArtistPicture
 
     /**
      * Creates an instance of our ViewHolder class

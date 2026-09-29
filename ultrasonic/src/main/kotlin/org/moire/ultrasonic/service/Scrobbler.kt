@@ -10,19 +10,21 @@ package org.moire.ultrasonic.service
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import org.moire.ultrasonic.data.ActiveServerProvider.Companion.isScrobblingEnabled
+import org.moire.ultrasonic.data.ActiveServerProvider
 import org.moire.ultrasonic.domain.Track
-import org.moire.ultrasonic.service.MusicServiceFactory.getMusicService
 import timber.log.Timber
 
 /**
  * Scrobbles played songs to Last.fm.
  */
-class Scrobbler : CoroutineScope by CoroutineScope(Dispatchers.IO) {
+class Scrobbler(
+    private val activeServerProvider: ActiveServerProvider,
+    private val musicServiceFactory: MusicServiceFactory
+) : CoroutineScope by CoroutineScope(Dispatchers.IO) {
     private var lastSubmission: String? = null
     private var lastNowPlaying: String? = null
     fun scrobble(song: Track?, submission: Boolean) {
-        if (song == null || !isScrobblingEnabled()) return
+        if (song == null || !activeServerProvider.isScrobblingEnabled()) return
         val id = song.id
 
         // Avoid duplicate registrations.
@@ -31,7 +33,7 @@ class Scrobbler : CoroutineScope by CoroutineScope(Dispatchers.IO) {
         if (submission) lastSubmission = id else lastNowPlaying = id
 
         launch {
-            val service = getMusicService()
+            val service = musicServiceFactory.getMusicService()
             try {
                 service.scrobble(id, submission)
                 Timber.i(

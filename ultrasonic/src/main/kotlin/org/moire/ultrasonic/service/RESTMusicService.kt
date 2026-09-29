@@ -18,7 +18,6 @@ import org.moire.ultrasonic.api.subsonic.models.JukeboxAction
 import org.moire.ultrasonic.api.subsonic.throwOnFailure
 import org.moire.ultrasonic.api.subsonic.toStreamResponse
 import org.moire.ultrasonic.data.ActiveServerProvider
-import org.moire.ultrasonic.data.ActiveServerProvider.Companion.shouldUseId3Tags
 import org.moire.ultrasonic.domain.Album
 import org.moire.ultrasonic.domain.Artist
 import org.moire.ultrasonic.domain.Bookmark
@@ -86,7 +85,7 @@ open class RESTMusicService(
         val response = API.getIndexes(musicFolderId, null).execute().throwOnFailure()
 
         return response.body()!!.indexes.toIndexList(
-            ActiveServerProvider.getSelectedServerId(),
+            activeServerProvider.getSelectedServerId(),
             musicFolderId
         )
     }
@@ -143,7 +142,7 @@ open class RESTMusicService(
 
     @Throws(Exception::class)
     override fun search(criteria: SearchCriteria): SearchResult = try {
-        if (shouldUseId3Tags()) {
+        if (activeServerProvider.shouldUseId3Tags()) {
             search3(criteria)
         } else {
             search2(criteria)
@@ -597,7 +596,7 @@ open class RESTMusicService(
     }
 
     private val activeServerId: Int
-        get() = ActiveServerProvider.getSelectedServerId()
+        get() = activeServerProvider.getSelectedServerId()
 
     init {
         // The client will notice if the minimum supported API version has changed

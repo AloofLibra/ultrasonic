@@ -11,7 +11,6 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import androidx.fragment.app.viewModels
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.fragment.findNavController
@@ -20,6 +19,7 @@ import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import kotlinx.coroutines.launch
+import org.koin.androidx.viewmodel.ext.android.viewModel
 import org.moire.ultrasonic.NavigationGraphDirections
 import org.moire.ultrasonic.R
 import org.moire.ultrasonic.adapters.AlbumGridDelegate
@@ -49,7 +49,7 @@ class AlbumListFragment(
     /**
      * The ViewModel to use to get the data
      */
-    override val listModel: AlbumListModel by viewModels()
+    override val listModel: AlbumListModel by viewModel()
 
     /**
      * The id of the main layout
@@ -181,7 +181,7 @@ class AlbumListFragment(
     private fun getListOfSortOrders(): List<SortOrder> {
         val useId3 = Settings.id3TagsEnabledOnline
         val useId3Offline = Settings.id3TagsEnabledOffline
-        val isOnline = !ActiveServerProvider.isOffline()
+        val isOnline = !activeServerProvider.isOffline()
 
         val supported = mutableListOf<SortOrder>()
 
@@ -280,8 +280,16 @@ class AlbumListFragment(
         // We register two delegates, one which layouts grid items and one which layouts row items
         // Based on the current status of the ViewType, the right delegate is picked.
         viewAdapter.register(Album::class).to(
-            AlbumRowDelegate(::onItemClick, ::onContextMenuItemSelected),
-            AlbumGridDelegate(::onItemClick, ::onContextMenuItemSelected)
+            AlbumRowDelegate(
+                ::onItemClick,
+                ::onContextMenuItemSelected,
+                imageLoaderProvider = imageLoaderProvider
+            ),
+            AlbumGridDelegate(
+                ::onItemClick,
+                ::onContextMenuItemSelected,
+                imageLoaderProvider
+            )
         ).withKotlinClassLinker { _, _ ->
             when (layoutType) {
                 LayoutType.COVER -> AlbumGridDelegate::class

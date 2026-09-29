@@ -10,9 +10,9 @@ package org.moire.ultrasonic.fragment
 import android.os.Bundle
 import android.view.MenuItem
 import android.view.View
-import androidx.fragment.app.viewModels
 import androidx.lifecycle.LiveData
 import androidx.navigation.fragment.findNavController
+import org.koin.androidx.viewmodel.ext.android.viewModel
 import org.moire.ultrasonic.NavigationGraphDirections
 import org.moire.ultrasonic.R
 import org.moire.ultrasonic.adapters.TextRowBinder
@@ -28,7 +28,7 @@ class PodcastFragment : MultiListFragment<PodcastsChannel>() {
     /**
      * The ViewModel to use to get the data
      */
-    override val listModel: PodcastListModel by viewModels()
+    override val listModel: PodcastListModel by viewModel()
 
     /**
      * The list is cached locally, no need to refresh it on creation

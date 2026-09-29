@@ -42,9 +42,8 @@ import org.moire.ultrasonic.R
 import org.moire.ultrasonic.api.subsonic.ApiNotSupportedException
 import org.moire.ultrasonic.api.subsonic.SubsonicRESTException
 import org.moire.ultrasonic.app.UApp.Companion.applicationContext
-import org.moire.ultrasonic.data.ActiveServerProvider.Companion.isOffline
+import org.moire.ultrasonic.data.ActiveServerProvider
 import org.moire.ultrasonic.domain.JukeboxStatus
-import org.moire.ultrasonic.service.MusicServiceFactory.getMusicService
 import org.moire.ultrasonic.util.Settings
 import timber.log.Timber
 
@@ -62,8 +61,10 @@ private const val JUKEBOX_POLL_DELAY_MS = 10L
  */
 @Suppress("TooManyFunctions", "DeprecatedCallableAddReplaceWith")
 @SuppressLint("UnsafeOptInUsageError")
-class JukeboxMediaPlayer :
-    JukeboxUnimplementedFunctions(),
+class JukeboxMediaPlayer(
+    private val activeServerProvider: ActiveServerProvider,
+    private val musicServiceFactory: MusicServiceFactory
+) : JukeboxUnimplementedFunctions(),
     Player,
     CoroutineScope {
     private val tasks = TaskQueue()
@@ -559,7 +560,7 @@ class JukeboxMediaPlayer :
         Timber.d("JukeboxMediaPlayer processTasks starting")
         while (running.get()) {
             // This is only necessary if Ultrasonic goes offline sooner than the worker stops
-            if (isOffline()) {
+            if (activeServerProvider.isOffline()) {
                 delay(JUKEBOX_POLL_DELAY_MS)
                 continue
             }
@@ -703,7 +704,7 @@ class JukeboxMediaPlayer :
     }
 
     private val musicService: MusicService
-        get() = getMusicService()
+        get() = musicServiceFactory.getMusicService()
 
     private val positionSeconds: Int
         get() {

@@ -44,7 +44,8 @@ class DownloadTask(
     private val scope: CoroutineScope,
     private val stateChangedCallback: (DownloadableTrack, DownloadState, progress: Int?) -> Unit
 ) : KoinComponent {
-    private val musicService = MusicServiceFactory.getMusicService()
+    private val musicServiceFactory: MusicServiceFactory by inject()
+    private val musicService = musicServiceFactory.getMusicService()
     private val imageLoaderProvider: ImageLoaderProvider by inject()
     private val activeServerProvider: ActiveServerProvider by inject()
 
@@ -289,7 +290,7 @@ class DownloadTask(
         activeServerProvider.offlineMetaDatabase.localMediaCatalogDao().upsert(
             toLocalMediaCatalogEntry(
                 sourceServerId = serverId.takeIf { it > 0 }
-                    ?: ActiveServerProvider.getSelectedServerId(),
+                    ?: activeServerProvider.getSelectedServerId(),
                 localPath = localPath,
                 pinned = localPath == getPinnedFile()
             )

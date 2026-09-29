@@ -25,7 +25,7 @@ import kotlinx.coroutines.withContext
 import org.moire.ultrasonic.R
 import org.moire.ultrasonic.domain.Share
 import org.moire.ultrasonic.domain.Track
-import org.moire.ultrasonic.service.MusicServiceFactory.getMusicService
+import org.moire.ultrasonic.service.MusicServiceFactory
 import org.moire.ultrasonic.util.ConfirmationDialog
 import org.moire.ultrasonic.util.Settings
 import org.moire.ultrasonic.util.ShareDetails
@@ -36,7 +36,7 @@ import org.moire.ultrasonic.util.Util.ifNotNull
 /**
  * This class handles sharing items in the media library
  */
-class ShareHandler {
+class ShareHandler(private val musicServiceFactory: MusicServiceFactory) {
     private var shareDescription: EditText? = null
     private var timeSpanPicker: TimeSpanPicker? = null
     private var shareOnServerCheckBox: CheckBox? = null
@@ -76,7 +76,7 @@ class ShareHandler {
                     }
                 }
 
-                val musicService = getMusicService()
+                val musicService = musicServiceFactory.getMusicService()
                 var timeInMillis: Long = 0
 
                 if (shareDetails.expiration != 0L) {

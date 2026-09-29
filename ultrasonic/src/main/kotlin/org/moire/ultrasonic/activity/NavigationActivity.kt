@@ -55,7 +55,6 @@ import org.moire.ultrasonic.NavigationGraphDirections
 import org.moire.ultrasonic.R
 import org.moire.ultrasonic.app.UApp
 import org.moire.ultrasonic.data.ActiveServerProvider
-import org.moire.ultrasonic.data.ActiveServerProvider.Companion.isOffline
 import org.moire.ultrasonic.data.LibraryAccessState
 import org.moire.ultrasonic.data.ServerSettingDao
 import org.moire.ultrasonic.model.ServerSettingsModel
@@ -113,6 +112,7 @@ class NavigationActivity : ScopeActivity() {
     private val playback: PlaybackRepository by inject()
     private val cacheCleaner: CacheCleaner by inject()
     private val activeServerProvider: ActiveServerProvider by inject()
+    private val musicServiceFactory: MusicServiceFactory by inject()
     private val serverRepository: ServerSettingDao by inject()
 
     private var currentFragmentId: Int = 0
@@ -276,7 +276,7 @@ class NavigationActivity : ScopeActivity() {
         activeServerProvider.restoreOnline()
         lifecycleScope.launch(Dispatchers.IO) {
             try {
-                MusicServiceFactory.getMusicService().ping()
+                musicServiceFactory.getMusicService().ping()
             } catch (error: IOException) {
                 activeServerProvider.reportNetworkFailure(error)
             }
@@ -538,7 +538,7 @@ class NavigationActivity : ScopeActivity() {
 
     private fun playRandomSongs() {
         val currentFragment = host?.childFragmentManager?.fragments?.last() ?: return
-        val service = MusicServiceFactory.getMusicService()
+        val service = musicServiceFactory.getMusicService()
         val musicDirectory = service.getRandomSongs(Settings.maxSongs)
 
         lifecycleScope.launch {
@@ -646,10 +646,10 @@ class NavigationActivity : ScopeActivity() {
     }
 
     private fun setMenuForServerCapabilities() {
-        val isOnline = !isOffline()
+        val isOnline = !activeServerProvider.isOffline()
         val activeServer = activeServerProvider.getActiveServer()
 
-        // Note: Offline capabilities are defined in ActiveServerProvider, OFFLINE_DB.
+        // Note: Offline capabilities are defined in ActiveServerProvider, offlineServer.
         // If you add Offline support for some of these features you need
         // to switch the boolean to true there.
         chatMenuItem?.isVisible = activeServer.chatSupport != false

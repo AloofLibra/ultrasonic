@@ -247,6 +247,10 @@ class DownloadService :
     @Suppress("MagicNumber", "NestedBlockDepth", "TooManyFunctions")
     companion object {
 
+        // Access the instance lazily; the companion may be touched before Koin started.
+        private fun activeServerProvider(): ActiveServerProvider =
+            inject<ActiveServerProvider>(ActiveServerProvider::class.java).value
+
         private var startFuture: SettableFuture<DownloadService>? = null
 
         private val downloadQueue = PriorityBlockingQueue<DownloadableTrack>()
@@ -425,7 +429,7 @@ class DownloadService :
                 val sourceServerId = if (track.serverId > 0) {
                     track.serverId
                 } else {
-                    ActiveServerProvider.getSelectedServerId()
+                    activeServerProvider().getSelectedServerId()
                 }
                 val catalogEntry = catalog.get(sourceServerId, track.id)
                 val pathsToDelete = if (catalogEntry != null) {
@@ -496,7 +500,7 @@ class DownloadService :
             val sourceServerId = if (track.serverId > 0) {
                 track.serverId
             } else {
-                ActiveServerProvider.getSelectedServerId()
+                activeServerProvider().getSelectedServerId()
             }
             inject<ActiveServerProvider>(ActiveServerProvider::class.java)
                 .value.offlineMetaDatabase.localMediaCatalogDao()

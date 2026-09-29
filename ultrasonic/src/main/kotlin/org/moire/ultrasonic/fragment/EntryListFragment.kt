@@ -36,7 +36,7 @@ abstract class EntryListFragment<T : GenericEntry> :
      */
     private fun showFolderHeader(): Boolean =
         listModel.showSelectFolderHeader() && !listModel.isOffline() &&
-            !ActiveServerProvider.shouldUseId3Tags()
+            !activeServerProvider.shouldUseId3Tags()
 
     override fun onContextMenuItemSelected(menuItem: MenuItem, item: T): Boolean {
         val isArtist = (item is Artist)
@@ -55,8 +55,15 @@ abstract class EntryListFragment<T : GenericEntry> :
         findNavController().navigate(action)
     }
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        super.onViewCreated(view, savedInstanceState)
+
+        // Call a cheap function on ServerSettingsModel to make sure it is initialized by Koin,
+        // because it can't be initialized from inside the callback
+        serverSettingsModel.toString()
+
+        // The collectors need swipeRefresh, which is only assigned by the superclass above;
+        // they must therefore not be started in onCreate.
 
         // Update displayed media when switching between online and offline or changing servers.
         lifecycleScope.launch {
@@ -75,14 +82,6 @@ abstract class EntryListFragment<T : GenericEntry> :
                 listModel.refresh()
             }
         }
-    }
-
-    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
-        super.onViewCreated(view, savedInstanceState)
-
-        // Call a cheap function on ServerSettingsModel to make sure it is initialized by Koin,
-        // because it can't be initialized from inside the callback
-        serverSettingsModel.toString()
 
         viewAdapter.register(
             FolderSelectorBinder(view.context)

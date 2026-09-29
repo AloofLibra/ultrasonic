@@ -32,6 +32,7 @@ class UltrasonicIntentReceiver :
     BroadcastReceiver(),
     KoinComponent {
     private val playback by inject<PlaybackRepository>()
+    private val ratingManager: RatingManager by inject()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     @Suppress("TooGenericExceptionCaught")
@@ -109,12 +110,12 @@ class UltrasonicIntentReceiver :
 
     private fun rateCurrent(rating: Int) {
         val track = playback.snapshot.value.currentMediaItem?.toTrack() ?: return
-        RatingManager.instance.submitRating(RatingUpdate(track.id, StarRating(5, rating.toFloat())))
+        ratingManager.submitRating(RatingUpdate(track.id, StarRating(5, rating.toFloat())))
     }
 
     private fun toggleCurrentStar() {
         val track = playback.snapshot.value.currentMediaItem?.toTrack() ?: return
-        RatingManager.instance.submitRating(RatingUpdate(track.id, HeartRating(!track.starred)))
+        ratingManager.submitRating(RatingUpdate(track.id, HeartRating(!track.starred)))
     }
 
     private fun Intent.keyEvent(): KeyEvent? = if (Build.VERSION.SDK_INT >=

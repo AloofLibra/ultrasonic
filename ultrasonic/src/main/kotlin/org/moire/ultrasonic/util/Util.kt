@@ -87,9 +87,6 @@ object Util {
     private val HEX_DIGITS =
         charArrayOf('0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'a', 'b', 'c', 'd', 'e', 'f')
 
-    // Retrieves an instance of the application Context
-    fun appContext(): Context = applicationContext()
-
     @JvmStatic
     fun applyTheme(context: Context?) {
         if (context == null) return
@@ -199,8 +196,8 @@ object Util {
     }
 
     @Suppress("SuspiciousEqualsCombination")
-    fun equals(object1: Any?, object2: Any?): Boolean =
-        object1 === object2 || !(object1 == null || object2 == null) && object1 == object2
+    fun equals(object1: Any?, object2: Any?): Boolean = object1 === object2 ||
+        (!(object1 == null || object2 == null) && object1 == object2)
 
     /**
      * Encodes the given string by using the hexadecimal representation of its UTF-8 bytes.
@@ -322,7 +319,7 @@ object Util {
 
     fun createWifiLock(tag: String?): WifiLock {
         val wm =
-            appContext().applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
+            applicationContext().getSystemService(Context.WIFI_SERVICE) as WifiManager
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             return wm.createWifiLock(WifiManager.WIFI_MODE_FULL_LOW_LATENCY, tag)
         } else {
@@ -394,12 +391,12 @@ object Util {
     }
 
     fun getMinDisplayMetric(): Int {
-        val metrics = appContext().resources.displayMetrics
+        val metrics = applicationContext().resources.displayMetrics
         return min(metrics.widthPixels, metrics.heightPixels)
     }
 
     fun getMaxDisplayMetric(): Int {
-        val metrics = appContext().resources.displayMetrics
+        val metrics = applicationContext().resources.displayMetrics
         return max(metrics.widthPixels, metrics.heightPixels)
     }
 
@@ -614,7 +611,7 @@ object Util {
 
         if (song.bitRate != null && song.bitRate!! > 0) {
             bitRate = String.format(
-                appContext().getString(R.string.song_details_kbps),
+                applicationContext().getString(R.string.song_details_kbps),
                 song.bitRate
             )
         }
@@ -640,7 +637,7 @@ object Util {
             ) {
                 artist.append(artistName).append(" (").append(
                     String.format(
-                        appContext().getString(R.string.song_details_all),
+                        applicationContext().getString(R.string.song_details_all),
                         if (bitRate == null) {
                             ""
                         } else {
@@ -666,7 +663,7 @@ object Util {
         if (song.isVideo && Settings.shouldDisplayBitrateWithArtist) {
             title.append(" (").append(
                 String.format(
-                    appContext().getString(R.string.song_details_all),
+                    applicationContext().getString(R.string.song_details_all),
                     if (bitRate == null) {
                         ""
                     } else {
@@ -754,7 +751,8 @@ object Util {
             .roundToInt()
 
     private val connectivityManager: ConnectivityManager
-        get() = appContext().getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        get() = applicationContext().getSystemService(Context.CONNECTIVITY_SERVICE)
+            as ConnectivityManager
 
     /**
      * Executes the given block if this is not null.

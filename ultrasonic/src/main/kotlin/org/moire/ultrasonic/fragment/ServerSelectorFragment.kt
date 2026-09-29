@@ -93,7 +93,7 @@ class ServerSelectorFragment : Fragment() {
                 dialog.dismiss()
 
                 // Get the id of the current active server
-                val activeServerId = ActiveServerProvider.getSelectedServerId()
+                val activeServerId = activeServerProvider.getSelectedServerId()
 
                 // If the currently active server is deleted, go offline
                 if (id == activeServerId) activeServerProvider.clearSelectedServer()

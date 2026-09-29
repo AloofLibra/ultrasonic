@@ -15,7 +15,6 @@ import android.view.ViewGroup
 import android.widget.TextView
 import androidx.constraintlayout.widget.ConstraintLayout
 import androidx.core.view.isVisible
-import androidx.fragment.app.viewModels
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -30,6 +29,7 @@ import org.moire.ultrasonic.data.ActiveServerProvider
 import org.moire.ultrasonic.domain.Identifiable
 import org.moire.ultrasonic.model.GenericListModel
 import org.moire.ultrasonic.model.ServerSettingsModel
+import org.moire.ultrasonic.service.MusicServiceFactory
 import org.moire.ultrasonic.subsonic.ImageLoaderProvider
 import org.moire.ultrasonic.util.RefreshableFragment
 import org.moire.ultrasonic.util.Util
@@ -42,6 +42,7 @@ abstract class MultiListFragment<T : Identifiable> :
     ScopeFragment(),
     RefreshableFragment {
     internal val activeServerProvider: ActiveServerProvider by inject()
+    internal val musicServiceFactory: MusicServiceFactory by inject()
     internal val serverSettingsModel: ServerSettingsModel by viewModel()
     internal val imageLoaderProvider: ImageLoaderProvider by inject()
     override var swipeRefresh: SwipeRefreshLayout? = null
@@ -61,7 +62,7 @@ abstract class MultiListFragment<T : Identifiable> :
     /**
      * The ViewModel to use to get the data
      */
-    open val listModel: GenericListModel by viewModels()
+    open val listModel: GenericListModel by viewModel()
 
     /**
      * The LiveData containing the list provided by the model

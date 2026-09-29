@@ -54,7 +54,7 @@ internal class ServerRowAdapter(
         this.data.clear()
 
         // Show the offline server as well
-        this.data.add(ActiveServerProvider.OFFLINE_DB)
+        this.data.add(activeServerProvider.offlineServer)
 
         this.data.addAll(data)
         notifyDataSetChanged()

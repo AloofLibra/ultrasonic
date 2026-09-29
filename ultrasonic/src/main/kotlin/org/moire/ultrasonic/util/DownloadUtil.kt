@@ -26,7 +26,9 @@ import org.moire.ultrasonic.service.MusicServiceFactory
 @Suppress("LongParameterList")
 object DownloadUtil : KoinComponent {
 
+    private val activeServerProvider: ActiveServerProvider by inject()
     private val cacheCleaner: CacheCleaner by inject()
+    private val musicServiceFactory: MusicServiceFactory by inject()
 
     fun justDownload(
         action: DownloadAction,
@@ -74,14 +76,14 @@ object DownloadUtil : KoinComponent {
         name: String?,
         isShare: Boolean
     ): MutableList<Track> {
-        val musicService = MusicServiceFactory.getMusicService()
+        val musicService = musicServiceFactory.getMusicService()
         val songs: MutableList<Track> = LinkedList()
         val root: MusicDirectory
-        if (ActiveServerProvider.shouldUseId3Tags() && isArtist) {
+        if (activeServerProvider.shouldUseId3Tags() && isArtist) {
             return getSongsForArtist(id)
         } else {
             if (isDirectory) {
-                root = if (ActiveServerProvider.shouldUseId3Tags()) {
+                root = if (activeServerProvider.shouldUseId3Tags()) {
                     musicService.getAlbumAsDir(id, name, false)
                 } else {
                     musicService.getMusicDirectory(id, name, false)
@@ -191,9 +193,9 @@ object DownloadUtil : KoinComponent {
                 songs.add(song)
             }
         }
-        val musicService = MusicServiceFactory.getMusicService()
+        val musicService = musicServiceFactory.getMusicService()
         for ((id1, _, _, title) in parent.getAlbums()) {
-            val root: MusicDirectory = if (ActiveServerProvider.shouldUseId3Tags()) {
+            val root: MusicDirectory = if (activeServerProvider.shouldUseId3Tags()) {
                 musicService.getAlbumAsDir(id1, title, false)
             } else {
                 musicService.getMusicDirectory(id1, title, false)
@@ -205,7 +207,7 @@ object DownloadUtil : KoinComponent {
     @Throws(Exception::class)
     private fun getSongsForArtist(id: String): MutableList<Track> {
         val songs: MutableList<Track> = LinkedList()
-        val musicService = MusicServiceFactory.getMusicService()
+        val musicService = musicServiceFactory.getMusicService()
         val artist = musicService.getAlbumsOfArtist(id, "", false)
         for ((id1) in artist) {
             val albumDirectory = musicService.getAlbumAsDir(

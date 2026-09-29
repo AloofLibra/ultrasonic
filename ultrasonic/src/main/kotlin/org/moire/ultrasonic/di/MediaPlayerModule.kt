@@ -23,13 +23,14 @@ val mediaPlayerModule = module {
     // These are dependency-free
     single { PlaybackStateSerializer() }
     single { ExternalStorageMonitor() }
-    single { NetworkAndStorageChecker() }
-    single { ShareHandler() }
+    single { NetworkAndStorageChecker(get()) }
+    single { ShareHandler(get()) }
 
     single<MediaControllerProvider> { DefaultMediaControllerProvider(get()) }
     single<PlaybackRepository> { MediaPlayerManager(get()) }
     single { PlaybackQueueActions(get()) }
-    single(createdAtStart = true) { RatingManager.instance }
+    // createdAtStart: the RatingManager has to listen for rating events from the beginning.
+    single(createdAtStart = true) { RatingManager(get()) }
     viewModel { NowPlayingViewModel(get()) }
     viewModel { PlayerViewModel(get()) }
 }
