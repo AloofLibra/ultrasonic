@@ -515,7 +515,9 @@ class DownloadService :
 
         @Suppress("ReturnCount")
         fun getDownloadState(track: Track): DownloadState {
-            if (activeDownloads.contains(track.id)) return DownloadState.QUEUED
+            // The activeDownloads lookup below reports DOWNLOADING or RETRYING for tracks
+            // that are being downloaded right now; QUEUED is only correct for tracks that
+            // are still waiting in the queue.
             if (downloadQueue.contains(track.id)) return DownloadState.QUEUED
 
             val downloadableTrack = activeDownloads[track.id]?.downloadTrack
