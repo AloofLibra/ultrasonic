@@ -72,7 +72,7 @@ abstract class EntryListFragment<T : GenericEntry> :
                     currentSetting.musicFolderId = it.id
                     serverSettingsModel.updateItem(currentSetting)
                 }
-                listModel.refresh(swipeRefresh!!)
+                listModel.refresh()
             }
         }
     }

@@ -10,9 +10,9 @@ package org.moire.ultrasonic.model
 import android.app.Application
 import android.content.Context
 import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.viewModelScope
-import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -47,6 +47,13 @@ open class GenericListModel(application: Application) :
 
     val musicFolders: MutableLiveData<List<MusicFolder>> = MutableLiveData(listOf())
 
+    /**
+     * The loading state of the current load operation. Fragments observe this to drive
+     * their pull-to-refresh indicator, keeping the View out of the model's API.
+     */
+    private val _isRefreshing = MutableLiveData(false)
+    val isRefreshing: LiveData<Boolean> get() = _isRefreshing
+
     open fun showSelectFolderHeader(): Boolean = false
 
     /**
@@ -57,17 +64,17 @@ open class GenericListModel(application: Application) :
     /**
      * Refreshes the cached items from the server
      */
-    fun refresh(swipe: SwipeRefreshLayout) {
-        backgroundLoadFromServer(true, swipe)
+    fun refresh() {
+        backgroundLoadFromServer(true)
     }
 
     /**
      * Trigger a load() and notify the UI that we are loading
      */
-    fun backgroundLoadFromServer(refresh: Boolean, swipe: SwipeRefreshLayout) {
+    fun backgroundLoadFromServer(refresh: Boolean) {
         viewModelScope.launch {
-            withDelayedLoadingIndicator(swipe) {
-                loadFromServer(refresh, swipe)
+            withDelayedLoadingIndicator {
+                loadFromServer(refresh)
             }
         }
     }
@@ -75,16 +82,15 @@ open class GenericListModel(application: Application) :
     /**
      * Avoid showing a loading indicator for requests that complete quickly, such as Room reads.
      * A pull-to-refresh gesture may already have made the indicator visible; this preserves that.
+     * The indicator itself is driven through [isRefreshing], which the observing fragment
+     * forwards to its SwipeRefreshLayout.
      */
-    suspend fun <T> withDelayedLoadingIndicator(
-        swipe: SwipeRefreshLayout?,
-        block: suspend () -> T
-    ): T {
+    suspend fun <T> withDelayedLoadingIndicator(block: suspend () -> T): T {
         var indicatorJob: Job? = null
-        if (swipe != null && !swipe.isRefreshing) {
+        if (_isRefreshing.value != true) {
             indicatorJob = viewModelScope.launch {
                 delay(LOADING_INDICATOR_DELAY_MS)
-                swipe.isRefreshing = true
+                _isRefreshing.value = true
             }
         }
 
@@ -92,14 +98,14 @@ open class GenericListModel(application: Application) :
             block()
         } finally {
             indicatorJob?.cancel()
-            swipe?.isRefreshing = false
+            _isRefreshing.value = false
         }
     }
 
     /**
      * Calls the load() function with error handling
      */
-    private suspend fun loadFromServer(refresh: Boolean, swipe: SwipeRefreshLayout) {
+    private suspend fun loadFromServer(refresh: Boolean) {
         withContext(Dispatchers.IO) {
             val musicService = MusicServiceFactory.getMusicService()
             val isOffline = ActiveServerProvider.isOffline()
@@ -111,7 +117,7 @@ open class GenericListModel(application: Application) :
                 // CommunicationError reports transport failures to the provider, which switches
                 // subsequent loads to the local catalog, and shows a unified message. API and
                 // authentication failures are deliberately left fully visible to the user.
-                CommunicationError.handleError(all, swipe.context)
+                CommunicationError.handleError(all, context)
             }
         }
     }

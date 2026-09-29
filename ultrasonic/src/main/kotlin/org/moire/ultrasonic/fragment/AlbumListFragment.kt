@@ -82,7 +82,7 @@ class AlbumListFragment(
         listModel.viewModelScope.launch(
             toastingExceptionHandler()
         ) {
-            listModel.withDelayedLoadingIndicator(swipeRefresh) {
+            listModel.withDelayedLoadingIndicator {
                 if (navArgs.byArtist) {
                     listModel.getAlbumsOfArtist(
                         id = navArgs.id!!,
