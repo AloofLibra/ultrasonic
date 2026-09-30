@@ -31,7 +31,8 @@ import org.moire.ultrasonic.util.LayoutType
 open class AlbumRowDelegate(
     open val onItemClick: (Album) -> Unit,
     open val onContextMenuClick: (MenuItem, Album) -> Boolean,
-    private val imageLoaderProvider: ImageLoaderProvider
+    private val imageLoaderProvider: ImageLoaderProvider,
+    private val popupMenuFactory: PopupMenuFactory
 ) : ItemViewDelegate<Album, AlbumRowDelegate.ListViewHolder>() {
 
     private val starDrawable: Int = R.drawable.rating_star_full
@@ -45,7 +46,7 @@ open class AlbumRowDelegate(
         holder.details.setOnClickListener { onItemClick(item) }
         holder.coverArt.setOnClickListener { onItemClick(item) }
         holder.details.setOnLongClickListener {
-            val popup = Utils.createPopupMenu(holder.itemView)
+            val popup = popupMenuFactory.createPopupMenu(holder.itemView)
 
             popup.setOnMenuItemClickListener { menuItem ->
                 onContextMenuClick(menuItem, item)
@@ -135,7 +136,8 @@ open class AlbumRowDelegate(
 class AlbumGridDelegate(
     onItemClick: (Album) -> Unit,
     onContextMenuClick: (MenuItem, Album) -> Boolean,
-    imageLoaderProvider: ImageLoaderProvider
-) : AlbumRowDelegate(onItemClick, onContextMenuClick, imageLoaderProvider) {
+    imageLoaderProvider: ImageLoaderProvider,
+    popupMenuFactory: PopupMenuFactory
+) : AlbumRowDelegate(onItemClick, onContextMenuClick, imageLoaderProvider, popupMenuFactory) {
     override var layoutType = LayoutType.COVER
 }

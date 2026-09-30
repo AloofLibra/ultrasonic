@@ -19,12 +19,18 @@ import org.moire.ultrasonic.domain.Track
 import org.moire.ultrasonic.service.DownloadService
 import org.moire.ultrasonic.service.DownloadState
 import org.moire.ultrasonic.service.MusicServiceFactory
+import org.moire.ultrasonic.util.CommunicationError
 import org.moire.ultrasonic.util.Util
 
 /*
 * Model for retrieving different collections of tracks from the API
 */
-class TrackCollectionModel(application: Application) : GenericListModel(application) {
+class TrackCollectionModel(
+    application: Application,
+    activeServerProvider: ActiveServerProvider,
+    musicServiceFactory: MusicServiceFactory,
+    communicationError: CommunicationError
+) : GenericListModel(application, activeServerProvider, musicServiceFactory, communicationError) {
 
     val currentList: MutableLiveData<List<MusicDirectory.Child>> = MutableLiveData()
     private var loadedUntil: Int = 0

@@ -18,8 +18,14 @@ import org.moire.ultrasonic.domain.Genre
 import org.moire.ultrasonic.service.CachedMusicService
 import org.moire.ultrasonic.service.MusicService
 import org.moire.ultrasonic.service.MusicServiceFactory
+import org.moire.ultrasonic.util.CommunicationError
 
-class AlbumListModel(application: Application) : GenericListModel(application) {
+class AlbumListModel(
+    application: Application,
+    activeServerProvider: ActiveServerProvider,
+    musicServiceFactory: MusicServiceFactory,
+    communicationError: CommunicationError
+) : GenericListModel(application, activeServerProvider, musicServiceFactory, communicationError) {
 
     val list: MutableLiveData<List<Album>> = MutableLiveData()
     private var lastType: AlbumListType? = null

@@ -34,8 +34,8 @@ import org.moire.ultrasonic.R
 import org.moire.ultrasonic.adapters.AlbumHeader
 import org.moire.ultrasonic.adapters.AlbumRowDelegate
 import org.moire.ultrasonic.adapters.HeaderViewBinder
+import org.moire.ultrasonic.adapters.PopupMenuFactory
 import org.moire.ultrasonic.adapters.TrackViewBinder
-import org.moire.ultrasonic.adapters.Utils
 import org.moire.ultrasonic.data.ActiveServerProvider
 import org.moire.ultrasonic.domain.Identifiable
 import org.moire.ultrasonic.domain.MusicDirectory
@@ -43,6 +43,7 @@ import org.moire.ultrasonic.domain.Track
 import org.moire.ultrasonic.fragment.FragmentTitle.setTitle
 import org.moire.ultrasonic.model.TrackCollectionModel
 import org.moire.ultrasonic.service.PlaybackQueueActions
+import org.moire.ultrasonic.service.PlaybackRepository
 import org.moire.ultrasonic.service.QueueInsertionMode
 import org.moire.ultrasonic.service.UltrasonicBus
 import org.moire.ultrasonic.subsonic.ShareHandler
@@ -88,6 +89,11 @@ open class TrackCollectionFragment(initialOrder: SortOrder? = null) :
 
     internal val playbackQueue: PlaybackQueueActions by inject()
     private val shareHandler: ShareHandler by inject()
+    private val playback: PlaybackRepository by inject()
+    private val popupMenuFactory: PopupMenuFactory by inject()
+    internal val contextMenuUtil: ContextMenuUtil by inject()
+    private val downloadUtil: DownloadUtil by inject()
+    private val videoPlayer: VideoPlayer by inject()
 
     override val listModel: TrackCollectionModel by viewModel()
 
@@ -106,6 +112,7 @@ open class TrackCollectionFragment(initialOrder: SortOrder? = null) :
         sortOrderName?.let { sortOrder = SortOrder.valueOf(it) }
     }
 
+    @Suppress("LongMethod")
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
@@ -140,7 +147,8 @@ open class TrackCollectionFragment(initialOrder: SortOrder? = null) :
 
         viewAdapter.register(
             HeaderViewBinder(
-                context = requireContext()
+                context = requireContext(),
+                imageLoaderProvider = imageLoaderProvider
             )
         )
 
@@ -151,8 +159,11 @@ open class TrackCollectionFragment(initialOrder: SortOrder? = null) :
                 checkable = true,
                 draggable = false,
                 lifecycleOwner = viewLifecycleOwner,
+                popupMenuFactory = popupMenuFactory,
+                playback = playback,
+                activeServerProvider = activeServerProvider,
                 createContextMenu = { view, _ ->
-                    Utils.createPopupMenu(view, R.menu.context_menu_track_collection)
+                    popupMenuFactory.createPopupMenu(view, R.menu.context_menu_track_collection)
                 }
             )
         )
@@ -161,7 +172,8 @@ open class TrackCollectionFragment(initialOrder: SortOrder? = null) :
             AlbumRowDelegate(
                 { entry -> onItemClick(entry) },
                 { menuItem, entry -> onContextMenuItemSelected(menuItem, entry) },
-                imageLoaderProvider = imageLoaderProvider
+                imageLoaderProvider = imageLoaderProvider,
+                popupMenuFactory = popupMenuFactory
             )
         )
 
@@ -347,7 +359,7 @@ open class TrackCollectionFragment(initialOrder: SortOrder? = null) :
 
         // Need a valid id to recurse sub directories stuff
         if (hasSubFolders && navArgs.id != null) {
-            ContextMenuUtil.playTracksAndToast(
+            contextMenuUtil.playTracksAndToast(
                 fragment = this,
                 insertionMode = insertionMode,
                 id = navArgs.id!!,
@@ -367,7 +379,7 @@ open class TrackCollectionFragment(initialOrder: SortOrder? = null) :
         }
     }
     private fun unpinSelectedTracks() {
-        DownloadUtil.justDownload(
+        downloadUtil.justDownload(
             action = DownloadAction.UNPIN,
             fragment = this,
             tracks = getSelectedTracks()
@@ -375,7 +387,7 @@ open class TrackCollectionFragment(initialOrder: SortOrder? = null) :
     }
 
     private fun downloadSelectedOrAllTracks(save: Boolean) {
-        DownloadUtil.justDownload(
+        downloadUtil.justDownload(
             action = if (save) DownloadAction.PIN else DownloadAction.DOWNLOAD,
             fragment = this,
             tracks = getSelectedOrAllTracks()
@@ -383,7 +395,7 @@ open class TrackCollectionFragment(initialOrder: SortOrder? = null) :
     }
 
     private fun playSelectedOrAllTracks(insertionMode: QueueInsertionMode) {
-        ContextMenuUtil.playTracksAndToast(
+        contextMenuUtil.playTracksAndToast(
             fragment = this,
             insertionMode = insertionMode,
             tracks = getSelectedOrAllTracks()
@@ -391,7 +403,7 @@ open class TrackCollectionFragment(initialOrder: SortOrder? = null) :
     }
 
     private fun deleteSelectedTracks() {
-        DownloadUtil.justDownload(
+        downloadUtil.justDownload(
             action = DownloadAction.DELETE,
             fragment = this,
             tracks = getSelectedTracks()
@@ -612,7 +624,7 @@ open class TrackCollectionFragment(initialOrder: SortOrder? = null) :
 
         val tracks = getClickedSong(item)
 
-        return ContextMenuUtil.handleContextMenuTracks(
+        return contextMenuUtil.handleContextMenuTracks(
             menuItem = menuItem,
             tracks = tracks,
             fragment = this
@@ -660,7 +672,7 @@ open class TrackCollectionFragment(initialOrder: SortOrder? = null) :
             }
 
             item is Track && item.isVideo -> {
-                VideoPlayer.playVideo(requireContext(), item)
+                videoPlayer.playVideo(requireContext(), item)
             }
 
             else -> {

@@ -12,9 +12,11 @@ import android.view.MenuItem
 import android.view.View
 import androidx.lifecycle.LiveData
 import androidx.navigation.fragment.findNavController
+import org.koin.android.ext.android.inject
 import org.koin.androidx.viewmodel.ext.android.viewModel
 import org.moire.ultrasonic.NavigationGraphDirections
 import org.moire.ultrasonic.R
+import org.moire.ultrasonic.adapters.PopupMenuFactory
 import org.moire.ultrasonic.adapters.TextRowBinder
 import org.moire.ultrasonic.domain.Genre
 import org.moire.ultrasonic.fragment.FragmentTitle.setTitle
@@ -25,6 +27,8 @@ import org.moire.ultrasonic.util.Settings.maxSongs
  * Displays the available genres in the media library
  */
 class SelectGenreFragment : MultiListFragment<Genre>() {
+
+    private val popupMenuFactory: PopupMenuFactory by inject()
 
     /**
      * The ViewModel to use to get the data
@@ -53,7 +57,8 @@ class SelectGenreFragment : MultiListFragment<Genre>() {
             TextRowBinder(
                 textResolver = { it.name },
                 onItemClick = { onItemClick(it) },
-                onContextMenuItemClick = { _, _ -> false }
+                onContextMenuItemClick = { _, _ -> false },
+                popupMenuFactory = popupMenuFactory
             )
         )
     }

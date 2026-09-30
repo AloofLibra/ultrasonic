@@ -26,7 +26,6 @@ import kotlin.collections.hashMapOf
 import kotlin.collections.set
 import kotlinx.coroutines.launch
 import org.koin.androidx.scope.ScopeFragment
-import org.koin.core.component.KoinScopeComponent
 import org.moire.ultrasonic.NavigationGraphDirections
 import org.moire.ultrasonic.R
 import org.moire.ultrasonic.api.subsonic.models.AlbumListType
@@ -39,9 +38,7 @@ import org.moire.ultrasonic.view.SortOrder
 import org.moire.ultrasonic.view.ViewCapabilities
 import timber.log.Timber
 
-class MainFragment :
-    ScopeFragment(),
-    KoinScopeComponent {
+class MainFragment : ScopeFragment() {
 
     private var filterButtonBar: FilterButtonBar? = null
     private var layoutType: LayoutType = LayoutType.COVER

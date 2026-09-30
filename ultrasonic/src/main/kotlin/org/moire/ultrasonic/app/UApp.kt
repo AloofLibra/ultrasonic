@@ -13,10 +13,11 @@ import coil3.ImageLoader
 import coil3.SingletonImageLoader
 import coil3.memory.MemoryCache
 import coil3.request.crossfade
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import org.koin.android.ext.koin.androidContext
+import org.koin.core.component.KoinComponent
+import org.koin.core.component.get
 import org.koin.core.context.startKoin
 import org.koin.core.context.stopKoin
 import org.moire.ultrasonic.BuildConfig
@@ -31,6 +32,7 @@ import org.moire.ultrasonic.imageloader.CoverArtFetcher
 import org.moire.ultrasonic.imageloader.CoverArtKeyer
 import org.moire.ultrasonic.log.FileLoggerTree
 import org.moire.ultrasonic.log.TimberKoinLogger
+import org.moire.ultrasonic.util.CoroutinePatterns
 import org.moire.ultrasonic.util.FileUtil
 import org.moire.ultrasonic.util.Settings
 import org.moire.ultrasonic.util.Storage
@@ -44,9 +46,10 @@ import timber.log.Timber.DebugTree
 
 class UApp :
     Application(),
-    SingletonImageLoader.Factory {
+    SingletonImageLoader.Factory,
+    KoinComponent {
 
-    private var ioScope = CoroutineScope(Dispatchers.IO)
+    private var ioScope = CoroutinePatterns.loggingScope(Dispatchers.IO)
 
     init {
         instance = this
@@ -61,7 +64,6 @@ class UApp :
     var setupDialogDisplayed = false
 
     override fun onCreate() {
-        initiated = true
         super.onCreate()
 
         if (BuildConfig.DEBUG) {
@@ -69,6 +71,11 @@ class UApp :
         }
 
         Timber.d("onCreate called")
+
+        // This flag flips once per install and NavigationActivity reads it while creating
+        // its UI, which can happen before the background initialization below completes.
+        // Reading it only on the main thread avoids serving a stale "false" on first run.
+        isFirstRun = Util.isFirstRun()
 
         // In general we should not access the settings from the main thread to avoid blocking...
         ioScope.launch {
@@ -79,7 +86,6 @@ class UApp :
             // Populate externalFilesDir early
             FileUtil.cachedUltrasonicDirectory = FileUtil.ultrasonicDirectory
             Storage.mediaRoot.value
-            isFirstRun = Util.isFirstRun()
         }
 
         startKoin()
@@ -87,9 +93,11 @@ class UApp :
 
     override fun newImageLoader(context: Context): ImageLoader = ImageLoader.Builder(context)
         .components {
-            add(CoverArtFetcher.Factory())
+            // The client is resolved lazily when a fetcher is created: the SubsonicAPIClient
+            // is regenerated whenever the active server changes.
+            add(CoverArtFetcher.Factory { get() })
             add(CoverArtKeyer())
-            add(AvatarFetcher.Factory())
+            add(AvatarFetcher.Factory { get() })
             add(AvatarKeyer())
         }
         .memoryCache(
@@ -113,6 +121,8 @@ class UApp :
     }
 
     internal fun startKoin() {
+        // "Koin is ready" is owned by startKoin alone; NavigationActivity relies on this
+        // flag to re-start Koin if the Application was recreated without a completed onCreate.
         initiated = true
         startKoin {
             // Sometimes Koin breaks when Kotlin version is upgraded,
@@ -142,7 +152,9 @@ class UApp :
     companion object {
         var instance: UApp? = null
 
-        fun applicationContext(): Context = instance!!.applicationContext
+        fun applicationContext(): Context = requireNotNull(instance) {
+            "UApp.instance accessed before Application.onCreate"
+        }.applicationContext
     }
 }
 

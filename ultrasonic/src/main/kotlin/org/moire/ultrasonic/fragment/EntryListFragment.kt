@@ -14,23 +14,23 @@ import androidx.core.view.isVisible
 import androidx.lifecycle.lifecycleScope
 import androidx.navigation.fragment.findNavController
 import kotlinx.coroutines.launch
-import org.koin.core.component.KoinScopeComponent
+import org.koin.android.ext.android.inject
 import org.moire.ultrasonic.adapters.FolderSelectorBinder
 import org.moire.ultrasonic.data.ActiveServerProvider
 import org.moire.ultrasonic.domain.Artist
 import org.moire.ultrasonic.domain.GenericEntry
 import org.moire.ultrasonic.domain.Identifiable
 import org.moire.ultrasonic.service.UltrasonicBus
-import org.moire.ultrasonic.util.ContextMenuUtil.handleContextMenu
+import org.moire.ultrasonic.util.ContextMenuUtil
 
 /**
  * An extension of the MultiListFragment, with a few helper functions geared
  * towards the display of MusicDirectory.Entries.
  * @param T: The type of data which will be used (must extend GenericEntry)
  */
-abstract class EntryListFragment<T : GenericEntry> :
-    MultiListFragment<T>(),
-    KoinScopeComponent {
+abstract class EntryListFragment<T : GenericEntry> : MultiListFragment<T>() {
+    internal val contextMenuUtil: ContextMenuUtil by inject()
+
     /**
      * Whether to show the folder selector
      */
@@ -41,7 +41,7 @@ abstract class EntryListFragment<T : GenericEntry> :
     override fun onContextMenuItemSelected(menuItem: MenuItem, item: T): Boolean {
         val isArtist = (item is Artist)
 
-        return handleContextMenu(menuItem, item, isArtist, this)
+        return contextMenuUtil.handleContextMenu(menuItem, item, isArtist, this)
     }
 
     override fun onItemClick(item: T) {

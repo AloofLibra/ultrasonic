@@ -16,8 +16,6 @@ import kotlinx.coroutines.flow.asFlow
 import kotlinx.coroutines.flow.flatMapMerge
 import kotlinx.coroutines.flow.flow
 import okhttp3.OkHttpClient
-import org.koin.core.component.KoinComponent
-import org.koin.core.component.inject
 import org.moire.ultrasonic.BuildConfig
 import org.moire.ultrasonic.api.subsonic.SubsonicAPIClient
 import org.moire.ultrasonic.api.subsonic.SubsonicAPIDefinition
@@ -26,18 +24,13 @@ import org.moire.ultrasonic.api.subsonic.SubsonicClientConfiguration
 import org.moire.ultrasonic.api.subsonic.SubsonicRESTException
 import org.moire.ultrasonic.api.subsonic.allowSelfSignedCertificates
 import org.moire.ultrasonic.api.subsonic.response.SubsonicResponse
-import org.moire.ultrasonic.data.ActiveServerProvider
 import org.moire.ultrasonic.data.ServerSetting
 import org.moire.ultrasonic.util.Constants
 import retrofit2.HttpException
 import timber.log.Timber
 
 @Suppress("MagicNumber")
-class EditServerModel(val app: Application) :
-    AndroidViewModel(app),
-    KoinComponent {
-
-    val activeServerProvider: ActiveServerProvider by inject()
+class EditServerModel(val app: Application) : AndroidViewModel(app) {
 
     private suspend fun serverFunctionAvailable(
         type: ServerFeature,

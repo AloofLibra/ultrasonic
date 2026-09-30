@@ -22,8 +22,6 @@ import java.io.File
 import java.io.IOException
 import okio.buffer
 import okio.source
-import org.koin.core.component.KoinComponent
-import org.koin.core.component.inject
 import org.moire.ultrasonic.api.subsonic.SubsonicAPIClient
 import org.moire.ultrasonic.util.FileUtil
 import org.moire.ultrasonic.util.FileUtil.SUFFIX_LARGE
@@ -37,11 +35,11 @@ class CoverArtKeyer : Keyer<CoverArtRequest> {
     override fun key(data: CoverArtRequest, options: Options): String? = data.cacheKey
 }
 
-class CoverArtFetcher(private val coverArtRequest: CoverArtRequest, private val options: Options) :
-    Fetcher,
-    KoinComponent {
-    private val client: SubsonicAPIClient by inject()
-
+class CoverArtFetcher(
+    private val coverArtRequest: CoverArtRequest,
+    private val options: Options,
+    private val client: SubsonicAPIClient
+) : Fetcher {
     override suspend fun fetch(): FetchResult {
         // Check the cache before sending out a network request
         val result = getCachedImage()
@@ -128,11 +126,16 @@ class CoverArtFetcher(private val coverArtRequest: CoverArtRequest, private val 
         return bitmap1
     }
 
-    class Factory : Fetcher.Factory<CoverArtRequest> {
+    /**
+     * The client is resolved lazily through [clientProvider] at request time, because the
+     * SubsonicAPIClient is regenerated whenever the active server changes.
+     */
+    class Factory(private val clientProvider: () -> SubsonicAPIClient) :
+        Fetcher.Factory<CoverArtRequest> {
         override fun create(
             data: CoverArtRequest,
             options: Options,
             imageLoader: coil3.ImageLoader
-        ): Fetcher = CoverArtFetcher(data, options)
+        ): Fetcher = CoverArtFetcher(data, options, clientProvider())
     }
 }

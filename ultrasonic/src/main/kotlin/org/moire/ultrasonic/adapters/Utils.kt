@@ -3,17 +3,16 @@ package org.moire.ultrasonic.adapters
 import android.view.MenuInflater
 import android.view.View
 import android.widget.PopupMenu
-import org.koin.core.component.KoinComponent
-import org.koin.core.component.inject
 import org.moire.ultrasonic.R
 import org.moire.ultrasonic.data.ActiveServerProvider
 import org.moire.ultrasonic.domain.Identifiable
 
-object Utils : KoinComponent {
+/**
+ * Creates the context menus shown on long-press in the list views. Hides the
+ * download and share actions while the app is in offline mode.
+ */
+class PopupMenuFactory(private val activeServerProvider: ActiveServerProvider) {
 
-    private val activeServerProvider: ActiveServerProvider by inject()
-
-    @JvmStatic
     fun createPopupMenu(view: View, layout: Int = R.menu.context_menu_artist): PopupMenu {
         val popup = PopupMenu(view.context, view)
         val inflater: MenuInflater = popup.menuInflater
@@ -31,8 +30,8 @@ object Utils : KoinComponent {
         popup.show()
         return popup
     }
+}
 
-    interface SectionedBinder {
-        fun getSectionName(item: Identifiable): String
-    }
+interface SectionedBinder {
+    fun getSectionName(item: Identifiable): String
 }

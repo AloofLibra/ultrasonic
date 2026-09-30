@@ -13,13 +13,19 @@ import android.view.MenuItem
 import android.view.View
 import androidx.core.view.isVisible
 import androidx.lifecycle.LiveData
+import org.koin.android.ext.android.inject
 import org.koin.androidx.viewmodel.ext.android.viewModel
 import org.moire.ultrasonic.R
+import org.moire.ultrasonic.adapters.PopupMenuFactory
 import org.moire.ultrasonic.adapters.TrackViewBinder
 import org.moire.ultrasonic.app.UApp
+import org.moire.ultrasonic.data.ActiveServerProvider
 import org.moire.ultrasonic.domain.Track
 import org.moire.ultrasonic.model.GenericListModel
 import org.moire.ultrasonic.service.DownloadService
+import org.moire.ultrasonic.service.MusicServiceFactory
+import org.moire.ultrasonic.service.PlaybackRepository
+import org.moire.ultrasonic.util.CommunicationError
 import org.moire.ultrasonic.util.Util
 
 /**
@@ -32,6 +38,9 @@ import org.moire.ultrasonic.util.Util
  * TODO: Add code to enable manipulation of the download list
  */
 class DownloadsFragment : MultiListFragment<Track>() {
+
+    private val playback: PlaybackRepository by inject()
+    private val popupMenuFactory: PopupMenuFactory by inject()
 
     /**
      * The ViewModel to use to get the data
@@ -57,7 +66,10 @@ class DownloadsFragment : MultiListFragment<Track>() {
                 { _, _ -> true },
                 checkable = false,
                 draggable = false,
-                lifecycleOwner = viewLifecycleOwner
+                lifecycleOwner = viewLifecycleOwner,
+                popupMenuFactory = popupMenuFactory,
+                playback = playback,
+                activeServerProvider = activeServerProvider
             )
         )
 
@@ -79,6 +91,11 @@ class DownloadsFragment : MultiListFragment<Track>() {
     }
 }
 
-class DownloadListModel(application: Application) : GenericListModel(application) {
+class DownloadListModel(
+    application: Application,
+    activeServerProvider: ActiveServerProvider,
+    musicServiceFactory: MusicServiceFactory,
+    communicationError: CommunicationError
+) : GenericListModel(application, activeServerProvider, musicServiceFactory, communicationError) {
     fun getList(): LiveData<List<Track>> = DownloadService.observableDownloads
 }

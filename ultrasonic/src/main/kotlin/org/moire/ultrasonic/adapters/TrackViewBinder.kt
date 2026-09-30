@@ -9,8 +9,6 @@ import android.view.ViewGroup
 import android.widget.PopupMenu
 import androidx.lifecycle.LifecycleOwner
 import com.drakeet.multitype.ItemViewBinder
-import org.koin.core.component.KoinComponent
-import org.koin.core.component.inject
 import org.moire.ultrasonic.R
 import org.moire.ultrasonic.data.ActiveServerProvider
 import org.moire.ultrasonic.domain.Identifiable
@@ -24,22 +22,19 @@ class TrackViewBinder(
     val checkable: Boolean,
     val draggable: Boolean,
     val lifecycleOwner: LifecycleOwner,
+    val popupMenuFactory: PopupMenuFactory,
+    val playback: PlaybackRepository,
+    val activeServerProvider: ActiveServerProvider,
     val showPlayingInPlayOrder: Boolean = false,
     val createContextMenu: (View, Track) -> PopupMenu = { view, _ ->
-        Utils.createPopupMenu(
+        popupMenuFactory.createPopupMenu(
             view,
             R.menu.context_menu_track
         )
     }
-) : ItemViewBinder<Identifiable, TrackViewHolder>(),
-    KoinComponent {
+) : ItemViewBinder<Identifiable, TrackViewHolder>() {
 
     var startDrag: ((TrackViewHolder) -> Unit)? = null
-
-    // Resolved once per binder (which lives as long as the fragment) instead of
-    // once per recycled ViewHolder.
-    private val playback: PlaybackRepository by inject()
-    private val activeServerProvider: ActiveServerProvider by inject()
 
     // Set our layout files
     val layout = R.layout.list_item_track

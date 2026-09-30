@@ -36,6 +36,7 @@ import org.moire.ultrasonic.service.DownloadState
 import org.moire.ultrasonic.service.PlaybackRepository
 import org.moire.ultrasonic.service.PlaybackSnapshot
 import org.moire.ultrasonic.service.UltrasonicBus
+import org.moire.ultrasonic.util.CoroutinePatterns
 import org.moire.ultrasonic.util.Settings
 import org.moire.ultrasonic.util.Util
 import org.moire.ultrasonic.util.Util.themeColor
@@ -55,7 +56,7 @@ class TrackViewHolder(
 
     // Each recycled ViewHolder gets a fresh scope; the previous one is cancelled in
     // dispose() instead of leaking idle scopes forever.
-    private var scope: CoroutineScope = CoroutineScope(Dispatchers.IO)
+    private var scope: CoroutineScope = CoroutinePatterns.loggingScope(Dispatchers.IO)
 
     companion object {
         val COLOR_HIGHLIGHT = com.google.android.material.R.attr.colorSecondaryContainer
@@ -177,7 +178,7 @@ class TrackViewHolder(
         ratingSubscription?.cancel()
         playbackSubscription?.cancel()
         scope.cancel()
-        scope = CoroutineScope(Dispatchers.IO)
+        scope = CoroutinePatterns.loggingScope(Dispatchers.IO)
     }
 
     private val playingIcon by lazy {

@@ -43,8 +43,6 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.guava.await
 import kotlinx.coroutines.guava.future
 import kotlinx.coroutines.launch
-import org.koin.core.component.KoinComponent
-import org.koin.core.component.inject
 import org.moire.ultrasonic.R
 import org.moire.ultrasonic.api.subsonic.models.AlbumListType
 import org.moire.ultrasonic.app.UApp
@@ -103,21 +101,19 @@ const val PLAY_COMMAND = "play "
 /**
  * MediaBrowserService implementation for e.g. Android Auto
  */
-@Suppress("TooManyFunctions", "LargeClass", "UnusedPrivateMember")
+@Suppress("TooManyFunctions", "LargeClass", "UnusedPrivateMember", "LongParameterList")
 @OptIn(UnstableApi::class)
 class MediaLibrarySessionCallback(
+    private val activeServerProvider: ActiveServerProvider,
+    private val musicServiceFactory: MusicServiceFactory,
+    private val ratingManager: RatingManager,
     private val moveInPlayOrder: (from: Int, to: Int) -> Unit,
     private val shuffleFromStart: () -> Unit,
     private val setBackend: (PlaybackBackend) -> Unit,
     private val shutdown: () -> Unit,
     private val playbackResumption: () ->
     ListenableFuture<MediaSession.MediaItemsWithStartPosition>
-) : MediaLibraryService.MediaLibrarySession.Callback,
-    KoinComponent {
-
-    private val activeServerProvider: ActiveServerProvider by inject()
-    private val musicServiceFactory: MusicServiceFactory by inject()
-    private val ratingManager: RatingManager by inject()
+) : MediaLibraryService.MediaLibrarySession.Callback {
 
     private val serviceJob = SupervisorJob()
     private val serviceScope = CoroutineScope(Dispatchers.IO + serviceJob)

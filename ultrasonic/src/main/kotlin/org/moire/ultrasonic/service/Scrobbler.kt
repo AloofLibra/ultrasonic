@@ -12,6 +12,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import org.moire.ultrasonic.data.ActiveServerProvider
 import org.moire.ultrasonic.domain.Track
+import org.moire.ultrasonic.util.CoroutinePatterns
 import timber.log.Timber
 
 /**
@@ -20,7 +21,7 @@ import timber.log.Timber
 class Scrobbler(
     private val activeServerProvider: ActiveServerProvider,
     private val musicServiceFactory: MusicServiceFactory
-) : CoroutineScope by CoroutineScope(Dispatchers.IO) {
+) : CoroutineScope by CoroutinePatterns.loggingScope(Dispatchers.IO) {
     private var lastSubmission: String? = null
     private var lastNowPlaying: String? = null
     fun scrobble(song: Track?, submission: Boolean) {

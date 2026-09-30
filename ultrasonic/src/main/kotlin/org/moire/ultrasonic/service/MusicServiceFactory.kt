@@ -18,10 +18,7 @@
  */
 package org.moire.ultrasonic.service
 
-import org.koin.core.component.KoinComponent
-import org.koin.core.component.get
-import org.koin.core.context.loadKoinModules
-import org.koin.core.context.unloadKoinModules
+import org.koin.core.Koin
 import org.koin.core.qualifier.named
 import org.moire.ultrasonic.data.ActiveServerProvider
 import org.moire.ultrasonic.data.LibraryAccessState
@@ -44,8 +41,13 @@ import timber.log.Timber
  * external reset call, [getMusicService] checks for itself whether the module is still
  * valid for the current state, and regenerates it if needed.
  */
-class MusicServiceFactory(private val activeServerProvider: ActiveServerProvider) :
-    KoinComponent {
+class MusicServiceFactory(
+    private val activeServerProvider: ActiveServerProvider,
+    // The Koin instance is injected instead of using the KoinComponent service locator,
+    // because this factory is the one component that must resolve from a Koin module
+    // that is regenerated at runtime (see below).
+    private val koin: Koin
+) {
 
     // Identifies the access state the module was last loaded for. Only the transition
     // dimensions are compared: server property edits (invalidateCache) intentionally do
@@ -66,9 +68,9 @@ class MusicServiceFactory(private val activeServerProvider: ActiveServerProvider
     fun getMusicService(): MusicService {
         ensureMusicServiceUpToDate()
         return if (activeServerProvider.isOffline()) {
-            get(named(OFFLINE_MUSIC_SERVICE))
+            koin.get(named(OFFLINE_MUSIC_SERVICE))
         } else {
-            get(named(ONLINE_MUSIC_SERVICE))
+            koin.get(named(ONLINE_MUSIC_SERVICE))
         }
     }
 
@@ -80,8 +82,8 @@ class MusicServiceFactory(private val activeServerProvider: ActiveServerProvider
     @Synchronized
     fun resetMusicService() {
         Timber.i("Regenerating Koin Music Service Module")
-        unloadKoinModules(musicServiceModule)
-        loadKoinModules(musicServiceModule)
+        koin.unloadModules(listOf(musicServiceModule))
+        koin.loadModules(listOf(musicServiceModule))
         loadedStateKey = accessStateKey
     }
 

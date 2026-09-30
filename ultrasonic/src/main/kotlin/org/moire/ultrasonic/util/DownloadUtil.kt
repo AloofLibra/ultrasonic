@@ -11,8 +11,6 @@ import androidx.fragment.app.Fragment
 import java.util.LinkedList
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import org.koin.core.component.KoinComponent
-import org.koin.core.component.inject
 import org.moire.ultrasonic.R
 import org.moire.ultrasonic.data.ActiveServerProvider
 import org.moire.ultrasonic.domain.MusicDirectory
@@ -24,11 +22,11 @@ import org.moire.ultrasonic.service.MusicServiceFactory
  * Retrieves a list of songs and adds them to the now playing list
  */
 @Suppress("LongParameterList")
-object DownloadUtil : KoinComponent {
-
-    private val activeServerProvider: ActiveServerProvider by inject()
-    private val cacheCleaner: CacheCleaner by inject()
-    private val musicServiceFactory: MusicServiceFactory by inject()
+class DownloadUtil(
+    private val activeServerProvider: ActiveServerProvider,
+    private val cacheCleaner: CacheCleaner,
+    private val musicServiceFactory: MusicServiceFactory
+) {
 
     fun justDownload(
         action: DownloadAction,

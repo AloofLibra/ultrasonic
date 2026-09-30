@@ -12,10 +12,12 @@ import android.view.View
 import androidx.lifecycle.LiveData
 import androidx.navigation.fragment.findNavController
 import androidx.navigation.fragment.navArgs
+import org.koin.android.ext.android.inject
 import org.koin.androidx.viewmodel.ext.android.viewModel
 import org.moire.ultrasonic.NavigationGraphDirections
 import org.moire.ultrasonic.R
 import org.moire.ultrasonic.adapters.ArtistRowBinder
+import org.moire.ultrasonic.adapters.PopupMenuFactory
 import org.moire.ultrasonic.api.subsonic.models.AlbumListType
 import org.moire.ultrasonic.domain.ArtistOrIndex
 import org.moire.ultrasonic.domain.Index
@@ -25,6 +27,8 @@ import org.moire.ultrasonic.model.ArtistListModel
  * Displays the list of Artists or Indexes (folders) from the media library
  */
 class ArtistListFragment : EntryListFragment<ArtistOrIndex>() {
+
+    private val popupMenuFactory: PopupMenuFactory by inject()
 
     /**
      * The ViewModel to use to get the data
@@ -53,7 +57,8 @@ class ArtistListFragment : EntryListFragment<ArtistOrIndex>() {
                 { entry -> onItemClick(entry) },
                 { menuItem, entry -> onContextMenuItemSelected(menuItem, entry) },
                 imageLoaderProvider = imageLoaderProvider,
-                activeServerProvider = activeServerProvider
+                activeServerProvider = activeServerProvider,
+                popupMenuFactory = popupMenuFactory
             )
         )
     }

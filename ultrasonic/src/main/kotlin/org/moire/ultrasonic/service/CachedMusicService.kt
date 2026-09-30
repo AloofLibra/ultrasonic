@@ -9,8 +9,6 @@ package org.moire.ultrasonic.service
 import java.io.InputStream
 import java.util.concurrent.TimeUnit
 import kotlin.Pair
-import org.koin.core.component.KoinComponent
-import org.koin.core.component.inject
 import org.moire.ultrasonic.api.subsonic.models.AlbumListType
 import org.moire.ultrasonic.data.ActiveServerProvider
 import org.moire.ultrasonic.data.MetaDatabase
@@ -38,10 +36,10 @@ import org.moire.ultrasonic.util.TimeLimitedCache
 import org.moire.ultrasonic.util.Util
 
 @Suppress("TooManyFunctions")
-class CachedMusicService(private val musicService: MusicService) :
-    MusicService,
-    KoinComponent {
-    private val activeServerProvider: ActiveServerProvider by inject()
+class CachedMusicService(
+    private val musicService: MusicService,
+    private val activeServerProvider: ActiveServerProvider
+) : MusicService {
     private var metaDatabase: MetaDatabase = activeServerProvider.getActiveMetaDatabase()
 
     // Old style TimeLimitedCache

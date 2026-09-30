@@ -17,8 +17,6 @@ import java.security.cert.CertificateException
 import javax.net.ssl.SSLException
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CoroutineExceptionHandler
-import org.koin.core.component.KoinComponent
-import org.koin.core.component.inject
 import org.moire.ultrasonic.R
 import org.moire.ultrasonic.api.subsonic.ApiNotSupportedException
 import org.moire.ultrasonic.api.subsonic.SubsonicRESTException
@@ -31,8 +29,7 @@ import timber.log.Timber
  * Contains helper functions to handle the exceptions
  * thrown during the communication with a Subsonic server
  */
-object CommunicationError : KoinComponent {
-    private val activeServerProvider: ActiveServerProvider by inject()
+class CommunicationError(private val activeServerProvider: ActiveServerProvider) {
 
     fun getHandler(
         context: Context?,
@@ -52,7 +49,6 @@ object CommunicationError : KoinComponent {
      * @param showToast if true, the message is shown in a Toast; otherwise in an ErrorDialog
      * @param messagePrefix optional operation-specific prefix, e.g. "Failed to delete playlist"
      */
-    @JvmStatic
     @JvmOverloads
     fun handleError(
         error: Throwable,
@@ -88,7 +84,6 @@ object CommunicationError : KoinComponent {
         }
     }
 
-    @JvmStatic
     @Suppress("ReturnCount")
     fun getErrorMessage(error: Throwable): String {
         val context = UApp.applicationContext()

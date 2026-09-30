@@ -12,9 +12,11 @@ import android.view.MenuItem
 import android.view.View
 import androidx.lifecycle.LiveData
 import androidx.navigation.fragment.findNavController
+import org.koin.android.ext.android.inject
 import org.koin.androidx.viewmodel.ext.android.viewModel
 import org.moire.ultrasonic.NavigationGraphDirections
 import org.moire.ultrasonic.R
+import org.moire.ultrasonic.adapters.PopupMenuFactory
 import org.moire.ultrasonic.adapters.TextRowBinder
 import org.moire.ultrasonic.domain.PodcastsChannel
 import org.moire.ultrasonic.fragment.FragmentTitle.setTitle
@@ -24,6 +26,8 @@ import org.moire.ultrasonic.model.PodcastListModel
  * Displays the podcasts available on the server
  */
 class PodcastFragment : MultiListFragment<PodcastsChannel>() {
+
+    private val popupMenuFactory: PopupMenuFactory by inject()
 
     /**
      * The ViewModel to use to get the data
@@ -52,7 +56,8 @@ class PodcastFragment : MultiListFragment<PodcastsChannel>() {
             TextRowBinder(
                 textResolver = { it.title },
                 onItemClick = { onItemClick(it) },
-                onContextMenuItemClick = { _, _ -> false }
+                onContextMenuItemClick = { _, _ -> false },
+                popupMenuFactory = popupMenuFactory
             )
         )
     }

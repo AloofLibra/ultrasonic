@@ -12,8 +12,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
-import org.koin.core.component.KoinComponent
-import org.koin.core.component.inject
 import org.moire.ultrasonic.util.Constants
 import org.moire.ultrasonic.util.FileUtil
 import timber.log.Timber
@@ -47,9 +45,7 @@ internal class PendingPlaybackStateLoads {
  *
  * TODO: Should use: MediaItemsWithStartPosition
  */
-class PlaybackStateSerializer : KoinComponent {
-
-    private val context by inject<Context>()
+class PlaybackStateSerializer(private val context: Context) {
 
     private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val mainScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)

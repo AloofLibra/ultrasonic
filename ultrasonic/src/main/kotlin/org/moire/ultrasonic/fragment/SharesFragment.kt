@@ -29,10 +29,11 @@ import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.koin.android.ext.android.inject
 import org.koin.androidx.viewmodel.ext.android.viewModel
-import org.koin.core.component.KoinScopeComponent
 import org.moire.ultrasonic.NavigationGraphDirections
 import org.moire.ultrasonic.R
+import org.moire.ultrasonic.adapters.PopupMenuFactory
 import org.moire.ultrasonic.adapters.ShareRowBinder
 import org.moire.ultrasonic.domain.Share
 import org.moire.ultrasonic.fragment.FragmentTitle.setTitle
@@ -50,14 +51,16 @@ import org.moire.ultrasonic.util.toastingExceptionHandler
 /**
  * Displays the shares in the media library
  */
-class SharesFragment :
-    MultiListFragment<Share>(),
-    KoinScopeComponent {
+class SharesFragment : MultiListFragment<Share>() {
 
     /**
      * The ViewModel to use to get the data
      */
     override val listModel: ShareListModel by viewModel()
+
+    private val popupMenuFactory: PopupMenuFactory by inject()
+    private val contextMenuUtil: ContextMenuUtil by inject()
+    private val downloadUtil: DownloadUtil by inject()
 
     /**
      * The list is cached locally, no need to refresh it on creation
@@ -81,7 +84,8 @@ class SharesFragment :
                 onItemClick = { onItemClick(it) },
                 onContextMenuItemClick = { menuItem, item ->
                     onContextMenuItemSelected(menuItem, item)
-                }
+                },
+                popupMenuFactory = popupMenuFactory
             )
         )
     }
@@ -104,7 +108,7 @@ class SharesFragment :
 
             R.id.share_menu_play_now,
             R.id.share_menu_play_shuffled -> {
-                ContextMenuUtil.playTracksAndToast(
+                contextMenuUtil.playTracksAndToast(
                     this,
                     insertionMode = QueueInsertionMode.CLEAR,
                     id = item.id,
@@ -137,7 +141,7 @@ class SharesFragment :
             R.id.share_menu_unpin -> DownloadAction.UNPIN
             else -> DownloadAction.DOWNLOAD
         }
-        DownloadUtil.justDownload(
+        downloadUtil.justDownload(
             action = action,
             fragment = this,
             id = share.id,

@@ -11,7 +11,6 @@ import android.widget.TextView
 import androidx.recyclerview.widget.RecyclerView
 import com.drakeet.multitype.ItemViewBinder
 import java.lang.ref.WeakReference
-import org.koin.core.component.KoinComponent
 import org.moire.ultrasonic.R
 import org.moire.ultrasonic.domain.Identifiable
 import org.moire.ultrasonic.domain.MusicFolder
@@ -23,8 +22,7 @@ import org.moire.ultrasonic.service.UltrasonicBus
  * select one. The intended usage is to supply a filter to lists of artists, albums, etc
  */
 class FolderSelectorBinder(context: Context) :
-    ItemViewBinder<FolderSelectorBinder.FolderHeader, FolderSelectorBinder.ViewHolder>(),
-    KoinComponent {
+    ItemViewBinder<FolderSelectorBinder.FolderHeader, FolderSelectorBinder.ViewHolder>() {
 
     private val weakContext: WeakReference<Context> = WeakReference(context)
 

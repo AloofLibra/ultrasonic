@@ -75,9 +75,9 @@ import kotlinx.coroutines.withContext
 import org.koin.android.ext.android.inject
 import org.koin.androidx.scope.ScopeFragment
 import org.koin.androidx.viewmodel.ext.android.viewModel
-import org.koin.core.component.KoinScopeComponent
 import org.moire.ultrasonic.R
 import org.moire.ultrasonic.adapters.BaseAdapter
+import org.moire.ultrasonic.adapters.PopupMenuFactory
 import org.moire.ultrasonic.adapters.TrackViewBinder
 import org.moire.ultrasonic.api.subsonic.models.AlbumListType
 import org.moire.ultrasonic.app.UApp
@@ -94,12 +94,14 @@ import org.moire.ultrasonic.model.PlayerViewModel
 import org.moire.ultrasonic.service.MusicServiceFactory
 import org.moire.ultrasonic.service.PlaybackBackend
 import org.moire.ultrasonic.service.PlaybackProgress
+import org.moire.ultrasonic.service.PlaybackRepository
 import org.moire.ultrasonic.service.UltrasonicBus
 import org.moire.ultrasonic.subsonic.ImageLoaderProvider
 import org.moire.ultrasonic.subsonic.NetworkAndStorageChecker
 import org.moire.ultrasonic.subsonic.ShareHandler
 import org.moire.ultrasonic.util.CommunicationError
 import org.moire.ultrasonic.util.ConfirmationDialog
+import org.moire.ultrasonic.util.CoroutinePatterns
 import org.moire.ultrasonic.util.Settings
 import org.moire.ultrasonic.util.Util
 import org.moire.ultrasonic.util.Util.themeColor
@@ -116,8 +118,7 @@ import timber.log.Timber
 class PlayerFragment :
     ScopeFragment(),
     GestureDetector.OnGestureListener,
-    KoinScopeComponent,
-    CoroutineScope by CoroutineScope(Dispatchers.Main) {
+    CoroutineScope by CoroutinePatterns.loggingScope(Dispatchers.Main) {
 
     // Settings
     private var swipeDistance = 0
@@ -136,10 +137,13 @@ class PlayerFragment :
     private val playerViewModel: PlayerViewModel by viewModel()
     private val shareHandler: ShareHandler by inject()
     private val imageLoaderProvider: ImageLoaderProvider by inject()
+    private val playback: PlaybackRepository by inject()
+    private val popupMenuFactory: PopupMenuFactory by inject()
+    private val communicationError: CommunicationError by inject()
     private var currentSong: Track? = null
     private lateinit var viewManager: LinearLayoutManager
     private var progressJob: Job? = null
-    private var ioScope = CoroutineScope(Dispatchers.IO)
+    private var ioScope = CoroutinePatterns.loggingScope(Dispatchers.IO)
     private var pendingPlaylists: List<Playlist> = emptyList()
     private var pendingTrackForPlaylist: Track? = null
 
@@ -439,7 +443,7 @@ class PlayerFragment :
         }
 
         // Query the Jukebox state in an IO Context
-        ioScope.launch(CommunicationError.getHandler(context)) {
+        ioScope.launch(communicationError.getHandler(context)) {
             try {
                 jukeboxAvailable = musicServiceFactory.getMusicService().isJukeboxAvailable()
             } catch (all: Exception) {
@@ -854,7 +858,7 @@ class PlayerFragment :
                 toast(R.string.download_playlist_done)
             } else {
                 Timber.e(it, "Exception has occurred in savePlaylistInBackground")
-                CommunicationError.handleError(
+                communicationError.handleError(
                     it,
                     context,
                     showToast = true,
@@ -904,6 +908,9 @@ class PlayerFragment :
                 checkable = false,
                 draggable = true,
                 lifecycleOwner = viewLifecycleOwner,
+                popupMenuFactory = popupMenuFactory,
+                playback = playback,
+                activeServerProvider = activeServerProvider,
                 showPlayingInPlayOrder = true
             ) { view, track -> onCreateContextMenu(view, track) }.apply {
                 this.startDrag = { holder ->

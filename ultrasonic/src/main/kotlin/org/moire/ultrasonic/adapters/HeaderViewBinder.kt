@@ -11,8 +11,6 @@ import androidx.recyclerview.widget.RecyclerView
 import com.drakeet.multitype.ItemViewBinder
 import java.lang.ref.WeakReference
 import java.util.Random
-import org.koin.core.component.KoinComponent
-import org.koin.core.component.inject
 import org.moire.ultrasonic.R
 import org.moire.ultrasonic.subsonic.ImageLoaderProvider
 import org.moire.ultrasonic.util.Util
@@ -20,13 +18,11 @@ import org.moire.ultrasonic.util.Util
 /**
  * This Binder can bind a list of entries into a Header
  */
-class HeaderViewBinder(context: Context) :
-    ItemViewBinder<AlbumHeader, HeaderViewBinder.ViewHolder>(),
-    KoinComponent {
+class HeaderViewBinder(context: Context, private val imageLoaderProvider: ImageLoaderProvider) :
+    ItemViewBinder<AlbumHeader, HeaderViewBinder.ViewHolder>() {
 
     private val weakContext: WeakReference<Context> = WeakReference(context)
     private val random: Random = Random()
-    private val imageLoaderProvider: ImageLoaderProvider by inject()
 
     // Set our layout files
     val layout = R.layout.list_header_album

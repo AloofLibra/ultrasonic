@@ -58,8 +58,11 @@ import org.moire.ultrasonic.domain.Track
 import org.moire.ultrasonic.imageloader.ArtworkBitmapLoader
 import org.moire.ultrasonic.provider.UltrasonicAppWidgetProvider
 import org.moire.ultrasonic.service.MusicServiceFactory
+import org.moire.ultrasonic.service.RatingManager
 import org.moire.ultrasonic.service.UltrasonicBus
+import org.moire.ultrasonic.subsonic.ImageLoaderProvider
 import org.moire.ultrasonic.util.Constants
+import org.moire.ultrasonic.util.CoroutinePatterns
 import org.moire.ultrasonic.util.Settings
 import org.moire.ultrasonic.util.Storage
 import org.moire.ultrasonic.util.Util
@@ -77,13 +80,15 @@ internal fun isPlaybackConnectivityError(errorCode: Int): Boolean =
 class PlaybackService :
     MediaLibraryService(),
     KoinComponent,
-    CoroutineScope by CoroutineScope(Dispatchers.IO) {
+    CoroutineScope by CoroutinePatterns.loggingScope(Dispatchers.IO) {
     private lateinit var player: Player
     private lateinit var mediaLibrarySession: MediaLibrarySession
     private var equalizer: EqualizerController? = null
     private val activeServerProvider: ActiveServerProvider by inject()
     private val musicServiceFactory: MusicServiceFactory by inject()
     private val playbackStateSerializer: PlaybackStateSerializer by inject()
+    private val ratingManager: RatingManager by inject()
+    private val imageLoaderProvider: ImageLoaderProvider by inject()
 
     private lateinit var librarySessionCallback: MediaLibrarySessionCallback
     private lateinit var playbackStateStore: PlaybackStateStore
@@ -99,12 +104,16 @@ class PlaybackService :
 
     private var isStarted = false
 
+    // The playback backend that is currently attached to the session; null until the
+    // session and player have been initialized. Instance state on purpose: external
+    // consumers observe the backend through the PlaybackRepository snapshot instead.
+    private var actualBackend: PlaybackBackend? = null
+
     override fun onCreate() {
         Timber.i("onCreate called")
         super.onCreate()
         initializeSessionAndPlayer()
         setListener(MediaSessionServiceListener())
-        instance = this
     }
 
     private fun getWakeModeFlag(): Int =
@@ -141,7 +150,6 @@ class PlaybackService :
         isStarted = false
         stopForegroundRemoveNotification()
         stopSelf()
-        instance = null
     }
 
     private val resolver: ResolvingDataSource.Resolver = ResolvingDataSource.Resolver {
@@ -187,6 +195,9 @@ class PlaybackService :
 
         // Create browser interface
         librarySessionCallback = MediaLibrarySessionCallback(
+            activeServerProvider,
+            musicServiceFactory,
+            ratingManager,
             ::moveInPlayOrder,
             { (player as? QueueAwarePlayer)?.shuffleFromStart() },
             ::updateBackendFromController,
@@ -197,7 +208,7 @@ class PlaybackService :
         // This will need to use the AutoCalls
         mediaLibrarySession = MediaLibrarySession.Builder(this, player, librarySessionCallback)
             .setSessionActivity(getPendingIntentForContent())
-            .setBitmapLoader(ArtworkBitmapLoader())
+            .setBitmapLoader(ArtworkBitmapLoader(imageLoaderProvider))
             .build()
 
         // Send custom layout to legacy session.
@@ -670,10 +681,6 @@ class PlaybackService :
     }
 
     companion object {
-        var actualBackend: PlaybackBackend? = null
-
-        var instance: PlaybackService? = null
-
         private const val NOTIFICATION_CHANNEL_ID = "org.moire.ultrasonic.error"
         private const val NOTIFICATION_CHANNEL_NAME = "Ultrasonic error messages"
         const val CUSTOM_COMMAND_TOGGLE_HEART_ON =

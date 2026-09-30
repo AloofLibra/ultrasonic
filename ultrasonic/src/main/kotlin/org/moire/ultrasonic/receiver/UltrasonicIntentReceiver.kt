@@ -21,8 +21,9 @@ import kotlinx.coroutines.launch
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 import org.moire.ultrasonic.data.RatingUpdate
+import org.moire.ultrasonic.service.ControllerConnection
+import org.moire.ultrasonic.service.MediaControllerProvider
 import org.moire.ultrasonic.service.PlaybackRepository
-import org.moire.ultrasonic.service.PlaybackService
 import org.moire.ultrasonic.service.RatingManager
 import org.moire.ultrasonic.util.Constants
 import org.moire.ultrasonic.util.toTrack
@@ -33,14 +34,28 @@ class UltrasonicIntentReceiver :
     KoinComponent {
     private val playback by inject<PlaybackRepository>()
     private val ratingManager: RatingManager by inject()
+    private val mediaControllerProvider: MediaControllerProvider by inject()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
+    /**
+     * The service is considered running while a media controller connection exists or is
+     * being established. This replaces the former PlaybackService.instance static check:
+     * the provider is the lifecycle owner of the controller, and its connection state
+     * tracks the service (Connected/Connecting while the service lives, Disconnected or
+     * Failed once it is gone or could not be started).
+     */
+    private fun isPlaybackServiceRunning(): Boolean =
+        when (mediaControllerProvider.connection.value) {
+            is ControllerConnection.Connected, is ControllerConnection.Connecting -> true
+            is ControllerConnection.Failed, ControllerConnection.Disconnected -> false
+        }
 
     @Suppress("TooGenericExceptionCaught")
     override fun onReceive(context: Context, intent: Intent) {
         val intentAction = intent.action
         Timber.i("Received Ultrasonic Intent: %s", intentAction)
         if (intentAction == null) return
-        if (PlaybackService.instance == null &&
+        if (!isPlaybackServiceRunning() &&
             (intentAction == Constants.CMD_PAUSE || intentAction == Constants.CMD_STOP)
         ) {
             return

@@ -15,6 +15,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import org.moire.ultrasonic.app.UApp
+import org.moire.ultrasonic.util.CoroutinePatterns
 import org.moire.ultrasonic.util.FileUtil.deserialize
 import org.moire.ultrasonic.util.FileUtil.serialize
 import timber.log.Timber
@@ -24,7 +25,7 @@ import timber.log.Timber
  *
  * TODO: Maybe store the settings in the DB?
  */
-class EqualizerController : CoroutineScope by CoroutineScope(Dispatchers.IO) {
+class EqualizerController : CoroutineScope by CoroutinePatterns.loggingScope(Dispatchers.IO) {
 
     @JvmField
     var equalizer: Equalizer? = null
