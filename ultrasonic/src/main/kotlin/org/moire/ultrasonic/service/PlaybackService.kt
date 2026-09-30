@@ -36,6 +36,11 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaSession
+import java.net.ConnectException
+import java.net.SocketException
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -54,6 +59,7 @@ import org.moire.ultrasonic.app.UApp
 import org.moire.ultrasonic.audiofx.EqualizerController
 import org.moire.ultrasonic.data.ActiveServerProvider
 import org.moire.ultrasonic.data.CachedDataSource
+import org.moire.ultrasonic.data.causeChain
 import org.moire.ultrasonic.domain.Track
 import org.moire.ultrasonic.imageloader.ArtworkBitmapLoader
 import org.moire.ultrasonic.provider.UltrasonicAppWidgetProvider
@@ -70,10 +76,6 @@ import org.moire.ultrasonic.util.Util.stopForegroundRemoveNotification
 import org.moire.ultrasonic.util.toMediaItem
 import org.moire.ultrasonic.util.toTrack
 import timber.log.Timber
-
-internal fun isPlaybackConnectivityError(errorCode: Int): Boolean =
-    errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED ||
-        errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT
 
 @SuppressLint("UnsafeOptInUsageError")
 @Suppress("TooManyFunctions") // Service lifecycle and Player.Listener callbacks
@@ -101,6 +103,13 @@ class PlaybackService :
 
     private var busSubscription: Job? = null
     private var accessStateSubscription: Job? = null
+
+    // Recovery state for failed playback items (see recoverFromPlaybackError).
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val failureTracker = PlaybackFailureTracker()
+    private val playbackLoadErrorPolicy = PlaybackLoadErrorPolicy()
+    private val probeInFlight = AtomicBoolean(false)
+    private var pendingRecovery: Runnable? = null
 
     private var isStarted = false
 
@@ -137,6 +146,7 @@ class PlaybackService :
     private fun releasePlayerAndSession() {
         Timber.i("Releasing player and session")
         cancel()
+        cancelPendingRecovery()
         backendSwitchGeneration++
         playbackStateStore.close(player)
         headsetReceiver?.let(::unregisterReceiver)
@@ -297,6 +307,8 @@ class PlaybackService :
         discardQueue: Boolean = false
     ) {
         Timber.i("Switching player backends")
+        cancelPendingRecovery()
+        failureTracker.onPlaybackRecovered()
         val switchGeneration = ++backendSwitchGeneration
         val items = (0 until player.mediaItemCount).map(player::getMediaItemAt)
         if (discardQueue) {
@@ -427,7 +439,10 @@ class PlaybackService :
             .setAudioAttributes(getAudioAttributes(), true)
             .setWakeMode(getWakeModeFlag())
             .setHandleAudioBecomingNoisy(true)
-            .setMediaSourceFactory(DefaultMediaSourceFactory(cacheDataSourceFactory))
+            .setMediaSourceFactory(
+                DefaultMediaSourceFactory(cacheDataSourceFactory)
+                    .setLoadErrorHandlingPolicy(playbackLoadErrorPolicy)
+            )
             .setSeekBackIncrementMs(Settings.seekInterval.toLong())
             .setSeekForwardIncrementMs(Settings.seekInterval.toLong())
             .build()
@@ -465,17 +480,105 @@ class PlaybackService :
         (player as? QueueAwarePlayer)?.moveInPlayOrder(from, to)
     }
 
+    /**
+     * Recovers from a failed playback item without disturbing the queue. A transient
+     * connectivity failure gets a bounded number of same-item retries, other recoverable
+     * failures (e.g. OfflineException for a queued streaming track while offline) advance
+     * to the next item in play order. The queue itself is never edited here: entries
+     * survive so playback continues wherever material is available, and the original
+     * queue is intact once the server is reachable again.
+     *
+     * Connectivity failures additionally trigger a background reachability probe; only a
+     * failed probe - never the playback error itself - switches the library to automatic
+     * offline mode.
+     */
+    private fun recoverFromPlaybackError(error: PlaybackException) {
+        val connectivity = error.hasTransientConnectivityFailure()
+        if (!connectivity && !error.hasOfflineCause()) return
+
+        when (val recovery = failureTracker.onItemFailure(retryable = connectivity)) {
+            is PlaybackFailureTracker.Recovery.RetrySameItem ->
+                scheduleRecovery(recovery.delayMs) {
+                    Timber.i("Playback failure recovery: re-preparing the failed item")
+                    player.prepare()
+                }
+
+            PlaybackFailureTracker.Recovery.SkipToNext -> scheduleRecovery(0L) {
+                if (player.hasNextMediaItem()) {
+                    Timber.i("Playback failure recovery: advancing to the next item")
+                    player.seekToNextMediaItem()
+                    player.prepare()
+                } else {
+                    Timber.i("Playback failure recovery: end of the queue reached")
+                }
+            }
+
+            PlaybackFailureTracker.Recovery.GiveUp ->
+                Timber.w("Playback failure recovery stopped: too many consecutive failures")
+        }
+
+        if (connectivity) probeServerConnectivity()
+    }
+
+    /**
+     * Checks the selected server in the background. A playback error can have causes that
+     * do not indicate an outage (a broken track, a transcoding hiccup), so the probe - not
+     * the playback error - is the evidence for switching the library to automatic offline.
+     */
+    private fun probeServerConnectivity() {
+        val state = activeServerProvider.getLibraryAccessState()
+        if (state.explicitOffline || state.selectedServerId < 1) return
+        if (state.automaticOfflineReason != null) return
+        if (!probeInFlight.compareAndSet(false, true)) return
+
+        launch(Dispatchers.IO) {
+            val probe = runCatching { musicServiceFactory.getMusicService().ping() }
+            probeInFlight.set(false)
+            probe.onFailure { e ->
+                Timber.w(e, "Connectivity probe failed; switching the library to automatic offline")
+                activeServerProvider.reportNetworkFailure(e)
+            }
+        }
+    }
+
+    private fun scheduleRecovery(delayMs: Long, action: () -> Unit) {
+        cancelPendingRecovery()
+        val runnable = Runnable {
+            pendingRecovery = null
+            if (isStarted) action()
+        }
+        pendingRecovery = runnable
+        mainHandler.postDelayed(runnable, delayMs)
+    }
+
+    private fun cancelPendingRecovery() {
+        pendingRecovery?.let(mainHandler::removeCallbacks)
+        pendingRecovery = null
+    }
+
+    private fun PlaybackException.hasTransientConnectivityFailure(): Boolean =
+        errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED ||
+            errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT ||
+            causeChain().any {
+                it is SocketTimeoutException ||
+                    it is ConnectException ||
+                    it is SocketException ||
+                    it is UnknownHostException
+            }
+
+    private fun PlaybackException.hasOfflineCause(): Boolean =
+        causeChain().any { it is OfflineException }
+
     private val listener: Player.Listener = object : Player.Listener {
         override fun onPlayerError(error: PlaybackException) {
             Timber.w(error, "Playback error")
-            if (isPlaybackConnectivityError(error.errorCode)) {
-                activeServerProvider.reportNetworkFailure(error, playback = true)
-            }
             if (actualBackend == PlaybackBackend.JUKEBOX) {
-                Handler(Looper.getMainLooper()).post {
+                mainHandler.post {
                     updateBackend(PlaybackBackend.LOCAL, retainDownloadsOnly = false)
                 }
+                return
             }
+            recoverFromPlaybackError(error)
         }
 
         override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) {
@@ -524,6 +627,7 @@ class PlaybackService :
         }
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
+            if (isPlaying) failureTracker.onPlaybackRecovered()
             updateWidgetPlayerState(isPlaying)
             cacheNextSongs()
             scrobblePlayerState()
@@ -538,6 +642,7 @@ class PlaybackService :
         }
 
         override fun onPlaybackStateChanged(playbackState: Int) {
+            if (playbackState == Player.STATE_READY) failureTracker.onPlaybackRecovered()
             if (playbackState == Player.STATE_IDLE) playbackStateStore.persist(player)
             scrobblePlayerState()
         }

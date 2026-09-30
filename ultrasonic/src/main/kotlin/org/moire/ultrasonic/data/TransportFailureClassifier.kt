@@ -22,8 +22,7 @@ import java.net.UnknownHostException
  * must not change the library access state.
  */
 internal fun classifyTransportFailure(
-    error: Throwable,
-    playback: Boolean
+    error: Throwable
 ): LibraryAccessState.AutomaticOfflineReason? = when {
     error.causeChain().any { it is UnknownHostException } ->
         LibraryAccessState.AutomaticOfflineReason.DNS
@@ -40,11 +39,7 @@ internal fun classifyTransportFailure(
     // playlist fails), so it only counts as a transport failure when it originates from
     // the network stack. Local I/O must not switch the library to offline mode.
     error.causeChain().any { it is IOException && it.hasNetworkStackFrame() } ->
-        if (playback) {
-            LibraryAccessState.AutomaticOfflineReason.PLAYBACK_NETWORK_ERROR
-        } else {
-            LibraryAccessState.AutomaticOfflineReason.IO
-        }
+        LibraryAccessState.AutomaticOfflineReason.IO
 
     else -> null
 }
