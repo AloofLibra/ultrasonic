@@ -7,6 +7,7 @@
 
 package org.moire.ultrasonic.service
 
+import android.net.Uri
 import androidx.media3.common.C
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.util.UnstableApi
@@ -15,7 +16,6 @@ import androidx.media3.datasource.HttpDataSource.HttpDataSourceException
 import androidx.media3.exoplayer.source.LoadEventInfo
 import androidx.media3.exoplayer.source.MediaLoadData
 import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy.LoadErrorInfo
-import android.net.Uri
 import java.io.FileNotFoundException
 import java.io.IOException
 import java.net.ConnectException

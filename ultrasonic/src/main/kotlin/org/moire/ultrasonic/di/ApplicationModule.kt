@@ -1,9 +1,10 @@
 package org.moire.ultrasonic.di
 
-import org.koin.core.Koin
+import okhttp3.logging.HttpLoggingInterceptor
 import org.koin.dsl.module
 import org.moire.ultrasonic.adapters.PopupMenuFactory
 import org.moire.ultrasonic.data.ActiveServerProvider
+import org.moire.ultrasonic.log.TimberOkHttpLogger
 import org.moire.ultrasonic.service.MusicServiceFactory
 import org.moire.ultrasonic.subsonic.ImageLoaderProvider
 import org.moire.ultrasonic.subsonic.VideoPlayer
@@ -18,15 +19,13 @@ import org.moire.ultrasonic.util.DownloadUtil
 val applicationModule = module {
     single { ActiveServerProvider(get()) }
 
-    // Must NOT live in musicServiceModule: that module is unloaded/reloaded by the
-    // factory itself whenever the library access state changes.
-    single { MusicServiceFactory(get(), getKoin()) }
+    single<HttpLoggingInterceptor.Logger> { TimberOkHttpLogger() }
+    single { MusicServiceFactory(get(), get()) }
 
-    // The ImageLoaderProvider resolves the SubsonicAPIClient and the ServerID from the
-    // music service module at request time, because that module is regenerated whenever
-    // the active server changes. It therefore receives the Koin instance itself instead
-    // of a fixed snapshot of its definitions.
-    single { ImageLoaderProvider(getKoin()) }
+    // The ImageLoaderProvider resolves the SubsonicAPIClient per request: the factory
+    // rebuilds it whenever the active server or its properties change, and the provider
+    // rebuilds the loader when the client instance changes.
+    single { ImageLoaderProvider { get<MusicServiceFactory>().apiClient() } }
 
     single { PopupMenuFactory(get()) }
     single { CacheCleaner(get(), get()) }

@@ -12,9 +12,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import org.koin.core.Koin
-import org.koin.core.qualifier.named
 import org.moire.ultrasonic.R
+import org.moire.ultrasonic.api.subsonic.SubsonicAPIClient
 import org.moire.ultrasonic.app.UApp
 import org.moire.ultrasonic.imageloader.ImageLoader
 import org.moire.ultrasonic.imageloader.ImageLoaderConfig
@@ -27,18 +26,13 @@ import timber.log.Timber
  * Handles the lifetime of the Image Loader
  */
 class ImageLoaderProvider(
-    // The Koin instance is injected instead of using the KoinComponent service locator:
-    // the SubsonicAPIClient and the ServerID live in the music service module which is
-    // regenerated on every server switch, so they must be re-resolved lazily.
-    private val koin: Koin
+    // The client is resolved lazily at request time: the MusicServiceFactory rebuilds
+    // the SubsonicAPIClient whenever the active server or its properties change, and the
+    // loader is rebuilt when the client instance changes.
+    private val clientProvider: () -> SubsonicAPIClient
 ) : CoroutineScope by CoroutinePatterns.loggingScope(Dispatchers.IO) {
     private var imageLoader: ImageLoader? = null
-    private var serverID: String = koin.get(named("ServerID"))
-
-    @Synchronized
-    fun clearImageLoader() {
-        imageLoader = null
-    }
+    private var lastApiClient: SubsonicAPIClient? = null
 
     init {
         Timber.d("Prepping Loader")
@@ -51,10 +45,10 @@ class ImageLoaderProvider(
     @Synchronized
     fun getImageLoader(): ImageLoader {
         // We need to generate a new ImageLoader if the server has changed...
-        val currentID = koin.get<String>(named("ServerID"))
-        if (imageLoader == null || currentID != serverID) {
-            imageLoader = ImageLoader(UApp.applicationContext(), koin.get(), config)
-            serverID = currentID
+        val client = clientProvider()
+        if (imageLoader == null || client !== lastApiClient) {
+            imageLoader = ImageLoader(UApp.applicationContext(), client, config)
+            lastApiClient = client
 
             launch {
                 FileUtil.ensureAlbumArtDirectory()

@@ -37,9 +37,7 @@ internal class PlaybackLoadErrorPolicy(
     private val retryDelaysMs: LongArray = DEFAULT_RETRY_DELAYS_MS
 ) : DefaultLoadErrorHandlingPolicy() {
 
-    override fun getRetryDelayMsFor(
-        loadErrorInfo: LoadErrorHandlingPolicy.LoadErrorInfo
-    ): Long {
+    override fun getRetryDelayMsFor(loadErrorInfo: LoadErrorHandlingPolicy.LoadErrorInfo): Long {
         if (loadErrorInfo.exception.hasTransientConnectivityCause()) {
             val attempt = loadErrorInfo.errorCount - 1
             return if (attempt < retryDelaysMs.size) {
@@ -53,12 +51,14 @@ internal class PlaybackLoadErrorPolicy(
 
     override fun getMinimumLoadableRetryCount(dataType: Int): Int = retryDelaysMs.size
 
-    private fun IOException.hasTransientConnectivityCause(): Boolean =
-        causeChain().any { it is SocketTimeoutException || it is ConnectException ||
-            it is SocketException || it is UnknownHostException }
+    private fun IOException.hasTransientConnectivityCause(): Boolean = causeChain().any {
+        it is SocketTimeoutException || it is ConnectException ||
+            it is SocketException || it is UnknownHostException
+    }
 
     companion object {
         // 1s, 2s, 4s, then capped 10s steps: roughly 45s of total retry budget.
-        val DEFAULT_RETRY_DELAYS_MS = longArrayOf(1_000, 2_000, 4_000, 8_000, 10_000, 10_000, 10_000)
+        val DEFAULT_RETRY_DELAYS_MS =
+            longArrayOf(1_000, 2_000, 4_000, 8_000, 10_000, 10_000, 10_000)
     }
 }
