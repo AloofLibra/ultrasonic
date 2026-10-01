@@ -26,7 +26,6 @@ data class LibraryAccessState(
         NO_CONNECTIVITY,
         DNS,
         TIMEOUT,
-        IO,
-        PLAYBACK_NETWORK_ERROR
+        IO
     }
 }

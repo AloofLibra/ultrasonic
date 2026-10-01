@@ -159,10 +159,10 @@ class ActiveServerProvider(private val repository: ServerSettingDao) :
     // not hidden behind offline browsing.
     // Returns true if a transport failure was recognized, i.e. the library is (or is about to
     // be) browsed from the local catalog because of it.
-    fun reportNetworkFailure(error: Throwable, playback: Boolean = false): Boolean {
+    fun reportNetworkFailure(error: Throwable): Boolean {
         val state = _accessState.value
         if (state.explicitOffline || state.selectedServerId < 1) return false
-        val reason = classifyTransportFailure(error, playback) ?: return false
+        val reason = classifyTransportFailure(error) ?: return false
         enterAutomaticOffline(reason)
         return true
     }

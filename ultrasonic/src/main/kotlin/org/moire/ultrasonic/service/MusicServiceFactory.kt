@@ -18,42 +18,117 @@
  */
 package org.moire.ultrasonic.service
 
-import org.koin.core.Koin
-import org.koin.core.qualifier.named
+import okhttp3.logging.HttpLoggingInterceptor
+import org.moire.ultrasonic.BuildConfig
+import org.moire.ultrasonic.api.subsonic.SubsonicAPIClient
+import org.moire.ultrasonic.api.subsonic.SubsonicAPIVersions
+import org.moire.ultrasonic.api.subsonic.SubsonicClientConfiguration
 import org.moire.ultrasonic.data.ActiveServerProvider
 import org.moire.ultrasonic.data.LibraryAccessState
-import org.moire.ultrasonic.di.OFFLINE_MUSIC_SERVICE
-import org.moire.ultrasonic.di.ONLINE_MUSIC_SERVICE
-import org.moire.ultrasonic.di.musicServiceModule
+import org.moire.ultrasonic.util.Constants
 import timber.log.Timber
 
-/*
- * TODO: When the music service module is regenerated, a large number of classes are completely
- * newly instantiated, which take quite a bit of time.
- */
-
 /**
- * Provides the [MusicService] matching the current library access state.
+ * Provides the [MusicService] matching the current library access state, and the
+ * [SubsonicAPIClient] behind it (e.g. for image loading).
  *
- * The Subsonic client snapshots the server settings when its Koin module is loaded, so
- * after an access state change (server switch, offline transition, ...) the module must
- * be regenerated before the next service is handed out. Instead of relying on an
- * external reset call, [getMusicService] checks for itself whether the module is still
- * valid for the current state, and regenerates it if needed.
+ * The factory owns the swappable service instances instead of relying on a Koin module
+ * that is unloaded and reloaded at runtime: the DI graph stays static, and consumers get
+ * fresh delegates by calling [getMusicService] (or [apiClient]) per operation. Only the
+ * transition dimensions of the access state are compared; server property edits
+ * (invalidateCache) intentionally do not rebuild the delegate - call [resetMusicService]
+ * after changing server properties to force one.
  */
 class MusicServiceFactory(
     private val activeServerProvider: ActiveServerProvider,
-    // The Koin instance is injected instead of using the KoinComponent service locator,
-    // because this factory is the one component that must resolve from a Koin module
-    // that is regenerated at runtime (see below).
-    private val koin: Koin
+    private val okLogger: HttpLoggingInterceptor.Logger,
+    // The delegate builders are injectable so the switch logic can be tested without
+    // touching the REST stack.
+    private val onlineServiceFactory: (SubsonicAPIClient) -> MusicService = { apiClient ->
+        CachedMusicService(
+            RESTMusicService(apiClient, activeServerProvider),
+            activeServerProvider
+        )
+    },
+    private val offlineServiceFactory: () -> MusicService = {
+        OfflineMusicService(activeServerProvider)
+    }
 ) {
 
-    // Identifies the access state the module was last loaded for. Only the transition
-    // dimensions are compared: server property edits (invalidateCache) intentionally do
-    // not regenerate the module.
+    // Identifies the access state the delegate was last built for. Only the transition
+    // dimensions are compared: server property edits intentionally do not rebuild.
     private var loadedStateKey: Triple<Int, Boolean, LibraryAccessState.AutomaticOfflineReason?>? =
         null
+
+    @Volatile
+    private var currentDelegate: MusicService? = null
+
+    @Volatile
+    private var currentApiClient: SubsonicAPIClient? = null
+
+    /**
+     * The [MusicService] for the current access state. Call it per operation instead of
+     * caching the result: the returned instance is swapped after transitions.
+     */
+    fun getMusicService(): MusicService {
+        ensureMusicServiceUpToDate()
+        return requireNotNull(currentDelegate) { "MusicService was not built" }
+    }
+
+    /**
+     * The [SubsonicAPIClient] behind the effective server, e.g. for image loading. In
+     * offline mode it points at the offline pseudo-server, matching the previous behavior
+     * of the regenerated Koin module.
+     */
+    fun apiClient(): SubsonicAPIClient {
+        ensureMusicServiceUpToDate()
+        return requireNotNull(currentApiClient) { "The API client was not built" }
+    }
+
+    /**
+     * Forces the delegate to be rebuilt on the next access, e.g. after the properties of
+     * the active server were edited: the transition dimensions of the access state do not
+     * change for those, so the key comparison alone would keep serving the old client.
+     */
+    @Synchronized
+    fun resetMusicService() {
+        loadedStateKey = null
+    }
+
+    // Rebuild the delegate if the access state changed since the last build.
+    @Synchronized
+    private fun ensureMusicServiceUpToDate() {
+        val key = accessStateKey
+        if (key == loadedStateKey && currentDelegate != null) return
+        buildMusicService()
+    }
+
+    @Synchronized
+    private fun buildMusicService() {
+        Timber.i("Building the MusicService for the current access state")
+        val server = activeServerProvider.getActiveServer()
+        val configuration = SubsonicClientConfiguration(
+            baseUrl = server.url,
+            username = server.userName,
+            password = server.password,
+            minimalProtocolVersion = SubsonicAPIVersions.getClosestKnownClientApiVersion(
+                server.minimumApiVersion ?: Constants.REST_PROTOCOL_VERSION
+            ),
+            clientID = Constants.REST_CLIENT_ID,
+            allowSelfSignedCertificate = server.allowSelfSignedCertificate,
+            forcePlainTextPassword = server.forcePlainTextPassword,
+            debug = BuildConfig.DEBUG,
+            isRealProtocolVersion = server.minimumApiVersion != null
+        )
+        val apiClient = SubsonicAPIClient(configuration, okLogger)
+        currentApiClient = apiClient
+        currentDelegate = if (activeServerProvider.isOffline()) {
+            offlineServiceFactory()
+        } else {
+            onlineServiceFactory(apiClient)
+        }
+        loadedStateKey = accessStateKey
+    }
 
     private val accessStateKey: Triple<Int, Boolean, LibraryAccessState.AutomaticOfflineReason?>
         get() {
@@ -64,35 +139,4 @@ class MusicServiceFactory(
                 state.automaticOfflineReason
             )
         }
-
-    fun getMusicService(): MusicService {
-        ensureMusicServiceUpToDate()
-        return if (activeServerProvider.isOffline()) {
-            koin.get(named(OFFLINE_MUSIC_SERVICE))
-        } else {
-            koin.get(named(ONLINE_MUSIC_SERVICE))
-        }
-    }
-
-    /**
-     * Regenerates the music service module immediately, e.g. after the properties of
-     * the active server were edited. The next [getMusicService] call then serves the
-     * updated services.
-     */
-    @Synchronized
-    fun resetMusicService() {
-        Timber.i("Regenerating Koin Music Service Module")
-        koin.unloadModules(listOf(musicServiceModule))
-        koin.loadModules(listOf(musicServiceModule))
-        loadedStateKey = accessStateKey
-    }
-
-    // Regenerate the module if the access state changed since the last load.
-    @Synchronized
-    private fun ensureMusicServiceUpToDate() {
-        val currentKey = accessStateKey
-        if (currentKey == loadedStateKey) return
-
-        resetMusicService()
-    }
 }

@@ -36,6 +36,11 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaSession
+import java.net.ConnectException
+import java.net.SocketException
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -54,12 +59,13 @@ import org.moire.ultrasonic.app.UApp
 import org.moire.ultrasonic.audiofx.EqualizerController
 import org.moire.ultrasonic.data.ActiveServerProvider
 import org.moire.ultrasonic.data.CachedDataSource
+import org.moire.ultrasonic.data.LibraryAccessState
+import org.moire.ultrasonic.data.causeChain
 import org.moire.ultrasonic.domain.Track
 import org.moire.ultrasonic.imageloader.ArtworkBitmapLoader
 import org.moire.ultrasonic.provider.UltrasonicAppWidgetProvider
 import org.moire.ultrasonic.service.MusicServiceFactory
 import org.moire.ultrasonic.service.RatingManager
-import org.moire.ultrasonic.service.UltrasonicBus
 import org.moire.ultrasonic.subsonic.ImageLoaderProvider
 import org.moire.ultrasonic.util.Constants
 import org.moire.ultrasonic.util.CoroutinePatterns
@@ -70,10 +76,6 @@ import org.moire.ultrasonic.util.Util.stopForegroundRemoveNotification
 import org.moire.ultrasonic.util.toMediaItem
 import org.moire.ultrasonic.util.toTrack
 import timber.log.Timber
-
-internal fun isPlaybackConnectivityError(errorCode: Int): Boolean =
-    errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED ||
-        errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT
 
 @SuppressLint("UnsafeOptInUsageError")
 @Suppress("TooManyFunctions") // Service lifecycle and Player.Listener callbacks
@@ -95,12 +97,17 @@ class PlaybackService :
     private var headsetReceiver: BroadcastReceiver? = null
     private val scrobbler = Scrobbler(activeServerProvider, musicServiceFactory)
     private var previousMediaItem: MediaItem? = null
-    private var selectedServerId = activeServerProvider.getSelectedServerId()
-    private var serverSelectionChanged = false
+    private var lastAccessState: LibraryAccessState? = null
     private var backendSwitchGeneration = 0L
 
-    private var busSubscription: Job? = null
     private var accessStateSubscription: Job? = null
+
+    // Recovery state for failed playback items (see recoverFromPlaybackError).
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val failureTracker = PlaybackFailureTracker()
+    private val playbackLoadErrorPolicy = PlaybackLoadErrorPolicy()
+    private val probeInFlight = AtomicBoolean(false)
+    private var pendingRecovery: Runnable? = null
 
     private var isStarted = false
 
@@ -137,6 +144,7 @@ class PlaybackService :
     private fun releasePlayerAndSession() {
         Timber.i("Releasing player and session")
         cancel()
+        cancelPendingRecovery()
         backendSwitchGeneration++
         playbackStateStore.close(player)
         headsetReceiver?.let(::unregisterReceiver)
@@ -145,7 +153,6 @@ class PlaybackService :
         releaseEqualizer()
         player.release()
         mediaLibrarySession.release()
-        busSubscription?.cancel()
         accessStateSubscription?.cancel()
         isStarted = false
         stopForegroundRemoveNotification()
@@ -214,43 +221,57 @@ class PlaybackService :
         // Send custom layout to legacy session.
         mediaLibrarySession.setCustomLayout(librarySessionCallback.defaultCustomCommands)
 
-        // The StateFlow delivers the current state on collection.
-        accessStateSubscription = launch(Dispatchers.Main) {
-            activeServerProvider.accessState.collect { state ->
-                serverSelectionChanged = state.selectedServerId != selectedServerId
-                if (serverSelectionChanged) DownloadService.requestStop()
-                selectedServerId = state.selectedServerId
-            }
-        }
-
-        // Set a listener to update the API client when the active server has changed
-        busSubscription = launch(Dispatchers.Main) {
-            UltrasonicBus.activeServerChanged.collect {
-                val desiredBackend = if (!activeServerProvider.isOffline() &&
-                    activeServerProvider.getActiveServer().jukeboxByDefault
-                ) {
-                    PlaybackBackend.JUKEBOX
-                } else {
-                    PlaybackBackend.LOCAL
-                }
-                // A transition to automatic offline normally keeps the LOCAL backend. Recreate it
-                // anyway so updateBackend can discard queued streams that are not downloaded.
-                val changedServer = serverSelectionChanged
-                serverSelectionChanged = false
-                updateBackend(
-                    desiredBackend,
-                    retainDownloadsOnly = activeServerProvider.isOffline() || changedServer,
-                    discardQueue = changedServer && desiredBackend == PlaybackBackend.JUKEBOX
-                )
-                // Set the player wake mode
-                (player as? QueueAwarePlayer)?.setWakeMode(getWakeModeFlag())
-            }
-        }
+        // Reacts to library access state transitions; see observeAccessState.
+        accessStateSubscription = observeAccessState()
 
         player.addListener(listener)
         isStarted = true
         playbackStateStore.restore { player }
         registerHeadsetReceiver()
+    }
+
+    /**
+     * Reacts to library access state transitions. The StateFlow delivers the current
+     * state on collection; the first emission only records the baseline. Silent refreshes
+     * (server property edits) and automatic transitions intentionally do not rework the
+     * queue, see [AccessStateTransitions].
+     */
+    private fun observeAccessState(): Job = launch(Dispatchers.Main) {
+        activeServerProvider.accessState.collect { state ->
+            val previous = lastAccessState
+            lastAccessState = state
+            if (previous == null) return@collect
+
+            if (state.selectedServerId != previous.selectedServerId) {
+                DownloadService.requestStop()
+            }
+
+            val desiredBackend = if (!activeServerProvider.isOffline() &&
+                activeServerProvider.getActiveServer().jukeboxByDefault
+            ) {
+                PlaybackBackend.JUKEBOX
+            } else {
+                PlaybackBackend.LOCAL
+            }
+            when (
+                val reaction = AccessStateTransitions.reaction(
+                    previous,
+                    state,
+                    desiredBackend
+                )
+            ) {
+                is AccessStateTransitions.Reaction.SwitchQueue -> updateBackend(
+                    desiredBackend,
+                    retainDownloadsOnly = reaction.retainDownloadsOnly,
+                    discardQueue = reaction.discardQueue,
+                    pruneInPlace = reaction.pruneInPlace
+                )
+
+                AccessStateTransitions.Reaction.WakeModeOnly -> Unit
+            }
+            // Set the player wake mode
+            (player as? QueueAwarePlayer)?.setWakeMode(getWakeModeFlag())
+        }
     }
 
     private fun registerHeadsetReceiver() {
@@ -294,46 +315,101 @@ class PlaybackService :
         newBackend: PlaybackBackend,
         resumePlayback: Boolean? = null,
         retainDownloadsOnly: Boolean = activeServerProvider.isOffline(),
-        discardQueue: Boolean = false
+        discardQueue: Boolean = false,
+        pruneInPlace: Boolean = false
     ) {
         Timber.i("Switching player backends")
+        cancelPendingRecovery()
+        failureTracker.onPlaybackRecovered()
         val switchGeneration = ++backendSwitchGeneration
+        val currentIndex = player.currentMediaItemIndex.coerceAtLeast(0)
         val items = (0 until player.mediaItemCount).map(player::getMediaItemAt)
         if (discardQueue) {
             replaceBackend(newBackend, items, emptyList(), resumePlayback)
         } else if (retainDownloadsOnly) {
             // Room rejects main-thread queries and this method is normally called from the
-            // main-thread server-change observable. Snapshot the queue here, filter it on IO,
+            // main-thread access state observable. Snapshot the queue here, filter it on IO,
             // then return to the main thread for the Media3 operations.
             launch {
-                val catalog = activeServerProvider.offlineMetaDatabase.localMediaCatalogDao()
-                val retainedItems = items.mapNotNull { item ->
-                    val track = item.toTrack()
-                    val serverId = if (track.serverId > 0) {
-                        track.serverId
-                    } else {
-                        activeServerProvider.getSelectedServerId()
+                val retention = computeRetention(items)
+                withContext(Dispatchers.Main) {
+                    if (switchGeneration != backendSwitchGeneration) return@withContext
+                    if (items.isEmpty() && actualBackend == newBackend) {
+                        actualBackend = newBackend
+                        return@withContext
                     }
-                    catalog.get(serverId, track.id)?.let { entry ->
-                        if (entry.complete && Storage.isPathExists(entry.localPath)) {
-                            // Existing queue entries still contain a path generated while online.
-                            // Rebuild them so CachedDataSource receives the catalog's exact path.
-                            track.copy(path = entry.localPath).toMediaItem(item.mediaId)
-                        } else {
-                            null
+                    // A LOCAL-to-LOCAL offline transition does not need a player rebuild:
+                    // editing the timeline in place keeps the current item playing without
+                    // a gap. Anything else falls back to the full rebuild.
+                    val canPruneInPlace = pruneInPlace &&
+                        actualBackend == newBackend &&
+                        newBackend == PlaybackBackend.LOCAL &&
+                        player.mediaItemCount == items.size
+                    if (canPruneInPlace) {
+                        val plan = OfflineQueuePruner.plan(items, currentIndex, retention)
+                        if (plan.currentRetained) {
+                            applyPrune(plan)
+                            actualBackend = newBackend
+                            return@withContext
                         }
                     }
-                }
-                withContext(Dispatchers.Main) {
-                    if (switchGeneration == backendSwitchGeneration) {
-                        replaceBackend(newBackend, items, retainedItems, resumePlayback)
-                    }
+                    replaceBackend(newBackend, items, retention.filterNotNull(), resumePlayback)
                 }
             }
         } else {
             replaceBackend(newBackend, items, items, resumePlayback)
         }
     }
+
+    /**
+     * Decides which queue entries survive a switch to the local catalog. Returns one entry
+     * per input item: null when the item is not available offline, the original item when
+     * it already points at a file that exists, and a rebuilt item pointing at the
+     * catalog's exact local path otherwise.
+     */
+    private suspend fun computeRetention(items: List<MediaItem>): List<MediaItem?> {
+        val catalog = activeServerProvider.offlineMetaDatabase.localMediaCatalogDao()
+        return items.map { item ->
+            val track = item.toTrack()
+            val serverId = if (track.serverId > 0) {
+                track.serverId
+            } else {
+                activeServerProvider.getSelectedServerId()
+            }
+            catalog.get(serverId, track.id)?.let { entry ->
+                if (entry.complete && Storage.isPathExists(entry.localPath)) {
+                    // Queue entries may still contain a path generated while online. Keep
+                    // them untouched when it already resolves, rebuild them so
+                    // CachedDataSource receives the catalog's exact path otherwise.
+                    if (item.sourceUriPath() == entry.localPath) {
+                        item
+                    } else {
+                        track.copy(path = entry.localPath).toMediaItem(item.mediaId)
+                    }
+                } else {
+                    null
+                }
+            }
+        }
+    }
+
+    /**
+     * Applies the planner's edit to the live player. Removals never include the playing
+     * item, so playback continues without interruption; replacements keep the position.
+     */
+    private fun applyPrune(plan: OfflineQueuePruner.Plan) {
+        plan.removals.asReversed().forEach { range ->
+            player.removeMediaItems(range.first, range.last + 1)
+        }
+        plan.replacements.forEach { (index, item) ->
+            player.replaceMediaItem(index, item)
+        }
+    }
+
+    // The third component of the playback URI ("id|bitrate|path") is the file path the
+    // item was built with; CachedDataSource resolves it against the disk cache.
+    private fun MediaItem.sourceUriPath(): String? =
+        localConfiguration?.uri?.toString()?.split('|')?.getOrNull(2)
 
     private fun replaceBackend(
         newBackend: PlaybackBackend,
@@ -427,7 +503,10 @@ class PlaybackService :
             .setAudioAttributes(getAudioAttributes(), true)
             .setWakeMode(getWakeModeFlag())
             .setHandleAudioBecomingNoisy(true)
-            .setMediaSourceFactory(DefaultMediaSourceFactory(cacheDataSourceFactory))
+            .setMediaSourceFactory(
+                DefaultMediaSourceFactory(cacheDataSourceFactory)
+                    .setLoadErrorHandlingPolicy(playbackLoadErrorPolicy)
+            )
             .setSeekBackIncrementMs(Settings.seekInterval.toLong())
             .setSeekForwardIncrementMs(Settings.seekInterval.toLong())
             .build()
@@ -465,17 +544,105 @@ class PlaybackService :
         (player as? QueueAwarePlayer)?.moveInPlayOrder(from, to)
     }
 
+    /**
+     * Recovers from a failed playback item without disturbing the queue. A transient
+     * connectivity failure gets a bounded number of same-item retries, other recoverable
+     * failures (e.g. OfflineException for a queued streaming track while offline) advance
+     * to the next item in play order. The queue itself is never edited here: entries
+     * survive so playback continues wherever material is available, and the original
+     * queue is intact once the server is reachable again.
+     *
+     * Connectivity failures additionally trigger a background reachability probe; only a
+     * failed probe - never the playback error itself - switches the library to automatic
+     * offline mode.
+     */
+    private fun recoverFromPlaybackError(error: PlaybackException) {
+        val connectivity = error.hasTransientConnectivityFailure()
+        if (!connectivity && !error.hasOfflineCause()) return
+
+        when (val recovery = failureTracker.onItemFailure(retryable = connectivity)) {
+            is PlaybackFailureTracker.Recovery.RetrySameItem ->
+                scheduleRecovery(recovery.delayMs) {
+                    Timber.i("Playback failure recovery: re-preparing the failed item")
+                    player.prepare()
+                }
+
+            PlaybackFailureTracker.Recovery.SkipToNext -> scheduleRecovery(0L) {
+                if (player.hasNextMediaItem()) {
+                    Timber.i("Playback failure recovery: advancing to the next item")
+                    player.seekToNextMediaItem()
+                    player.prepare()
+                } else {
+                    Timber.i("Playback failure recovery: end of the queue reached")
+                }
+            }
+
+            PlaybackFailureTracker.Recovery.GiveUp ->
+                Timber.w("Playback failure recovery stopped: too many consecutive failures")
+        }
+
+        if (connectivity) probeServerConnectivity()
+    }
+
+    /**
+     * Checks the selected server in the background. A playback error can have causes that
+     * do not indicate an outage (a broken track, a transcoding hiccup), so the probe - not
+     * the playback error - is the evidence for switching the library to automatic offline.
+     */
+    private fun probeServerConnectivity() {
+        val state = activeServerProvider.getLibraryAccessState()
+        if (state.explicitOffline || state.selectedServerId < 1) return
+        if (state.automaticOfflineReason != null) return
+        if (!probeInFlight.compareAndSet(false, true)) return
+
+        launch(Dispatchers.IO) {
+            val probe = runCatching { musicServiceFactory.getMusicService().ping() }
+            probeInFlight.set(false)
+            probe.onFailure { e ->
+                Timber.w(e, "Connectivity probe failed; switching the library to automatic offline")
+                activeServerProvider.reportNetworkFailure(e)
+            }
+        }
+    }
+
+    private fun scheduleRecovery(delayMs: Long, action: () -> Unit) {
+        cancelPendingRecovery()
+        val runnable = Runnable {
+            pendingRecovery = null
+            if (isStarted) action()
+        }
+        pendingRecovery = runnable
+        mainHandler.postDelayed(runnable, delayMs)
+    }
+
+    private fun cancelPendingRecovery() {
+        pendingRecovery?.let(mainHandler::removeCallbacks)
+        pendingRecovery = null
+    }
+
+    private fun PlaybackException.hasTransientConnectivityFailure(): Boolean =
+        errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED ||
+            errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT ||
+            causeChain().any {
+                it is SocketTimeoutException ||
+                    it is ConnectException ||
+                    it is SocketException ||
+                    it is UnknownHostException
+            }
+
+    private fun PlaybackException.hasOfflineCause(): Boolean =
+        causeChain().any { it is OfflineException }
+
     private val listener: Player.Listener = object : Player.Listener {
         override fun onPlayerError(error: PlaybackException) {
             Timber.w(error, "Playback error")
-            if (isPlaybackConnectivityError(error.errorCode)) {
-                activeServerProvider.reportNetworkFailure(error, playback = true)
-            }
             if (actualBackend == PlaybackBackend.JUKEBOX) {
-                Handler(Looper.getMainLooper()).post {
+                mainHandler.post {
                     updateBackend(PlaybackBackend.LOCAL, retainDownloadsOnly = false)
                 }
+                return
             }
+            recoverFromPlaybackError(error)
         }
 
         override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) {
@@ -524,6 +691,7 @@ class PlaybackService :
         }
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
+            if (isPlaying) failureTracker.onPlaybackRecovered()
             updateWidgetPlayerState(isPlaying)
             cacheNextSongs()
             scrobblePlayerState()
@@ -538,6 +706,7 @@ class PlaybackService :
         }
 
         override fun onPlaybackStateChanged(playbackState: Int) {
+            if (playbackState == Player.STATE_READY) failureTracker.onPlaybackRecovered()
             if (playbackState == Player.STATE_IDLE) playbackStateStore.persist(player)
             scrobblePlayerState()
         }

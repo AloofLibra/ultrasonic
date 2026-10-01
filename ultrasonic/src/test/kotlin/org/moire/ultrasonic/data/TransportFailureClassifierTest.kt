@@ -19,7 +19,6 @@ import org.junit.Test
 import org.moire.ultrasonic.data.LibraryAccessState.AutomaticOfflineReason.DNS
 import org.moire.ultrasonic.data.LibraryAccessState.AutomaticOfflineReason.IO
 import org.moire.ultrasonic.data.LibraryAccessState.AutomaticOfflineReason.NO_CONNECTIVITY
-import org.moire.ultrasonic.data.LibraryAccessState.AutomaticOfflineReason.PLAYBACK_NETWORK_ERROR
 import org.moire.ultrasonic.data.LibraryAccessState.AutomaticOfflineReason.TIMEOUT
 
 /**
@@ -36,7 +35,7 @@ class TransportFailureClassifierTest {
     fun `unknown host is classified as DNS`() {
         val error = IOException("Unable to resolve host", UnknownHostException("example.com"))
 
-        classifyTransportFailure(error, playback = false) shouldBeEqualTo DNS
+        classifyTransportFailure(error) shouldBeEqualTo DNS
     }
 
     @Test
@@ -46,35 +45,35 @@ class TransportFailureClassifierTest {
             RuntimeException("Interceptor failed", UnknownHostException("example.com"))
         )
 
-        classifyTransportFailure(error, playback = false) shouldBeEqualTo DNS
+        classifyTransportFailure(error) shouldBeEqualTo DNS
     }
 
     @Test
     fun `socket timeout is classified as TIMEOUT`() {
         val error = IOException("Read timed out", SocketTimeoutException("Read timed out"))
 
-        classifyTransportFailure(error, playback = false) shouldBeEqualTo TIMEOUT
+        classifyTransportFailure(error) shouldBeEqualTo TIMEOUT
     }
 
     @Test
     fun `connect exception is classified as NO_CONNECTIVITY`() {
         val error = IOException("Connection refused", ConnectException("Connection refused"))
 
-        classifyTransportFailure(error, playback = false) shouldBeEqualTo NO_CONNECTIVITY
+        classifyTransportFailure(error) shouldBeEqualTo NO_CONNECTIVITY
     }
 
     @Test
     fun `bare IOException from the network stack is classified as IO`() {
         val error = networkIOException("okhttp3.internal.connection.RealCall", "java.net.Socket")
 
-        classifyTransportFailure(error, playback = false) shouldBeEqualTo IO
+        classifyTransportFailure(error) shouldBeEqualTo IO
     }
 
     @Test
     fun `bare IOException from Retrofit is classified as IO`() {
         val error = networkIOException("retrofit2.KotlinExtensions", "okhttp3.OkHttpClient")
 
-        classifyTransportFailure(error, playback = false) shouldBeEqualTo IO
+        classifyTransportFailure(error) shouldBeEqualTo IO
     }
 
     @Test
@@ -84,21 +83,14 @@ class TransportFailureClassifierTest {
             "java.net.Socket\$SocketInputStream"
         )
 
-        classifyTransportFailure(error, playback = false) shouldBeEqualTo IO
-    }
-
-    @Test
-    fun `playback network errors get their own reason`() {
-        val error = networkIOException("okhttp3.internal.connection.RealCall")
-
-        classifyTransportFailure(error, playback = true) shouldBeEqualTo PLAYBACK_NETWORK_ERROR
+        classifyTransportFailure(error) shouldBeEqualTo IO
     }
 
     @Test
     fun `bare local IOException is NOT classified as a transport failure`() {
         val error = networkIOException("java.io.FileOutputStream", "java.io.BufferedOutputStream")
 
-        classifyTransportFailure(error, playback = false).shouldBeNull()
+        classifyTransportFailure(error).shouldBeNull()
     }
 
     @Test
@@ -120,7 +112,7 @@ class TransportFailureClassifierTest {
             )
         }
 
-        classifyTransportFailure(error, playback = false).shouldBeNull()
+        classifyTransportFailure(error).shouldBeNull()
     }
 
     @Test
@@ -131,7 +123,7 @@ class TransportFailureClassifierTest {
             )
         }
 
-        classifyTransportFailure(error, playback = false).shouldBeNull()
+        classifyTransportFailure(error).shouldBeNull()
     }
 
     @Test
@@ -147,7 +139,7 @@ class TransportFailureClassifierTest {
             )
         }
 
-        classifyTransportFailure(error, playback = false) shouldBeEqualTo IO
+        classifyTransportFailure(error) shouldBeEqualTo IO
     }
 
     @Test
@@ -159,7 +151,7 @@ class TransportFailureClassifierTest {
         }
         val error = RuntimeException("Background task failed", localError)
 
-        classifyTransportFailure(error, playback = false).shouldBeNull()
+        classifyTransportFailure(error).shouldBeNull()
     }
 
     @Test
@@ -167,30 +159,30 @@ class TransportFailureClassifierTest {
         val networkError = networkIOException("okhttp3.internal.http1.Http1ExchangeCodec")
         val error = RuntimeException("Background task failed", networkError)
 
-        classifyTransportFailure(error, playback = false) shouldBeEqualTo IO
+        classifyTransportFailure(error) shouldBeEqualTo IO
     }
 
     @Test
     fun `IOException with no stack trace is NOT a transport failure`() {
         val error = IOException("Unknown origin").apply { stackTrace = emptyArray() }
 
-        classifyTransportFailure(error, playback = false).shouldBeNull()
+        classifyTransportFailure(error).shouldBeNull()
     }
 
     @Test
     fun `HTTP and API errors remain unclassified`() {
         val unauthorized = RuntimeException("HTTP 401 Unauthorized")
-        classifyTransportFailure(unauthorized, playback = false).shouldBeNull()
+        classifyTransportFailure(unauthorized).shouldBeNull()
 
         val apiError = RuntimeException("Subsonic error 50: User is not authorized")
-        classifyTransportFailure(apiError, playback = false).shouldBeNull()
+        classifyTransportFailure(apiError).shouldBeNull()
     }
 
     @Test
     fun `specific network errors take precedence over the generic IOException branch`() {
         val error = IOException("resolution failed", UnknownHostException("example.com"))
 
-        classifyTransportFailure(error, playback = false) shouldBeEqualTo DNS
+        classifyTransportFailure(error) shouldBeEqualTo DNS
     }
 
     @Test
@@ -200,7 +192,7 @@ class TransportFailureClassifierTest {
         a.initCause(b)
         b.initCause(a)
 
-        classifyTransportFailure(a, playback = false).shouldBeNull()
+        classifyTransportFailure(a).shouldBeNull()
     }
 
     // Builds an IOException whose stack trace only contains the given class names

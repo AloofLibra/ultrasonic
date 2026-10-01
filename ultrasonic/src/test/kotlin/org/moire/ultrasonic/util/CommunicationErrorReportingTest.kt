@@ -72,7 +72,7 @@ class CommunicationErrorReportingTest {
 
         CommunicationError(activeServerProvider).handleError(error, null)
 
-        verify(activeServerProvider).reportNetworkFailure(error, false)
+        verify(activeServerProvider).reportNetworkFailure(error)
     }
 
     @Test
@@ -81,6 +81,6 @@ class CommunicationErrorReportingTest {
 
         CommunicationError(activeServerProvider).handleError(error, null)
 
-        verify(activeServerProvider).reportNetworkFailure(error, false)
+        verify(activeServerProvider).reportNetworkFailure(error)
     }
 }

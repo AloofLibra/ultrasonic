@@ -25,13 +25,13 @@ import org.moire.ultrasonic.di.appPermanentStorage
 import org.moire.ultrasonic.di.applicationModule
 import org.moire.ultrasonic.di.baseNetworkModule
 import org.moire.ultrasonic.di.mediaPlayerModule
-import org.moire.ultrasonic.di.musicServiceModule
 import org.moire.ultrasonic.imageloader.AvatarFetcher
 import org.moire.ultrasonic.imageloader.AvatarKeyer
 import org.moire.ultrasonic.imageloader.CoverArtFetcher
 import org.moire.ultrasonic.imageloader.CoverArtKeyer
 import org.moire.ultrasonic.log.FileLoggerTree
 import org.moire.ultrasonic.log.TimberKoinLogger
+import org.moire.ultrasonic.service.MusicServiceFactory
 import org.moire.ultrasonic.util.CoroutinePatterns
 import org.moire.ultrasonic.util.FileUtil
 import org.moire.ultrasonic.util.Settings
@@ -93,11 +93,11 @@ class UApp :
 
     override fun newImageLoader(context: Context): ImageLoader = ImageLoader.Builder(context)
         .components {
-            // The client is resolved lazily when a fetcher is created: the SubsonicAPIClient
-            // is regenerated whenever the active server changes.
-            add(CoverArtFetcher.Factory { get() })
+            // The client is resolved lazily when a fetcher is created: the factory
+            // rebuilds the SubsonicAPIClient whenever the active server changes.
+            add(CoverArtFetcher.Factory { get<MusicServiceFactory>().apiClient() })
             add(CoverArtKeyer())
-            add(AvatarFetcher.Factory { get() })
+            add(AvatarFetcher.Factory { get<MusicServiceFactory>().apiClient() })
             add(AvatarKeyer())
         }
         .memoryCache(
@@ -138,7 +138,6 @@ class UApp :
                 applicationModule,
                 appPermanentStorage,
                 baseNetworkModule,
-                musicServiceModule,
                 mediaPlayerModule
             )
         }
