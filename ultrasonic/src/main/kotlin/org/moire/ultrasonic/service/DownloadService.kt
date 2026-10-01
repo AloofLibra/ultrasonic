@@ -572,6 +572,17 @@ class DownloadService :
             return future
         }
 
+        /**
+         * Tracks which are queued or actively downloading in this service.
+         *
+         * The CacheCleaner uses this to protect the files of in-flight downloads from
+         * its partial file cleanup; without it a cleanup triggered by a completed
+         * download can delete the partial files of the other parallel downloads.
+         */
+        fun inFlightDownloads(): List<Track> =
+            (downloadQueue.map { it.track } + activeDownloads.values.map { it.downloadTrack.track })
+                .distinctBy { it.id }
+
         private fun startService() {
             try {
                 val context = UApp.applicationContext()

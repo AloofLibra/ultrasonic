@@ -35,7 +35,8 @@ import timber.log.Timber
  */
 class CacheCleaner(
     private val activeServerProvider: ActiveServerProvider,
-    private val playback: PlaybackRepository
+    private val playback: PlaybackRepository,
+    private val inFlightDownloads: () -> Collection<Track> = { emptyList() }
 ) : CoroutineScope by CoroutinePatterns.loggingScope(Dispatchers.IO) {
 
     private fun exceptionHandler(tag: String): CoroutineExceptionHandler =
@@ -271,6 +272,17 @@ class CacheCleaner(
             filesToNotDelete.add(track.getCompleteFile())
             filesToNotDelete.add(track.getPinnedFile())
         }
+
+        // Downloads which are queued or actively running are not part of the playing
+        // queue, yet the cleanup below unconditionally deletes .partial files. Without
+        // this protection a cleanup triggered while other downloads are in flight would
+        // unlink their partial files and break the rename in DownloadTask.afterDownload.
+        for (track in inFlightDownloads()) {
+            filesToNotDelete.add(track.getPartialFile())
+            filesToNotDelete.add(track.getCompleteFile())
+            filesToNotDelete.add(track.getPinnedFile())
+        }
+
         filesToNotDelete.add(musicDirectory.path)
         return filesToNotDelete
     }
