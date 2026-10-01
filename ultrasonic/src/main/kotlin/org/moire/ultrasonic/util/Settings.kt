@@ -56,7 +56,7 @@ object Settings {
     val preloadCount: Int
         get() {
             val preloadCount =
-                preferences.getString(getKey(R.string.setting_key_preload_count), "-1")!!
+                preferences.getString(getKey(R.string.setting_key_preload_count), "5")!!
                     .toInt()
             return if (preloadCount == -1) Int.MAX_VALUE else preloadCount
         }
