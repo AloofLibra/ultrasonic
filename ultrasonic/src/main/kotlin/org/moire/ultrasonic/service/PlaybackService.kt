@@ -36,10 +36,6 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaSession
-import java.net.ConnectException
-import java.net.SocketException
-import java.net.SocketTimeoutException
-import java.net.UnknownHostException
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -60,7 +56,6 @@ import org.moire.ultrasonic.audiofx.EqualizerController
 import org.moire.ultrasonic.data.ActiveServerProvider
 import org.moire.ultrasonic.data.CachedDataSource
 import org.moire.ultrasonic.data.LibraryAccessState
-import org.moire.ultrasonic.data.causeChain
 import org.moire.ultrasonic.domain.Track
 import org.moire.ultrasonic.imageloader.ArtworkBitmapLoader
 import org.moire.ultrasonic.provider.UltrasonicAppWidgetProvider
@@ -120,6 +115,16 @@ class PlaybackService :
     override fun onCreate() {
         Timber.i("onCreate called")
         super.onCreate()
+
+        // Keep the media notification (and with it the foreground service) whenever the
+        // queue is non-empty, even while the player sits in STATE_IDLE. The media3
+        // default (AFTER_STOP_OR_ERROR) re-hides the notification for a queue that was
+        // restored but not prepared yet, so a service restart after a fatal error could
+        // leave playback dead with no notification and no way back into the player.
+        // A visible notification for a stopped player lets the user resume or dismiss
+        // it instead of silently losing playback (issue 1313).
+        setShowNotificationForIdlePlayer(SHOW_NOTIFICATION_FOR_IDLE_PLAYER_ALWAYS)
+
         initializeSessionAndPlayer()
         setListener(MediaSessionServiceListener())
     }
@@ -548,8 +553,9 @@ class PlaybackService :
     /**
      * Recovers from a failed playback item without disturbing the queue. A transient
      * connectivity failure gets a bounded number of same-item retries, other recoverable
-     * failures (e.g. OfflineException for a queued streaming track while offline) advance
-     * to the next item in play order. The queue itself is never edited here: entries
+     * failures (e.g. OfflineException for a queued streaming track while offline, or an
+     * item-level error such as a bad HTTP status or an undecodable file) advance to the
+     * next item in play order. The queue itself is never edited here: entries
      * survive so playback continues wherever material is available, and the original
      * queue is intact once the server is reachable again.
      *
@@ -558,8 +564,10 @@ class PlaybackService :
      * offline mode.
      */
     private fun recoverFromPlaybackError(error: PlaybackException) {
-        val connectivity = error.hasTransientConnectivityFailure()
-        if (!connectivity && !error.hasOfflineCause()) return
+        val category = PlaybackErrorClassifier.classify(error)
+        if (category == PlaybackErrorClassifier.Category.UNEXPECTED) return
+
+        val connectivity = category == PlaybackErrorClassifier.Category.TRANSIENT_CONNECTIVITY
 
         when (val recovery = failureTracker.onItemFailure(retryable = connectivity)) {
             is PlaybackFailureTracker.Recovery.RetrySameItem ->
@@ -620,19 +628,6 @@ class PlaybackService :
         pendingRecovery?.let(mainHandler::removeCallbacks)
         pendingRecovery = null
     }
-
-    private fun PlaybackException.hasTransientConnectivityFailure(): Boolean =
-        errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED ||
-            errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT ||
-            causeChain().any {
-                it is SocketTimeoutException ||
-                    it is ConnectException ||
-                    it is SocketException ||
-                    it is UnknownHostException
-            }
-
-    private fun PlaybackException.hasOfflineCause(): Boolean =
-        causeChain().any { it is OfflineException }
 
     private val listener: Player.Listener = object : Player.Listener {
         override fun onPlayerError(error: PlaybackException) {
