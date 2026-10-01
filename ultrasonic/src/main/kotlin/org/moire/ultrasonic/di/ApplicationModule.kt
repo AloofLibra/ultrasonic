@@ -5,6 +5,7 @@ import org.koin.dsl.module
 import org.moire.ultrasonic.adapters.PopupMenuFactory
 import org.moire.ultrasonic.data.ActiveServerProvider
 import org.moire.ultrasonic.log.TimberOkHttpLogger
+import org.moire.ultrasonic.service.DownloadService
 import org.moire.ultrasonic.service.MusicServiceFactory
 import org.moire.ultrasonic.subsonic.ImageLoaderProvider
 import org.moire.ultrasonic.subsonic.VideoPlayer
@@ -28,7 +29,7 @@ val applicationModule = module {
     single { ImageLoaderProvider { get<MusicServiceFactory>().apiClient() } }
 
     single { PopupMenuFactory(get()) }
-    single { CacheCleaner(get(), get()) }
+    single { CacheCleaner(get(), get()) { DownloadService.inFlightDownloads() } }
     single { CommunicationError(get()) }
     single { DownloadUtil(get(), get(), get()) }
     single { ContextMenuUtil(get(), get(), get()) }
