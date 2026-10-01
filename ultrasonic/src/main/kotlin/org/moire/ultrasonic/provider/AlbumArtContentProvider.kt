@@ -67,9 +67,12 @@ class AlbumArtContentProvider :
         // called from other processes before Koin was started. In that case serve the file
         // from the cache, but don't trigger a download.
         if (GlobalContext.getOrNull() != null) {
-            imageLoaderProvider.executeOn {
-                it.downloadCoverArt(parts[0], albumArtFile)
-            }
+            // Download synchronously: openFile runs on a Binder thread and callers expect
+            // the file to exist (or the request to have failed) when this returns. A
+            // fire-and-forget download made callers re-query and re-trigger the download,
+            // spamming the server with getCoverArt requests.
+            imageLoaderProvider.getImageLoader()
+                .downloadCoverArtBlocking(parts[0], albumArtFile)
         } else {
             Timber.w("AlbumArtContentProvider queried before Koin started, serving cache only")
         }

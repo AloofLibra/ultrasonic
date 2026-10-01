@@ -222,7 +222,7 @@
             a:title="@string/settings.cache_location"
             app:iconSpaceReserved="false"/>
         <ListPreference
-            a:defaultValue="3"
+            a:defaultValue="5"
             a:entries="@array/preloadCountNames"
             a:entryValues="@array/preloadCountValues"
             a:key="@string/setting_key.preload_count"
