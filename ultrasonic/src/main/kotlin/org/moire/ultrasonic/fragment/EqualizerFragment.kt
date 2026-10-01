@@ -27,7 +27,7 @@ import java.util.Locale
 import org.moire.ultrasonic.R
 import org.moire.ultrasonic.audiofx.EqualizerController
 import org.moire.ultrasonic.fragment.FragmentTitle.setTitle
-import org.moire.ultrasonic.util.Util.applyTheme
+import org.moire.ultrasonic.util.UiUtil.applyTheme
 import timber.log.Timber
 
 /**

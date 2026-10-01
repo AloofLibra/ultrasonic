@@ -102,10 +102,11 @@ import org.moire.ultrasonic.subsonic.ShareHandler
 import org.moire.ultrasonic.util.CommunicationError
 import org.moire.ultrasonic.util.ConfirmationDialog
 import org.moire.ultrasonic.util.CoroutinePatterns
+import org.moire.ultrasonic.util.FormatUtil
 import org.moire.ultrasonic.util.Settings
-import org.moire.ultrasonic.util.Util
-import org.moire.ultrasonic.util.Util.themeColor
-import org.moire.ultrasonic.util.Util.toast
+import org.moire.ultrasonic.util.UiUtil
+import org.moire.ultrasonic.util.UiUtil.themeColor
+import org.moire.ultrasonic.util.UiUtil.toast
 import org.moire.ultrasonic.util.toTrack
 import org.moire.ultrasonic.view.AutoRepeatButton
 import timber.log.Timber
@@ -199,7 +200,7 @@ class PlayerFragment :
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        Util.applyTheme(this.context)
+        UiUtil.applyTheme(this.context)
         super.onCreate(savedInstanceState)
     }
 
@@ -774,7 +775,7 @@ class PlayerFragment :
                     val playerPosition = playerViewModel.readProgress().currentPositionMs
                         .coerceIn(0, Int.MAX_VALUE.toLong()).toInt()
                     track.bookmarkPosition = playerPosition
-                    val bookmarkTime = Util.formatTotalDuration(playerPosition.toLong(), true)
+                    val bookmarkTime = FormatUtil.formatTotalDuration(playerPosition.toLong(), true)
                     withContext(Dispatchers.IO) {
                         runCatching {
                             musicServiceFactory
@@ -1030,7 +1031,7 @@ class PlayerFragment :
                         R.drawable.ic_menu_remove_all,
                         null
                     )
-                    val iconSize = Util.dpToPx(ICON_SIZE, activity!!)
+                    val iconSize = UiUtil.dpToPx(ICON_SIZE, activity!!)
                     val swipeRatio = abs(dX) / viewHolder.itemView.width.toFloat()
                     val itemAlpha = ALPHA_FULL - swipeRatio
                     val backgroundAlpha = min(ALPHA_HALF + swipeRatio, ALPHA_FULL)
@@ -1044,7 +1045,7 @@ class PlayerFragment :
                             itemView.bottom.toFloat()
                         )
                         canvas.drawColor(backgroundColor)
-                        val left = itemView.left + Util.dpToPx(16, activity!!)
+                        val left = itemView.left + UiUtil.dpToPx(16, activity!!)
                         val top = itemView.top + (itemView.bottom - itemView.top - iconSize) / 2
                         drawable?.setBounds(left, top, left + iconSize, top + iconSize)
                         drawable?.draw(canvas)
@@ -1056,7 +1057,7 @@ class PlayerFragment :
                             itemView.bottom.toFloat()
                         )
                         canvas.drawColor(backgroundColor)
-                        val left = itemView.right - Util.dpToPx(16, activity!!) - iconSize
+                        val left = itemView.right - UiUtil.dpToPx(16, activity!!) - iconSize
                         val top = itemView.top + (itemView.bottom - itemView.top - iconSize) / 2
                         drawable?.setBounds(left, top, left + iconSize, top + iconSize)
                         drawable?.draw(canvas)
@@ -1106,7 +1107,7 @@ class PlayerFragment :
         }
         val totalSongs = state.queueInPlayOrder.size
         val currentSongIndex = state.currentPlayOrderIndex + 1
-        val duration = Util.formatTotalDuration(totalDuration)
+        val duration = FormatUtil.formatTotalDuration(totalDuration)
         val trackFormat =
             String.format(Locale.getDefault(), "%d / %d", currentSongIndex, totalSongs)
         if (currentSong != null) {
@@ -1185,8 +1186,8 @@ class PlayerFragment :
         }
 
         if (currentSong != null) {
-            positionTextView.text = Util.formatTotalDuration(millisPlayed.toLong(), true)
-            durationTextView.text = Util.formatTotalDuration(duration.toLong(), true)
+            positionTextView.text = FormatUtil.formatTotalDuration(millisPlayed.toLong(), true)
+            durationTextView.text = FormatUtil.formatTotalDuration(duration.toLong(), true)
             progressBar.max = if (duration == 0) 100 else duration // Work-around for apparent bug.
             progressBar.progress = millisPlayed
             progressBar.isEnabled = state.isPlaying || isJukeboxEnabled

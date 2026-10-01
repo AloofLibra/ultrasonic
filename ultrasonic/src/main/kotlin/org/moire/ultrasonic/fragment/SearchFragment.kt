@@ -41,8 +41,8 @@ import org.moire.ultrasonic.service.PlaybackRepository
 import org.moire.ultrasonic.subsonic.VideoPlayer
 import org.moire.ultrasonic.util.ContextMenuUtil
 import org.moire.ultrasonic.util.RefreshableFragment
-import org.moire.ultrasonic.util.Util
-import org.moire.ultrasonic.util.Util.toast
+import org.moire.ultrasonic.util.UiUtil
+import org.moire.ultrasonic.util.UiUtil.toast
 import org.moire.ultrasonic.util.toastingExceptionHandler
 
 /**
@@ -134,7 +134,7 @@ class SearchFragment :
     }
 
     override fun onDestroyView() {
-        Util.hideKeyboard(activity)
+        UiUtil.hideKeyboard(activity)
         super.onDestroyView()
     }
 

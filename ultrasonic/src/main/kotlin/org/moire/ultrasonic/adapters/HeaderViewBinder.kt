@@ -13,6 +13,7 @@ import java.lang.ref.WeakReference
 import java.util.Random
 import org.moire.ultrasonic.R
 import org.moire.ultrasonic.subsonic.ImageLoaderProvider
+import org.moire.ultrasonic.util.FormatUtil
 import org.moire.ultrasonic.util.Util
 
 /**
@@ -98,7 +99,7 @@ class HeaderViewBinder(context: Context, private val imageLoaderProvider: ImageL
         )
         holder.songCountView.text = songs
 
-        val duration = Util.formatTotalDuration(item.totalDuration)
+        val duration = FormatUtil.formatTotalDuration(item.totalDuration)
         holder.durationView.text = duration
     }
 }

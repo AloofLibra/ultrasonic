@@ -15,7 +15,7 @@ import org.moire.ultrasonic.domain.Track
 import org.moire.ultrasonic.service.PlaybackQueueActions
 import org.moire.ultrasonic.service.QueueInsertionMode
 import org.moire.ultrasonic.subsonic.ShareHandler
-import org.moire.ultrasonic.util.Util.navigateToCurrent
+import org.moire.ultrasonic.util.UiUtil.navigateToCurrent
 
 class ContextMenuUtil(
     private val playbackQueue: PlaybackQueueActions,

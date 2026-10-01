@@ -37,9 +37,9 @@ import org.moire.ultrasonic.service.PlaybackRepository
 import org.moire.ultrasonic.service.PlaybackSnapshot
 import org.moire.ultrasonic.service.UltrasonicBus
 import org.moire.ultrasonic.util.CoroutinePatterns
+import org.moire.ultrasonic.util.FormatUtil
 import org.moire.ultrasonic.util.Settings
-import org.moire.ultrasonic.util.Util
-import org.moire.ultrasonic.util.Util.themeColor
+import org.moire.ultrasonic.util.UiUtil.themeColor
 
 const val INDICATOR_THICKNESS_INDEFINITE = 5
 const val INDICATOR_THICKNESS_DEFINITE = 10
@@ -132,7 +132,7 @@ class TrackViewHolder(
             }
         }
 
-        val entryDescription = Util.readableEntryDescription(song)
+        val entryDescription = FormatUtil.readableEntryDescription(song)
 
         artist.text = entryDescription.artist
         title.text = entryDescription.title

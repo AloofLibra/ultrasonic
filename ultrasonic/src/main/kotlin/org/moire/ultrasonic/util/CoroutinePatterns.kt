@@ -20,7 +20,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import org.koin.core.context.GlobalContext
-import org.moire.ultrasonic.util.Util.toast
+import org.moire.ultrasonic.util.UiUtil.toast
 import timber.log.Timber
 
 object CoroutinePatterns {

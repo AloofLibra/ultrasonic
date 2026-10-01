@@ -69,10 +69,11 @@ import org.moire.ultrasonic.service.RatingManager
 import org.moire.ultrasonic.subsonic.ImageLoaderProvider
 import org.moire.ultrasonic.util.Constants
 import org.moire.ultrasonic.util.CoroutinePatterns
+import org.moire.ultrasonic.util.NotificationUtil
+import org.moire.ultrasonic.util.NotificationUtil.stopForegroundRemoveNotification
 import org.moire.ultrasonic.util.Settings
 import org.moire.ultrasonic.util.Storage
 import org.moire.ultrasonic.util.Util
-import org.moire.ultrasonic.util.Util.stopForegroundRemoveNotification
 import org.moire.ultrasonic.util.toMediaItem
 import org.moire.ultrasonic.util.toTrack
 import timber.log.Timber
@@ -816,7 +817,7 @@ class PlaybackService :
          */
         override fun onForegroundServiceStartNotAllowedException() {
             val notificationManagerCompat = NotificationManagerCompat.from(this@PlaybackService)
-            Util.ensureNotificationChannel(
+            NotificationUtil.ensureNotificationChannel(
                 id = NOTIFICATION_CHANNEL_ID,
                 name = NOTIFICATION_CHANNEL_NAME,
                 notificationManager = notificationManagerCompat
@@ -841,7 +842,7 @@ class PlaybackService :
                     .setPriority(NotificationCompat.PRIORITY_DEFAULT)
                     .setAutoCancel(true)
 
-            Util.postNotificationIfPermitted(
+            NotificationUtil.postNotificationIfPermitted(
                 notificationManagerCompat,
                 NOTIFICATION_ID,
                 builder.build()

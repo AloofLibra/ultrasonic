@@ -3,6 +3,7 @@ package org.moire.ultrasonic.subsonic
 import org.moire.ultrasonic.R
 import org.moire.ultrasonic.app.UApp
 import org.moire.ultrasonic.data.ActiveServerProvider
+import org.moire.ultrasonic.util.UiUtil
 import org.moire.ultrasonic.util.Util
 
 /**
@@ -11,9 +12,9 @@ import org.moire.ultrasonic.util.Util
 class NetworkAndStorageChecker(private val activeServerProvider: ActiveServerProvider) {
     fun warnIfNetworkOrStorageUnavailable() {
         if (!Util.isExternalStoragePresent()) {
-            Util.toast(R.string.select_album_no_sdcard, true, UApp.applicationContext())
+            UiUtil.toast(R.string.select_album_no_sdcard, true, UApp.applicationContext())
         } else if (!activeServerProvider.isOffline() && !Util.hasUsableNetwork()) {
-            Util.toast(R.string.select_album_no_network, true, UApp.applicationContext())
+            UiUtil.toast(R.string.select_album_no_network, true, UApp.applicationContext())
         }
     }
 }

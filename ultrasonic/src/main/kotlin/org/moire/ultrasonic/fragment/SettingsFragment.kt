@@ -40,6 +40,7 @@ import org.moire.ultrasonic.util.Constants
 import org.moire.ultrasonic.util.ErrorDialog
 import org.moire.ultrasonic.util.FileUtil.albumArtDirectory
 import org.moire.ultrasonic.util.FileUtil.ultrasonicDirectory
+import org.moire.ultrasonic.util.FormatUtil.formatBytes
 import org.moire.ultrasonic.util.InfoDialog
 import org.moire.ultrasonic.util.SelectCacheActivityContract
 import org.moire.ultrasonic.util.Settings
@@ -48,8 +49,7 @@ import org.moire.ultrasonic.util.Settings.preferences
 import org.moire.ultrasonic.util.Storage
 import org.moire.ultrasonic.util.TimeSpanPreference
 import org.moire.ultrasonic.util.TimeSpanPreferenceDialogFragmentCompat
-import org.moire.ultrasonic.util.Util.formatBytes
-import org.moire.ultrasonic.util.Util.toast
+import org.moire.ultrasonic.util.UiUtil.toast
 import timber.log.Timber
 
 /**

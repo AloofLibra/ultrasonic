@@ -24,7 +24,7 @@ import org.moire.ultrasonic.R
 import org.moire.ultrasonic.fragment.FragmentTitle.setTitle
 import org.moire.ultrasonic.service.MusicServiceFactory
 import org.moire.ultrasonic.util.RefreshableFragment
-import org.moire.ultrasonic.util.Util.applyTheme
+import org.moire.ultrasonic.util.UiUtil.applyTheme
 import org.moire.ultrasonic.util.toastingExceptionHandler
 
 /**

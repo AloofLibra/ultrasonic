@@ -3,8 +3,8 @@ package org.moire.ultrasonic.adapters
 import java.util.HashSet
 import org.moire.ultrasonic.domain.Identifiable
 import org.moire.ultrasonic.domain.MusicDirectory
+import org.moire.ultrasonic.util.FormatUtil.getGrandparent
 import org.moire.ultrasonic.util.Settings.shouldUseFolderForArtistName
-import org.moire.ultrasonic.util.Util.getGrandparent
 
 class AlbumHeader(var entries: List<MusicDirectory.Child>, var name: String?) : Identifiable {
     var isAllVideo: Boolean

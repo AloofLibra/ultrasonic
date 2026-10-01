@@ -43,10 +43,10 @@ import org.moire.ultrasonic.fragment.FragmentTitle.setTitle
 import org.moire.ultrasonic.model.ChatViewModel
 import org.moire.ultrasonic.service.MusicServiceFactory
 import org.moire.ultrasonic.subsonic.ImageLoaderProvider
+import org.moire.ultrasonic.util.FormatUtil.isNullOrWhiteSpace
 import org.moire.ultrasonic.util.RefreshableFragment
 import org.moire.ultrasonic.util.Settings
-import org.moire.ultrasonic.util.Util.applyTheme
-import org.moire.ultrasonic.util.Util.isNullOrWhiteSpace
+import org.moire.ultrasonic.util.UiUtil.applyTheme
 import org.moire.ultrasonic.util.toastingExceptionHandler
 import org.moire.ultrasonic.view.ChatAdapter
 
