@@ -32,7 +32,7 @@ import org.moire.ultrasonic.model.ServerSettingsModel
 import org.moire.ultrasonic.service.MusicServiceFactory
 import org.moire.ultrasonic.subsonic.ImageLoaderProvider
 import org.moire.ultrasonic.util.RefreshableFragment
-import org.moire.ultrasonic.util.Util
+import org.moire.ultrasonic.util.UiUtil
 
 /**
  * An abstract Model, which can be extended to display a list of items of type T from the API
@@ -156,7 +156,7 @@ abstract class MultiListFragment<T : Identifiable> :
 
     @Override
     override fun onCreate(savedInstanceState: Bundle?) {
-        Util.applyTheme(this.context)
+        UiUtil.applyTheme(this.context)
         super.onCreate(savedInstanceState)
     }
 

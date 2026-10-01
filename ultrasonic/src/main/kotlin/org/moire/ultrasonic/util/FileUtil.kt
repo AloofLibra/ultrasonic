@@ -159,7 +159,7 @@ object FileUtil {
      */
     private fun getAlbumArtKey(albumDirPath: String, large: Boolean): String {
         val suffix = if (large) SUFFIX_LARGE else SUFFIX_SMALL
-        return String.format(Locale.ROOT, "%s%s", Util.md5Hex(albumDirPath), suffix)
+        return String.format(Locale.ROOT, "%s%s", FormatUtil.md5Hex(albumDirPath), suffix)
     }
 
     fun getAvatarFile(username: String?): File? {
@@ -167,7 +167,7 @@ object FileUtil {
             return null
         }
         val albumArtDir = albumArtDirectory
-        val md5Hex = Util.md5Hex(username)
+        val md5Hex = FormatUtil.md5Hex(username)
         return File(albumArtDir, String.format(Locale.ROOT, "%s%s", md5Hex, SUFFIX_LARGE))
     }
 

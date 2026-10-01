@@ -33,7 +33,7 @@ import org.moire.ultrasonic.model.NowPlayingViewModel
 import org.moire.ultrasonic.service.UltrasonicBus
 import org.moire.ultrasonic.subsonic.ImageLoaderProvider
 import org.moire.ultrasonic.util.Settings
-import org.moire.ultrasonic.util.Util.applyTheme
+import org.moire.ultrasonic.util.UiUtil.applyTheme
 import org.moire.ultrasonic.util.Util.getNotificationImageSize
 import org.moire.ultrasonic.util.toTrack
 import timber.log.Timber

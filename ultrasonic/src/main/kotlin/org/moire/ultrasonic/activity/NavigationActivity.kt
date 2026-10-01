@@ -67,10 +67,12 @@ import org.moire.ultrasonic.util.CacheCleaner
 import org.moire.ultrasonic.util.Constants
 import org.moire.ultrasonic.util.InfoDialog
 import org.moire.ultrasonic.util.LocaleHelper
+import org.moire.ultrasonic.util.NotificationUtil
 import org.moire.ultrasonic.util.ServerColor
 import org.moire.ultrasonic.util.Settings
 import org.moire.ultrasonic.util.ShortcutUtil
 import org.moire.ultrasonic.util.Storage
+import org.moire.ultrasonic.util.UiUtil
 import org.moire.ultrasonic.util.UncaughtExceptionHandler
 import org.moire.ultrasonic.util.Util
 import org.moire.ultrasonic.util.toMediaItem
@@ -130,7 +132,7 @@ class NavigationActivity : ScopeActivity() {
         }
 
         setUncaughtExceptionHandler()
-        Util.applyTheme(this)
+        UiUtil.applyTheme(this)
 
         super.onCreate(savedInstanceState)
 
@@ -204,7 +206,7 @@ class NavigationActivity : ScopeActivity() {
         }
 
         // Ask for permission to send notifications
-        Util.ensurePermissionToPostNotification(this)
+        NotificationUtil.ensurePermissionToPostNotification(this)
 
         lifecycleScope.launch {
             UltrasonicBus.dismissNowPlayingCommand.collect {

@@ -19,7 +19,7 @@ import androidx.fragment.app.Fragment
 import java.util.Locale
 import org.moire.ultrasonic.BuildConfig
 import org.moire.ultrasonic.R
-import org.moire.ultrasonic.util.Util.applyTheme
+import org.moire.ultrasonic.util.UiUtil.applyTheme
 import org.moire.ultrasonic.util.Util.getVersionName
 
 /**

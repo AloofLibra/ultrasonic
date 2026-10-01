@@ -30,10 +30,10 @@ import org.moire.ultrasonic.domain.Share
 import org.moire.ultrasonic.domain.Track
 import org.moire.ultrasonic.domain.UserInfo
 import org.moire.ultrasonic.util.EntryByDiscAndTrackComparator
+import org.moire.ultrasonic.util.FormatUtil
 import org.moire.ultrasonic.util.LRUCache
 import org.moire.ultrasonic.util.Settings
 import org.moire.ultrasonic.util.TimeLimitedCache
-import org.moire.ultrasonic.util.Util
 
 @Suppress("TooManyFunctions")
 class CachedMusicService(
@@ -408,7 +408,9 @@ class CachedMusicService(
     private fun checkSettingsChanged() {
         val newUrl = activeServerProvider.getRestUrl(null)
         val newFolderId = activeServerProvider.getActiveServer().musicFolderId
-        if (!Util.equals(newUrl, restUrl) || !Util.equals(cachedMusicFolderId, newFolderId)) {
+        if (!FormatUtil.equals(newUrl, restUrl) ||
+            !FormatUtil.equals(cachedMusicFolderId, newFolderId)
+        ) {
             // Switch database
             metaDatabase = activeServerProvider.getActiveMetaDatabase()
             cachedArtists = metaDatabase.artistDao()

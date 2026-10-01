@@ -43,10 +43,11 @@ import org.moire.ultrasonic.util.CacheCleaner
 import org.moire.ultrasonic.util.FileUtil.getCompleteFile
 import org.moire.ultrasonic.util.FileUtil.getPartialFile
 import org.moire.ultrasonic.util.FileUtil.getPinnedFile
+import org.moire.ultrasonic.util.NotificationUtil
+import org.moire.ultrasonic.util.NotificationUtil.stopForegroundRemoveNotification
 import org.moire.ultrasonic.util.Settings
 import org.moire.ultrasonic.util.Storage
 import org.moire.ultrasonic.util.Util
-import org.moire.ultrasonic.util.Util.stopForegroundRemoveNotification
 import timber.log.Timber
 
 private const val NOTIFICATION_CHANNEL_ID = "org.moire.ultrasonic"
@@ -91,7 +92,7 @@ class DownloadService :
         val notificationManagerCompat = NotificationManagerCompat.from(this)
 
         // Create Notification Channel
-        Util.ensureNotificationChannel(
+        NotificationUtil.ensureNotificationChannel(
             id = NOTIFICATION_CHANNEL_ID,
             name = NOTIFICATION_CHANNEL_NAME,
             importance = 2,
@@ -227,7 +228,7 @@ class DownloadService :
             .setWhen(System.currentTimeMillis())
             .setShowWhen(false)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-            .setContentIntent(Util.getPendingIntentToShowPlayer(this))
+            .setContentIntent(NotificationUtil.getPendingIntentToShowPlayer(this))
             .setPriority(NotificationCompat.PRIORITY_LOW)
     }
 
@@ -236,7 +237,7 @@ class DownloadService :
 
         if (isInForeground) {
             val manager = NotificationManagerCompat.from(this)
-            Util.postNotificationIfPermitted(manager, NOTIFICATION_ID, notification)
+            NotificationUtil.postNotificationIfPermitted(manager, NOTIFICATION_ID, notification)
             Timber.v("Updated notification")
         } else {
             startForeground(NOTIFICATION_ID, notification)

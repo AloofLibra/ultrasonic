@@ -30,7 +30,7 @@ import org.moire.ultrasonic.util.ConfirmationDialog
 import org.moire.ultrasonic.util.Settings
 import org.moire.ultrasonic.util.ShareDetails
 import org.moire.ultrasonic.util.TimeSpanPicker
-import org.moire.ultrasonic.util.Util.getString
+import org.moire.ultrasonic.util.UiUtil.getString
 import org.moire.ultrasonic.util.Util.ifNotNull
 
 /**

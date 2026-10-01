@@ -46,7 +46,7 @@ import org.moire.ultrasonic.util.CommunicationError
 import org.moire.ultrasonic.util.ErrorDialog
 import org.moire.ultrasonic.util.InfoDialog
 import org.moire.ultrasonic.util.ServerColor
-import org.moire.ultrasonic.util.Util
+import org.moire.ultrasonic.util.UiUtil
 import timber.log.Timber
 
 private const val DIALOG_PADDING = 12
@@ -82,7 +82,7 @@ class EditServerFragment : Fragment() {
 
     @Override
     override fun onCreate(savedInstanceState: Bundle?) {
-        Util.applyTheme(this.context)
+        UiUtil.applyTheme(this.context)
         super.onCreate(savedInstanceState)
     }
 
@@ -209,7 +209,7 @@ class EditServerFragment : Fragment() {
     }
 
     override fun onStop() {
-        Util.hideKeyboard(activity)
+        UiUtil.hideKeyboard(activity)
         confirmCloseCallback.isEnabled = false
         super.onStop()
     }

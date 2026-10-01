@@ -17,7 +17,7 @@ import org.moire.ultrasonic.data.ActiveServerProvider
 import org.moire.ultrasonic.data.ServerSetting
 import org.moire.ultrasonic.model.ServerSettingsModel
 import org.moire.ultrasonic.util.ErrorDialog
-import org.moire.ultrasonic.util.Util
+import org.moire.ultrasonic.util.UiUtil
 import timber.log.Timber
 
 /**
@@ -32,7 +32,7 @@ class ServerSelectorFragment : Fragment() {
 
     @Override
     override fun onCreate(savedInstanceState: Bundle?) {
-        Util.applyTheme(this.context)
+        UiUtil.applyTheme(this.context)
         super.onCreate(savedInstanceState)
     }
 

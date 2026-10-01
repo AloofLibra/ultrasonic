@@ -54,8 +54,8 @@ import org.moire.ultrasonic.util.DownloadAction
 import org.moire.ultrasonic.util.DownloadUtil
 import org.moire.ultrasonic.util.EntryByDiscAndTrackComparator
 import org.moire.ultrasonic.util.Settings
-import org.moire.ultrasonic.util.Util.navigateToCurrent
-import org.moire.ultrasonic.util.Util.toast
+import org.moire.ultrasonic.util.UiUtil.navigateToCurrent
+import org.moire.ultrasonic.util.UiUtil.toast
 import org.moire.ultrasonic.util.toastingExceptionHandler
 import org.moire.ultrasonic.view.SortOrder
 import org.moire.ultrasonic.view.ViewCapabilities

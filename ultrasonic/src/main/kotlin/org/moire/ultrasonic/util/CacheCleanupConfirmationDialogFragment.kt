@@ -38,8 +38,8 @@ class CacheCleanupConfirmationDialogFragment : DialogFragment() {
             .setMessage(
                 getString(
                     R.string.download_cache_cleanup_confirmation,
-                    Util.formatBytes(bytesToDelete),
-                    Util.formatBytes(cacheSizeBytes)
+                    FormatUtil.formatBytes(bytesToDelete),
+                    FormatUtil.formatBytes(cacheSizeBytes)
                 )
             )
             .setPositiveButton(R.string.download_cache_cleanup_download_anyway) { _, _ ->

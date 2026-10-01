@@ -24,8 +24,8 @@ import org.moire.ultrasonic.di.DB_FILENAME
 import org.moire.ultrasonic.service.UltrasonicBus
 import org.moire.ultrasonic.util.Constants
 import org.moire.ultrasonic.util.CoroutinePatterns
+import org.moire.ultrasonic.util.FormatUtil
 import org.moire.ultrasonic.util.Settings
-import org.moire.ultrasonic.util.Util
 import timber.log.Timber
 
 /**
@@ -386,7 +386,7 @@ class ActiveServerProvider(private val repository: ServerSettingDao) :
         var password: String = activeServer.password
 
         // Slightly obfuscate password
-        password = "enc:" + Util.utf8HexEncode(password)
+        password = "enc:" + FormatUtil.utf8HexEncode(password)
         builder.append(serverUrl)
         if (builder[builder.length - 1] != '/') {
             builder.append('/')

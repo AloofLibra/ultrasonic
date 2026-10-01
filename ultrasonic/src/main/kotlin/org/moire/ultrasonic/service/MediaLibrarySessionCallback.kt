@@ -53,6 +53,7 @@ import org.moire.ultrasonic.domain.SearchCriteria
 import org.moire.ultrasonic.domain.SearchResult
 import org.moire.ultrasonic.domain.Track
 import org.moire.ultrasonic.util.FileUtil
+import org.moire.ultrasonic.util.UiUtil
 import org.moire.ultrasonic.util.Util
 import org.moire.ultrasonic.util.buildMediaItem
 import org.moire.ultrasonic.util.toMediaItem
@@ -1616,7 +1617,7 @@ class MediaLibrarySessionCallback(
             isPlayable = !isBrowsable,
             isBrowsable = isBrowsable,
             imageUri = if (icon != null) {
-                Util.getUriToDrawable(applicationContext, icon)
+                UiUtil.getUriToDrawable(applicationContext, icon)
             } else {
                 null
             },

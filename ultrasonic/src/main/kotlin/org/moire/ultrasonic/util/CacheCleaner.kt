@@ -25,9 +25,9 @@ import org.moire.ultrasonic.util.FileUtil.getPlaylistDirectory
 import org.moire.ultrasonic.util.FileUtil.getPlaylistFile
 import org.moire.ultrasonic.util.FileUtil.listFiles
 import org.moire.ultrasonic.util.FileUtil.musicDirectory
+import org.moire.ultrasonic.util.FormatUtil.formatBytes
 import org.moire.ultrasonic.util.Settings.cacheSizeMB
 import org.moire.ultrasonic.util.Storage.delete
-import org.moire.ultrasonic.util.Util.formatBytes
 import timber.log.Timber
 
 /**

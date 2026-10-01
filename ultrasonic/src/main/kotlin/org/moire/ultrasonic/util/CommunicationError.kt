@@ -77,7 +77,7 @@ class CommunicationError(private val activeServerProvider: ActiveServerProvider)
             }
 
             if (showToast) {
-                Util.toast(message, shortDuration = false, context = context)
+                UiUtil.toast(message, shortDuration = false, context = context)
             } else {
                 ErrorDialog(context, message).show()
             }

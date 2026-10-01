@@ -6,6 +6,7 @@ import androidx.core.net.toUri
 import org.moire.ultrasonic.R
 import org.moire.ultrasonic.domain.Track
 import org.moire.ultrasonic.service.MusicServiceFactory
+import org.moire.ultrasonic.util.UiUtil
 import org.moire.ultrasonic.util.Util
 
 /**
@@ -15,7 +16,7 @@ class VideoPlayer(private val musicServiceFactory: MusicServiceFactory) {
 
     fun playVideo(context: Context, track: Track?) {
         if (!Util.hasUsableNetwork() || track == null) {
-            Util.toast(R.string.select_album_no_network, true, context)
+            UiUtil.toast(R.string.select_album_no_network, true, context)
             return
         }
         try {
@@ -31,7 +32,7 @@ class VideoPlayer(private val musicServiceFactory: MusicServiceFactory) {
             )
             context.startActivity(intent)
         } catch (all: Exception) {
-            Util.toast(all.toString(), false, context)
+            UiUtil.toast(all.toString(), false, context)
         }
     }
 }

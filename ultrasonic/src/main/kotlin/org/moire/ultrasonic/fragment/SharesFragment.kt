@@ -45,7 +45,7 @@ import org.moire.ultrasonic.util.DownloadAction
 import org.moire.ultrasonic.util.DownloadUtil
 import org.moire.ultrasonic.util.InfoDialog
 import org.moire.ultrasonic.util.TimeSpanPicker
-import org.moire.ultrasonic.util.Util.toast
+import org.moire.ultrasonic.util.UiUtil.toast
 import org.moire.ultrasonic.util.toastingExceptionHandler
 
 /**
