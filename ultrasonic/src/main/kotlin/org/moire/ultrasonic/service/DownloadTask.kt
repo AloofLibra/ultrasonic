@@ -206,8 +206,14 @@ class DownloadTask(
             exception
         ->
         Timber.w(exception, "Exception in DownloadTask ${downloadTrack.pinnedFile}")
-        Storage.delete(downloadTrack.completeFile)
-        Storage.delete(downloadTrack.pinnedFile)
+        // Only ever touch the partial file here: the complete/pinned files may hold a
+        // download that has already been finalized (the exception may have happened
+        // during a post-rename step such as the catalog write), so deleting them would
+        // destroy finished data. The partial file is removed so that a retry does not
+        // append to a possibly untrustworthy stream; pure cancellation keeps the partial
+        // file, because the exception handler is not invoked for CancellationException
+        // and cancelled downloads should remain resumable.
+        Storage.delete(downloadTrack.partialFile)
     }
 
     fun start() {

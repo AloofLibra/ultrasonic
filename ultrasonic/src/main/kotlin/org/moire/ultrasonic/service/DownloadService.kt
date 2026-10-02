@@ -423,7 +423,7 @@ class DownloadService :
         private suspend fun deleteAsync(track: Track) {
             withContext(Dispatchers.IO) {
                 downloadQueue.get(track.id)?.let { downloadQueue.remove(it) }
-                failedList[track.id]?.let { downloadQueue.remove(it) }
+                failedList.remove(track.id)
                 cancelDownload(track)
 
                 Storage.delete(track.getPartialFile())
