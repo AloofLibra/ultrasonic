@@ -376,22 +376,14 @@ class DownloadService :
                 val completeFile = Storage.getFromPath(track.getCompleteFile())
 
                 if (shouldPin) {
-                    pinnedFile?.let {
-                        null
-                    }
                     completeFile?.let {
                         Storage.renameOrDeleteIfAlreadyExists(it, track.getPinnedFile())
                         postState(track, DownloadState.PINNED)
-                        null
                     }
                 } else {
-                    completeFile?.let {
-                        null
-                    }
                     pinnedFile?.let {
                         Storage.renameOrDeleteIfAlreadyExists(it, track.getCompleteFile())
                         postState(track, DownloadState.DONE)
-                        null
                     }
                 }
                 val localPath = when {
