@@ -140,12 +140,15 @@ class DownloadTask(
         if (SystemClock.elapsedRealtime() - lastPostTime > REFRESH_INTERVAL) {
             lastPostTime = SystemClock.elapsedRealtime()
 
-            // If the file size is unknown we can only provide null as the progress
+            // If the file size is unknown we can only provide null as the progress.
+            // Clamp the result: the metadata size may differ from the actually transferred
+            // bytes (transcoding) or from the resumed total, so the raw value can leave
+            // the 0..100 range.
             val size = downloadTrack.track.size ?: 0
             val progress = if (size <= 0) {
                 null
             } else {
-                (totalBytesCopied * 100 / (size)).toInt()
+                (totalBytesCopied * 100 / size).toInt().coerceIn(0, 100)
             }
 
             setState(DownloadState.DOWNLOADING, progress)
