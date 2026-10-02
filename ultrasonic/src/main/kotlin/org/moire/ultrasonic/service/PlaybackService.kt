@@ -60,6 +60,7 @@ import org.moire.ultrasonic.data.LibraryAccessState
 import org.moire.ultrasonic.domain.Track
 import org.moire.ultrasonic.imageloader.ArtworkBitmapLoader
 import org.moire.ultrasonic.provider.UltrasonicAppWidgetProvider
+import org.moire.ultrasonic.service.DownloadManager
 import org.moire.ultrasonic.service.MusicServiceFactory
 import org.moire.ultrasonic.service.RatingManager
 import org.moire.ultrasonic.subsonic.ImageLoaderProvider
@@ -84,6 +85,7 @@ class PlaybackService :
     private lateinit var mediaLibrarySession: MediaLibrarySession
     private var equalizer: EqualizerController? = null
     private val activeServerProvider: ActiveServerProvider by inject()
+    private val downloadManager: DownloadManager by inject()
     private val musicServiceFactory: MusicServiceFactory by inject()
     private val playbackStateSerializer: PlaybackStateSerializer by inject()
     private val ratingManager: RatingManager by inject()
@@ -250,7 +252,7 @@ class PlaybackService :
             if (previous == null) return@collect
 
             if (state.selectedServerId != previous.selectedServerId) {
-                DownloadService.requestStop()
+                downloadManager.requestStop()
             }
 
             val desiredBackend = if (!activeServerProvider.isOffline() &&
@@ -310,7 +312,7 @@ class PlaybackService :
 
     private fun updateBackendFromController(newBackend: PlaybackBackend) {
         player.pause()
-        if (newBackend == PlaybackBackend.JUKEBOX) DownloadService.requestStop()
+        if (newBackend == PlaybackBackend.JUKEBOX) downloadManager.requestStop()
         updateBackend(
             newBackend,
             resumePlayback = false,
@@ -795,7 +797,7 @@ class PlaybackService :
         }
 
         launch {
-            DownloadService.download(nextSongs, isHighPriority = true)
+            downloadManager.download(nextSongs, isHighPriority = true)
         }
     }
 

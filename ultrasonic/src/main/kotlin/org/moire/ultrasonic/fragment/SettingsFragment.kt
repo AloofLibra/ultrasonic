@@ -23,6 +23,7 @@ import androidx.preference.Preference
 import androidx.preference.PreferenceFragmentCompat
 import java.io.File
 import kotlin.math.ceil
+import org.koin.android.ext.android.inject
 import org.moire.ultrasonic.R
 import org.moire.ultrasonic.app.UApp
 import org.moire.ultrasonic.fragment.FragmentTitle.setTitle
@@ -33,7 +34,7 @@ import org.moire.ultrasonic.log.FileLoggerTree.Companion.getLogFileSizes
 import org.moire.ultrasonic.log.FileLoggerTree.Companion.plantToTimberForest
 import org.moire.ultrasonic.log.FileLoggerTree.Companion.uprootFromTimberForest
 import org.moire.ultrasonic.provider.SearchSuggestionProvider
-import org.moire.ultrasonic.service.DownloadService
+import org.moire.ultrasonic.service.DownloadManager
 import org.moire.ultrasonic.service.UltrasonicBus
 import org.moire.ultrasonic.util.ConfirmationDialog
 import org.moire.ultrasonic.util.Constants
@@ -59,6 +60,7 @@ import timber.log.Timber
 class SettingsFragment :
     PreferenceFragmentCompat(),
     OnSharedPreferenceChangeListener {
+    private val downloadManager: DownloadManager by inject()
     private var theme: ListPreference? = null
     private var cacheLocation: Preference? = null
     private var showArtistPicture: CheckBoxPreference? = null
@@ -415,7 +417,7 @@ class SettingsFragment :
         Settings.cacheLocationUri = path
 
         // Clear download queue.
-        DownloadService.clearDownloads()
+        downloadManager.clearDownloads()
         Storage.reset()
         Storage.checkForErrorsWithCustomRoot()
     }

@@ -13,6 +13,7 @@ import org.moire.ultrasonic.R
 import org.moire.ultrasonic.data.ActiveServerProvider
 import org.moire.ultrasonic.domain.Identifiable
 import org.moire.ultrasonic.domain.Track
+import org.moire.ultrasonic.service.DownloadManager
 import org.moire.ultrasonic.service.PlaybackRepository
 
 @Suppress("LongParameterList")
@@ -25,6 +26,7 @@ class TrackViewBinder(
     val popupMenuFactory: PopupMenuFactory,
     val playback: PlaybackRepository,
     val activeServerProvider: ActiveServerProvider,
+    val downloadManager: DownloadManager,
     val showPlayingInPlayOrder: Boolean = false,
     val createContextMenu: (View, Track) -> PopupMenu = { view, _ ->
         popupMenuFactory.createPopupMenu(
@@ -43,7 +45,8 @@ class TrackViewBinder(
         TrackViewHolder(
             inflater.inflate(layout, parent, false),
             playback,
-            activeServerProvider
+            activeServerProvider,
+            downloadManager
         )
 
     @SuppressLint("ClickableViewAccessibility")

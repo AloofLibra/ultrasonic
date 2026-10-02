@@ -36,6 +36,7 @@ import org.moire.ultrasonic.domain.SearchResult
 import org.moire.ultrasonic.domain.Track
 import org.moire.ultrasonic.fragment.FragmentTitle.setTitle
 import org.moire.ultrasonic.model.SearchListModel
+import org.moire.ultrasonic.service.DownloadManager
 import org.moire.ultrasonic.service.PlaybackQueueActions
 import org.moire.ultrasonic.service.PlaybackRepository
 import org.moire.ultrasonic.subsonic.VideoPlayer
@@ -56,6 +57,7 @@ class SearchFragment :
     override var swipeRefresh: SwipeRefreshLayout? = null
     private val playbackQueue: PlaybackQueueActions by inject()
     private val playback: PlaybackRepository by inject()
+    private val downloadManager: DownloadManager by inject()
     private val popupMenuFactory: PopupMenuFactory by inject()
     private val contextMenuUtil: ContextMenuUtil by inject()
     private val videoPlayer: VideoPlayer by inject()
@@ -114,7 +116,8 @@ class SearchFragment :
                 lifecycleOwner = viewLifecycleOwner,
                 popupMenuFactory = popupMenuFactory,
                 playback = playback,
-                activeServerProvider = activeServerProvider
+                activeServerProvider = activeServerProvider,
+                downloadManager = downloadManager
             )
         )
 

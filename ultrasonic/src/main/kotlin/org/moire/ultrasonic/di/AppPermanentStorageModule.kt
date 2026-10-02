@@ -72,6 +72,6 @@ val appPermanentStorage = module {
     viewModel { PodcastListModel(get(), get(), get(), get()) }
     viewModel { SearchListModel(get(), get(), get(), get()) }
     viewModel { ShareListModel(get(), get(), get(), get()) }
-    viewModel { TrackCollectionModel(get(), get(), get(), get()) }
-    viewModel { DownloadListModel(get(), get(), get(), get()) }
+    viewModel { TrackCollectionModel(get(), get(), get(), get(), get()) }
+    viewModel { DownloadListModel(get(), get(), get(), get(), get()) }
 }

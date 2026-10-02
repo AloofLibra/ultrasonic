@@ -42,6 +42,7 @@ import org.moire.ultrasonic.domain.MusicDirectory
 import org.moire.ultrasonic.domain.Track
 import org.moire.ultrasonic.fragment.FragmentTitle.setTitle
 import org.moire.ultrasonic.model.TrackCollectionModel
+import org.moire.ultrasonic.service.DownloadManager
 import org.moire.ultrasonic.service.PlaybackQueueActions
 import org.moire.ultrasonic.service.PlaybackRepository
 import org.moire.ultrasonic.service.QueueInsertionMode
@@ -90,6 +91,7 @@ open class TrackCollectionFragment(initialOrder: SortOrder? = null) :
     internal val playbackQueue: PlaybackQueueActions by inject()
     private val shareHandler: ShareHandler by inject()
     private val playback: PlaybackRepository by inject()
+    private val downloadManager: DownloadManager by inject()
     private val popupMenuFactory: PopupMenuFactory by inject()
     internal val contextMenuUtil: ContextMenuUtil by inject()
     private val downloadUtil: DownloadUtil by inject()
@@ -162,6 +164,7 @@ open class TrackCollectionFragment(initialOrder: SortOrder? = null) :
                 popupMenuFactory = popupMenuFactory,
                 playback = playback,
                 activeServerProvider = activeServerProvider,
+                downloadManager = downloadManager,
                 createContextMenu = { view, _ ->
                     popupMenuFactory.createPopupMenu(view, R.menu.context_menu_track_collection)
                 }

@@ -91,6 +91,7 @@ import org.moire.ultrasonic.domain.Playlist
 import org.moire.ultrasonic.domain.Track
 import org.moire.ultrasonic.fragment.FragmentTitle.setTitle
 import org.moire.ultrasonic.model.PlayerViewModel
+import org.moire.ultrasonic.service.DownloadManager
 import org.moire.ultrasonic.service.MusicServiceFactory
 import org.moire.ultrasonic.service.PlaybackBackend
 import org.moire.ultrasonic.service.PlaybackProgress
@@ -139,6 +140,7 @@ class PlayerFragment :
     private val shareHandler: ShareHandler by inject()
     private val imageLoaderProvider: ImageLoaderProvider by inject()
     private val playback: PlaybackRepository by inject()
+    private val downloadManager: DownloadManager by inject()
     private val popupMenuFactory: PopupMenuFactory by inject()
     private val communicationError: CommunicationError by inject()
     private var currentSong: Track? = null
@@ -912,6 +914,7 @@ class PlayerFragment :
                 popupMenuFactory = popupMenuFactory,
                 playback = playback,
                 activeServerProvider = activeServerProvider,
+                downloadManager = downloadManager,
                 showPlayingInPlayOrder = true
             ) { view, track -> onCreateContextMenu(view, track) }.apply {
                 this.startDrag = { holder ->

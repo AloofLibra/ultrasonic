@@ -1,0 +1,230 @@
+/*
+ * DownloadManagerTest.kt
+ * Copyright (C) 2009-2026 Ultrasonic developers
+ *
+ * Distributed under terms of the GNU GPLv3 license.
+ */
+
+package org.moire.ultrasonic.service
+
+import android.content.Context
+import android.os.Environment
+import android.os.Looper
+import androidx.test.core.app.ApplicationProvider
+import java.io.File
+import kotlinx.coroutines.runBlocking
+import org.amshove.kluent.shouldBeEqualTo
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.mockito.kotlin.any
+import org.mockito.kotlin.anyOrNull
+import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.mock
+import org.mockito.kotlin.verify
+import org.mockito.kotlin.whenever
+import org.moire.ultrasonic.app.UApp
+import org.moire.ultrasonic.data.ActiveServerProvider
+import org.moire.ultrasonic.data.LocalMediaCatalogDao
+import org.moire.ultrasonic.data.MetaDatabase
+import org.moire.ultrasonic.domain.Track
+import org.moire.ultrasonic.subsonic.ImageLoaderProvider
+import org.moire.ultrasonic.util.CacheCleaner
+import org.moire.ultrasonic.util.FileUtil
+import org.moire.ultrasonic.util.FileUtil.getCompleteFile
+import org.moire.ultrasonic.util.Storage
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.shadows.ShadowEnvironment
+
+/**
+ * Verifies the queue management of the injectable [DownloadManager]: enqueueing and
+ * deduplication, state reporting, cleanup, and the download state callback transitions.
+ *
+ * Robolectric is required because the manager uses storage paths and Android settings.
+ * No service is attached for most tests, so enqueued tracks stay in the queue and no
+ * download tasks are started against the mocked MusicServiceFactory.
+ */
+@RunWith(RobolectricTestRunner::class)
+class DownloadManagerTest {
+
+    private class FakeHost : DownloadManager.Host {
+        var drainedCount = 0
+
+        override val isExternalStorageAvailable: Boolean = true
+
+        override fun onDownloadsDrained() {
+            drainedCount++
+        }
+    }
+
+    private val activeServerProvider: ActiveServerProvider = mock()
+    private val cacheCleaner: CacheCleaner = mock()
+    private val musicServiceFactory: MusicServiceFactory = mock()
+    private val imageLoaderProvider: ImageLoaderProvider = mock()
+    private val serviceController: DownloadServiceController = mock()
+    private val metaDatabase: MetaDatabase = mock()
+    private val catalogDao: LocalMediaCatalogDao = mock()
+    private val host = FakeHost()
+
+    private lateinit var manager: DownloadManager
+
+    @Before
+    fun setUp() {
+        // Bootstrap the app context the same way MusicServiceFactoryTest does: the
+        // manager and the storage utilities resolve paths through UApp.instance.
+        val realContext = ApplicationProvider.getApplicationContext<Context>()
+        val appContext: Context = mock()
+        whenever(appContext.getString(any())).thenAnswer { it.arguments[0].toString() }
+        whenever(appContext.applicationContext).thenReturn(appContext)
+        whenever(appContext.packageName).thenReturn(realContext.packageName)
+        whenever(appContext.getSharedPreferences(any(), any())).thenAnswer {
+            realContext.getSharedPreferences(it.arguments[0] as String, it.arguments[1] as Int)
+        }
+        // Use a fixed writable directory: Robolectric's getExternalFilesDir may return
+        // null in this setup. FileUtil calls it with a null type, so the matcher must
+        // accept nulls (mockito-kotlin's any() excludes them).
+        val mediaDir = File(realContext.cacheDir, "media").apply { mkdirs() }
+        whenever(appContext.getExternalFilesDir(anyOrNull())).thenReturn(mediaDir)
+        whenever(appContext.getSystemService(any())).thenAnswer {
+            realContext.getSystemService(it.arguments[0] as String)
+        }
+        val app: UApp = mock()
+        whenever(app.applicationContext).thenReturn(appContext)
+        UApp.instance = app
+
+        // Reset the cached storage roots: they are statics which otherwise point to
+        // the previous test's temporary directory.
+        FileUtil.cachedUltrasonicDirectory = null
+        Storage.reset()
+        // Robolectric defaults to "removed" external storage; downloads require a
+        // mounted storage.
+        ShadowEnvironment.setExternalStorageState(Environment.MEDIA_MOUNTED)
+
+        whenever(activeServerProvider.offlineMetaDatabase).thenReturn(metaDatabase)
+        whenever(metaDatabase.localMediaCatalogDao()).thenReturn(catalogDao)
+        whenever(activeServerProvider.getSelectedServerId()).doReturn(1)
+        whenever(catalogDao.get(any(), any())).doReturn(null)
+        whenever(catalogDao.referencesToPath(any())).doReturn(0)
+
+        manager = DownloadManager(
+            activeServerProvider,
+            cacheCleaner,
+            musicServiceFactory,
+            imageLoaderProvider,
+            serviceController
+        )
+    }
+
+    private fun track(id: String) = Track(
+        id = id,
+        title = "Song $id",
+        artist = "Artist",
+        album = "Album",
+        suffix = "mp3",
+        path = "Artist/Album/$id.mp3"
+    )
+
+    @Test
+    fun `downloadAsync enqueues tracks and reports them as in flight`() {
+        runBlocking {
+            manager.downloadAsync(listOf(track("1"), track("2")))
+        }
+
+        manager.getDownloadState(track("1")) shouldBeEqualTo DownloadState.QUEUED
+        manager.getDownloadState(track("2")) shouldBeEqualTo DownloadState.QUEUED
+        manager.inFlightDownloads().size shouldBeEqualTo 2
+    }
+
+    @Test
+    fun `downloadAsync does not duplicate tracks which are already queued`() {
+        runBlocking {
+            val tracks = listOf(track("1"), track("2"))
+            manager.downloadAsync(tracks)
+            manager.downloadAsync(tracks)
+        }
+
+        manager.inFlightDownloads().size shouldBeEqualTo 2
+    }
+
+    @Test
+    fun `already downloaded tracks are skipped instead of queued`() {
+        runBlocking {
+            val downloaded = track("1")
+            val parent = FileUtil.getParentPath(downloaded.getCompleteFile())!!
+            Storage.createDirsOnPath(parent)
+            Storage.getOrCreateFileFromPath(downloaded.getCompleteFile())
+
+            manager.downloadAsync(listOf(downloaded, track("2")))
+
+            manager.getDownloadState(downloaded) shouldBeEqualTo DownloadState.DONE
+            // Only the not-downloaded track was enqueued
+            manager.inFlightDownloads().size shouldBeEqualTo 1
+            manager.inFlightDownloads().first().id shouldBeEqualTo "2"
+        }
+    }
+
+    @Test
+    fun `getDownloadState returns IDLE for unknown tracks`() {
+        manager.getDownloadState(track("unknown")) shouldBeEqualTo DownloadState.IDLE
+    }
+
+    @Test
+    fun `clearDownloads empties the queue and publishes an empty list`() {
+        runBlocking {
+            manager.downloadAsync(listOf(track("1"), track("2")))
+        }
+
+        manager.clearDownloads()
+        shadowOf(Looper.getMainLooper()).idle()
+
+        manager.getDownloadState(track("1")) shouldBeEqualTo DownloadState.IDLE
+        manager.getDownloadState(track("2")) shouldBeEqualTo DownloadState.IDLE
+        manager.observableDownloads.value shouldBeEqualTo emptyList()
+    }
+
+    @Test
+    fun `attachService drains an empty queue`() {
+        manager.attachService(host)
+
+        host.drainedCount shouldBeEqualTo 1
+        verify(cacheCleaner).cleanSpace()
+    }
+
+    @Test
+    fun `retrying requeues the track and increments the try count`() {
+        val item = DownloadableTrack(track("5"), false, 0, 0)
+
+        manager.downloadStateChangedCallback(item, DownloadState.RETRYING, null)
+
+        item.tryCount shouldBeEqualTo 1
+        manager.getDownloadState(track("5")) shouldBeEqualTo DownloadState.QUEUED
+    }
+
+    @Test
+    fun `failed downloads are remembered and removed by delete`() {
+        val item = DownloadableTrack(track("6"), false, 0, 0)
+        manager.downloadStateChangedCallback(item, DownloadState.FAILED, null)
+        manager.getDownloadState(track("6")) shouldBeEqualTo DownloadState.FAILED
+
+        runBlocking {
+            manager.deleteAsync(listOf(track("6")))
+        }
+
+        manager.getDownloadState(track("6")) shouldBeEqualTo DownloadState.IDLE
+    }
+
+    @Test
+    fun `late task callbacks after detach do not restart the service`() {
+        manager.attachService(host)
+        manager.detachService()
+
+        val item = DownloadableTrack(track("9"), false, 0, 0)
+        manager.downloadStateChangedCallback(item, DownloadState.FAILED, null)
+
+        manager.getDownloadState(track("9")) shouldBeEqualTo DownloadState.FAILED
+        // The drained counter must not have increased again: the detached manager
+        // must not trigger any further processing.
+        host.drainedCount shouldBeEqualTo 1
+    }
+}

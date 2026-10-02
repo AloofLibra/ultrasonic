@@ -140,12 +140,15 @@ class DownloadTask(
         if (SystemClock.elapsedRealtime() - lastPostTime > REFRESH_INTERVAL) {
             lastPostTime = SystemClock.elapsedRealtime()
 
-            // If the file size is unknown we can only provide null as the progress
+            // If the file size is unknown we can only provide null as the progress.
+            // Clamp the result: the metadata size may differ from the actually transferred
+            // bytes (transcoding) or from the resumed total, so the raw value can leave
+            // the 0..100 range.
             val size = downloadTrack.track.size ?: 0
             val progress = if (size <= 0) {
                 null
             } else {
-                (totalBytesCopied * 100 / (size)).toInt()
+                (totalBytesCopied * 100 / size).toInt().coerceIn(0, 100)
             }
 
             setState(DownloadState.DOWNLOADING, progress)
@@ -203,8 +206,14 @@ class DownloadTask(
             exception
         ->
         Timber.w(exception, "Exception in DownloadTask ${downloadTrack.pinnedFile}")
-        Storage.delete(downloadTrack.completeFile)
-        Storage.delete(downloadTrack.pinnedFile)
+        // Only ever touch the partial file here: the complete/pinned files may hold a
+        // download that has already been finalized (the exception may have happened
+        // during a post-rename step such as the catalog write), so deleting them would
+        // destroy finished data. The partial file is removed so that a retry does not
+        // append to a possibly untrustworthy stream; pure cancellation keeps the partial
+        // file, because the exception handler is not invoked for CancellationException
+        // and cancelled downloads should remain resumable.
+        Storage.delete(downloadTrack.partialFile)
     }
 
     fun start() {
