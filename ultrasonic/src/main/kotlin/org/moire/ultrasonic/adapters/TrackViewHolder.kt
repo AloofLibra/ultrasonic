@@ -31,7 +31,7 @@ import org.moire.ultrasonic.R
 import org.moire.ultrasonic.data.ActiveServerProvider
 import org.moire.ultrasonic.data.RatingUpdate
 import org.moire.ultrasonic.domain.Track
-import org.moire.ultrasonic.service.DownloadService
+import org.moire.ultrasonic.service.DownloadManager
 import org.moire.ultrasonic.service.DownloadState
 import org.moire.ultrasonic.service.PlaybackRepository
 import org.moire.ultrasonic.service.PlaybackSnapshot
@@ -50,7 +50,8 @@ const val INDICATOR_THICKNESS_DEFINITE = 10
 class TrackViewHolder(
     val view: View,
     private val playback: PlaybackRepository,
-    private val activeServerProvider: ActiveServerProvider
+    private val activeServerProvider: ActiveServerProvider,
+    private val downloadManager: DownloadManager
 ) : RecyclerView.ViewHolder(view),
     Checkable {
 
@@ -158,7 +159,7 @@ class TrackViewHolder(
         // Instead of blocking the UI thread while looking up the current state,
         // launch the request in an IO thread and propagate the result through the bus
         scope.launch {
-            val state = DownloadService.getDownloadState(song)
+            val state = downloadManager.getDownloadState(song)
             UltrasonicBus.publishTrackDownloadState(
                 UltrasonicBus.TrackDownloadState(song.id, state, null)
             )

@@ -16,7 +16,7 @@ import kotlinx.coroutines.withContext
 import org.moire.ultrasonic.data.ActiveServerProvider
 import org.moire.ultrasonic.domain.MusicDirectory
 import org.moire.ultrasonic.domain.Track
-import org.moire.ultrasonic.service.DownloadService
+import org.moire.ultrasonic.service.DownloadManager
 import org.moire.ultrasonic.service.DownloadState
 import org.moire.ultrasonic.service.MusicServiceFactory
 import org.moire.ultrasonic.util.CommunicationError
@@ -29,7 +29,8 @@ class TrackCollectionModel(
     application: Application,
     activeServerProvider: ActiveServerProvider,
     musicServiceFactory: MusicServiceFactory,
-    communicationError: CommunicationError
+    communicationError: CommunicationError,
+    private val downloadManager: DownloadManager
 ) : GenericListModel(application, activeServerProvider, musicServiceFactory, communicationError) {
 
     val currentList: MutableLiveData<List<MusicDirectory.Child>> = MutableLiveData()
@@ -180,7 +181,7 @@ class TrackCollectionModel(
 
         viewModelScope.launch(Dispatchers.IO) {
             for (song in selection) {
-                when (DownloadService.getDownloadState(song)) {
+                when (downloadManager.getDownloadState(song)) {
                     DownloadState.DONE -> {
                         deleteEnabled = true
                     }

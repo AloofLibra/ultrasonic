@@ -15,7 +15,7 @@ import org.moire.ultrasonic.R
 import org.moire.ultrasonic.data.ActiveServerProvider
 import org.moire.ultrasonic.domain.MusicDirectory
 import org.moire.ultrasonic.domain.Track
-import org.moire.ultrasonic.service.DownloadService
+import org.moire.ultrasonic.service.DownloadManager
 import org.moire.ultrasonic.service.MusicServiceFactory
 
 /**
@@ -25,7 +25,8 @@ import org.moire.ultrasonic.service.MusicServiceFactory
 class DownloadUtil(
     private val activeServerProvider: ActiveServerProvider,
     private val cacheCleaner: CacheCleaner,
-    private val musicServiceFactory: MusicServiceFactory
+    private val musicServiceFactory: MusicServiceFactory,
+    private val downloadManager: DownloadManager
 ) {
 
     fun justDownload(
@@ -162,21 +163,21 @@ class DownloadUtil(
         tracksToDownload: List<Track>
     ) {
         when (action) {
-            DownloadAction.DOWNLOAD -> DownloadService.downloadAsync(
+            DownloadAction.DOWNLOAD -> downloadManager.downloadAsync(
                 tracksToDownload,
                 save = false,
                 updateSaveFlag = true
             )
 
-            DownloadAction.PIN -> DownloadService.downloadAsync(
+            DownloadAction.PIN -> downloadManager.downloadAsync(
                 tracksToDownload,
                 save = true,
                 updateSaveFlag = true
             )
 
-            DownloadAction.UNPIN -> DownloadService.unpinAsync(tracksToDownload)
+            DownloadAction.UNPIN -> downloadManager.unpinAsync(tracksToDownload)
 
-            DownloadAction.DELETE -> DownloadService.deleteAsync(tracksToDownload)
+            DownloadAction.DELETE -> downloadManager.deleteAsync(tracksToDownload)
         }
     }
 

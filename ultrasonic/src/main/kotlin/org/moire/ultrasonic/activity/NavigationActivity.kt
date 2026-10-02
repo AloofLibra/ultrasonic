@@ -59,7 +59,7 @@ import org.moire.ultrasonic.data.LibraryAccessState
 import org.moire.ultrasonic.data.ServerSettingDao
 import org.moire.ultrasonic.model.ServerSettingsModel
 import org.moire.ultrasonic.provider.SearchSuggestionProvider
-import org.moire.ultrasonic.service.DownloadService
+import org.moire.ultrasonic.service.DownloadManager
 import org.moire.ultrasonic.service.MusicServiceFactory
 import org.moire.ultrasonic.service.PlaybackRepository
 import org.moire.ultrasonic.service.UltrasonicBus
@@ -116,6 +116,7 @@ class NavigationActivity : ScopeActivity() {
     private val activeServerProvider: ActiveServerProvider by inject()
     private val musicServiceFactory: MusicServiceFactory by inject()
     private val serverRepository: ServerSettingDao by inject()
+    private val downloadManager: DownloadManager by inject()
 
     private var currentFragmentId: Int = 0
     private var cachedServerCount: Int = 0
@@ -574,7 +575,7 @@ class NavigationActivity : ScopeActivity() {
         Timber.d("User choose to exit the app")
 
         lifecycleScope.launch {
-            DownloadService.requestStop()
+            downloadManager.requestStop()
             playback.shutdown()
             finishAndRemoveTask()
         }

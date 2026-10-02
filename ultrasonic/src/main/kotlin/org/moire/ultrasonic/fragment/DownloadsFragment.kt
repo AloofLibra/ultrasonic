@@ -22,7 +22,7 @@ import org.moire.ultrasonic.app.UApp
 import org.moire.ultrasonic.data.ActiveServerProvider
 import org.moire.ultrasonic.domain.Track
 import org.moire.ultrasonic.model.GenericListModel
-import org.moire.ultrasonic.service.DownloadService
+import org.moire.ultrasonic.service.DownloadManager
 import org.moire.ultrasonic.service.MusicServiceFactory
 import org.moire.ultrasonic.service.PlaybackRepository
 import org.moire.ultrasonic.util.CommunicationError
@@ -40,6 +40,7 @@ import org.moire.ultrasonic.util.Util
 class DownloadsFragment : MultiListFragment<Track>() {
 
     private val playback: PlaybackRepository by inject()
+    private val downloadManager: DownloadManager by inject()
     private val popupMenuFactory: PopupMenuFactory by inject()
 
     /**
@@ -69,7 +70,8 @@ class DownloadsFragment : MultiListFragment<Track>() {
                 lifecycleOwner = viewLifecycleOwner,
                 popupMenuFactory = popupMenuFactory,
                 playback = playback,
-                activeServerProvider = activeServerProvider
+                activeServerProvider = activeServerProvider,
+                downloadManager = downloadManager
             )
         )
 
@@ -95,7 +97,8 @@ class DownloadListModel(
     application: Application,
     activeServerProvider: ActiveServerProvider,
     musicServiceFactory: MusicServiceFactory,
-    communicationError: CommunicationError
+    communicationError: CommunicationError,
+    private val downloadManager: DownloadManager
 ) : GenericListModel(application, activeServerProvider, musicServiceFactory, communicationError) {
-    fun getList(): LiveData<List<Track>> = DownloadService.observableDownloads
+    fun getList(): LiveData<List<Track>> = downloadManager.observableDownloads
 }
