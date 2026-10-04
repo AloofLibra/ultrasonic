@@ -7,11 +7,10 @@
 
 package org.moire.ultrasonic.model
 
-import android.app.Application
 import android.content.Context
-import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.Dispatchers
@@ -30,17 +29,16 @@ import org.moire.ultrasonic.util.CommunicationError
  * An abstract Model, which can be extended to retrieve a list of items from the API
  */
 open class GenericListModel(
-    application: Application,
+    applicationContext: Context,
     val activeServerProvider: ActiveServerProvider,
     val musicServiceFactory: MusicServiceFactory,
     private val communicationError: CommunicationError
-) : AndroidViewModel(application) {
+) : ViewModel() {
 
     val activeServer: ServerSetting
         get() = activeServerProvider.getActiveServer()
 
-    val context: Context
-        get() = getApplication<Application>().applicationContext
+    private val context: Context = applicationContext.applicationContext
 
     var currentListIsSortable = true
     var showHeader = true

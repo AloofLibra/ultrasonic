@@ -7,7 +7,7 @@
 
 package org.moire.ultrasonic.model
 
-import android.app.Application
+import android.content.Context
 import androidx.lifecycle.MutableLiveData
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -22,11 +22,11 @@ import org.moire.ultrasonic.util.CommunicationError
 import org.moire.ultrasonic.view.SortOrder
 
 class AlbumListModel(
-    application: Application,
+    applicationContext: Context,
     activeServerProvider: ActiveServerProvider,
     musicServiceFactory: MusicServiceFactory,
     communicationError: CommunicationError
-) : GenericListModel(application, activeServerProvider, musicServiceFactory, communicationError) {
+) : GenericListModel(applicationContext, activeServerProvider, musicServiceFactory, communicationError) {
 
     val list: MutableLiveData<List<Album>> = MutableLiveData()
 
