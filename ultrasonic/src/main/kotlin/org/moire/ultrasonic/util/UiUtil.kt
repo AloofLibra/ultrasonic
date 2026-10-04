@@ -43,7 +43,8 @@ object UiUtil {
         context.setTheme(R.style.UltrasonicTheme_Base)
     }
 
-    private fun getStyleFromSettings(context: Context): Int = when (Settings.theme.lowercase()) {
+    @JvmStatic
+    fun getStyleFromSettings(context: Context): Int = when (Settings.theme.lowercase()) {
         context.getString(R.string.setting_key_theme_dark) -> {
             R.style.UltrasonicTheme_Dark
         }
