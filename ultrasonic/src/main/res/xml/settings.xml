@@ -84,6 +84,12 @@
             a:summary="@string/settings.clear_bookmark_summary"
             a:title="@string/settings.clear_bookmark"
             app:iconSpaceReserved="false"/>
+        <CheckBoxPreference
+            a:defaultValue="false"
+            a:key="@string/setting_key.save_bookmark_on_pause"
+            a:summary="@string/settings.save_bookmark_on_pause_summary"
+            a:title="@string/settings.save_bookmark_on_pause"
+            app:iconSpaceReserved="false"/>
         <ListPreference
             a:defaultValue="5000"
             a:entries="@array/incrementTimeNames"
