@@ -27,6 +27,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.moire.ultrasonic.R
 import org.moire.ultrasonic.data.ActiveServerProvider
 import org.moire.ultrasonic.data.RatingUpdate
@@ -157,19 +158,35 @@ class TrackViewHolder(
         }
 
         // Instead of blocking the UI thread while looking up the current state,
-        // launch the request in an IO thread and propagate the result through the bus
-        scope.launch {
-            val state = downloadManager.getDownloadState(song)
-            UltrasonicBus.publishTrackDownloadState(
-                UltrasonicBus.TrackDownloadState(song.id, state, null)
-            )
-        }
+        // the request is made on an IO thread; see queryDownloadState.
+        queryDownloadState(song)
 
         updateRatingDisplay(entry!!.userRating, entry!!.starred)
 
         if (song.isVideo) {
             artist.isGone = true
             progressIndicator.isGone = true
+        }
+    }
+
+    /**
+     * Looks up the current download state of the bound song on an IO thread.
+     *
+     * The result is applied directly to this row on the main thread: delivering it
+     * only through the bus is racy, because the [trackDownloadState] collector in
+     * [setSong] subscribes on the main looper and the event may be emitted (and
+     * dropped) before that subscription is active. The bus publish keeps other
+     * listeners in sync.
+     */
+    private fun queryDownloadState(song: Track) {
+        scope.launch {
+            val state = downloadManager.getDownloadState(song)
+            withContext(Dispatchers.Main) {
+                if (entry === song) updateStatus(state, null)
+            }
+            UltrasonicBus.publishTrackDownloadState(
+                UltrasonicBus.TrackDownloadState(song.id, state, null)
+            )
         }
     }
 
