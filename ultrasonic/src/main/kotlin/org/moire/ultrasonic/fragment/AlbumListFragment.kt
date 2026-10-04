@@ -12,13 +12,11 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import androidx.lifecycle.LiveData
-import androidx.lifecycle.viewModelScope
 import androidx.navigation.fragment.findNavController
 import androidx.navigation.fragment.navArgs
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
-import kotlinx.coroutines.launch
 import org.koin.android.ext.android.inject
 import org.koin.androidx.viewmodel.ext.android.viewModel
 import org.moire.ultrasonic.NavigationGraphDirections
@@ -26,25 +24,28 @@ import org.moire.ultrasonic.R
 import org.moire.ultrasonic.adapters.AlbumGridDelegate
 import org.moire.ultrasonic.adapters.AlbumRowDelegate
 import org.moire.ultrasonic.adapters.PopupMenuFactory
-import org.moire.ultrasonic.api.subsonic.models.AlbumListType
 import org.moire.ultrasonic.data.ActiveServerProvider
 import org.moire.ultrasonic.domain.Album
 import org.moire.ultrasonic.model.AlbumListModel
 import org.moire.ultrasonic.util.LayoutType
 import org.moire.ultrasonic.util.Settings
-import org.moire.ultrasonic.util.toastingExceptionHandler
 import org.moire.ultrasonic.view.FilterButtonBar
 import org.moire.ultrasonic.view.SortOrder
 import org.moire.ultrasonic.view.ViewCapabilities
 
 /**
  * Displays a list of Albums from the media library
+ *
+ * Initial layout and sort order are passed through the fragment's arguments, never through
+ * constructor parameters: OS-driven recreation instantiates fragments with the default
+ * constructor, and only arguments survive that.
  */
-class AlbumListFragment(
-    private var layoutType: LayoutType = LayoutType.LIST,
-    private var orderType: SortOrder? = null
-) : EntryListFragment<Album>(),
+class AlbumListFragment :
+    EntryListFragment<Album>(),
     FilterableFragment {
+
+    private var layoutType: LayoutType = LayoutType.LIST
+    private var orderType: SortOrder? = null
 
     private val popupMenuFactory: PopupMenuFactory by inject()
 
@@ -83,57 +84,21 @@ class AlbumListFragment(
         append: Boolean = navArgs.append,
         newSortOrderChosen: Boolean = false
     ) {
-        listModel.viewModelScope.launch(
-            toastingExceptionHandler()
-        ) {
-            listModel.withDelayedLoadingIndicator {
-                if (navArgs.byArtist) {
-                    listModel.getAlbumsOfArtist(
-                        id = navArgs.id!!,
-                        name = navArgs.title
-                    )
-                } else if (orderType == SortOrder.BY_GENRE) {
-                    fetchAlbumsByGenre(refresh, append, newSortOrderChosen)
-                } else {
-                    listModel.getAlbums(
-                        albumListType = orderType?.mapToAlbumListType() ?: navArgs.type,
-                        size = navArgs.size,
-                        offset = navArgs.offset,
-                        append = append,
-                        refresh = refresh or append
-                    )
-                }
-            }
-        }
-    }
-
-    private suspend fun fetchAlbumsByGenre(
-        refresh: Boolean,
-        append: Boolean,
-        newSortOrderChosen: Boolean
-    ) {
-        if (selectedGenre != null && !newSortOrderChosen) {
-            listModel.getAlbums(
-                albumListType = AlbumListType.BY_GENRE,
-                size = navArgs.size,
-                offset = navArgs.offset,
-                append = append,
-                refresh = refresh or append,
-                genre = selectedGenre
-            )
-            swipeRefresh?.isRefreshing = false
-            return
-        }
-        val genres = listModel.getGenres(true)
-        if (genres.isEmpty()) {
-            swipeRefresh?.isRefreshing = false
-            return
-        }
-        val genreStrings = genres.map { it.name }.toTypedArray()
-        if (childFragmentManager.findFragmentByTag(ItemSelectionDialogFragment.TAG) == null) {
-            ItemSelectionDialogFragment.create(R.string.main_genres_title, genreStrings)
-                .show(childFragmentManager, ItemSelectionDialogFragment.TAG)
-        }
+        // All branching and coroutine handling lives in the model; the fragment only
+        // forwards its state.
+        listModel.fetchAlbums(
+            byArtist = navArgs.byArtist,
+            artistId = navArgs.id,
+            artistName = navArgs.title,
+            orderType = orderType,
+            fallbackListType = navArgs.type,
+            size = navArgs.size,
+            offset = navArgs.offset,
+            refresh = refresh,
+            append = append,
+            selectedGenre = selectedGenre,
+            newSortOrderChosen = newSortOrderChosen
+        )
     }
 
     override fun setLayoutType(newType: LayoutType) {
@@ -161,6 +126,10 @@ class AlbumListFragment(
     override fun setOrderType(newOrder: SortOrder) {
         orderType = newOrder
 
+        // Persist to the arguments as well: instance state alone is lost on process death,
+        // and Settings is only written for the main Albums tab.
+        arguments?.putString(ARG_ORDER_TYPE, newOrder.name)
+
         // Only persist the sort order for the main Albums tab (not artist-specific views)
         if (!navArgs.byArtist) {
             Settings.lastAlbumSortOrder = newOrder.name
@@ -168,7 +137,7 @@ class AlbumListFragment(
 
         // If we are on an Artist page we just need to reorder the list. Otherwise refetch
         if (navArgs.byArtist) {
-            listModel.sortListByOrder(newOrder.mapToAlbumListType())
+            listModel.sortListByOrder(newOrder)
         } else {
             fetchAlbums(refresh = true, append = false, newSortOrderChosen = true)
         }
@@ -222,12 +191,16 @@ class AlbumListFragment(
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (savedInstanceState != null) {
-            val orderTypeName = savedInstanceState.getString("order_type")
-            if (orderTypeName != null) {
-                orderType = SortOrder.valueOf(orderTypeName)
-            }
-            selectedGenre = savedInstanceState.getString("selected_genre")
+
+        // Initial state comes from the arguments (written by the creator of the fragment
+        // and preserved by the OS across recreation), then the instance state wins if present.
+        arguments?.let { args ->
+            args.getString(ARG_LAYOUT_TYPE)?.let { layoutType = LayoutType.valueOf(it) }
+            args.getString(ARG_ORDER_TYPE)?.let { orderType = SortOrder.fromName(it) }
+        }
+        savedInstanceState?.let { state ->
+            state.getString(ARG_ORDER_TYPE)?.let { orderType = SortOrder.fromName(it) }
+            selectedGenre = state.getString(ARG_SELECTED_GENRE)
         }
     }
 
@@ -257,6 +230,18 @@ class AlbumListFragment(
             if (genreName != null) {
                 selectedGenre = genreName
                 fetchAlbums(refresh = true, append = false)
+            }
+        }
+
+        // The model requests the genre selection dialog whenever a fetch needs the user
+        // to pick a genre ("By Genre" in the orderType dropdown menu).
+        listModel.genreSelectionRequest.observe(viewLifecycleOwner) { genres ->
+            if (genres.isEmpty()) return@observe
+            if (childFragmentManager.findFragmentByTag(ItemSelectionDialogFragment.TAG) == null) {
+                ItemSelectionDialogFragment.create(
+                    R.string.main_genres_title,
+                    genres.toTypedArray()
+                ).show(childFragmentManager, ItemSelectionDialogFragment.TAG)
             }
         }
 
@@ -308,8 +293,8 @@ class AlbumListFragment(
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
-        outState.putString("order_type", orderType?.name)
-        outState.putString("selected_genre", selectedGenre)
+        outState.putString(ARG_ORDER_TYPE, orderType?.name)
+        outState.putString(ARG_SELECTED_GENRE, selectedGenre)
     }
 
     private fun setupFilterBar(view: View) {
@@ -343,21 +328,15 @@ class AlbumListFragment(
         findNavController().navigate(action)
     }
 
-    private fun SortOrder.mapToAlbumListType(): AlbumListType = when (this) {
-        SortOrder.RANDOM -> AlbumListType.RANDOM
-        SortOrder.NEWEST -> AlbumListType.NEWEST
-        SortOrder.HIGHEST -> AlbumListType.HIGHEST
-        SortOrder.FREQUENT -> AlbumListType.FREQUENT
-        SortOrder.RECENT -> AlbumListType.RECENT
-        SortOrder.BY_NAME -> AlbumListType.SORTED_BY_NAME
-        SortOrder.BY_ARTIST -> AlbumListType.SORTED_BY_ARTIST
-        SortOrder.BY_GENRE -> AlbumListType.BY_GENRE
-        SortOrder.STARRED -> AlbumListType.STARRED
-        SortOrder.BY_YEAR -> AlbumListType.BY_YEAR
-    }
-
     companion object {
         private const val ROWS = 3
         private const val ALBUM_VISIBLE_THRESHOLD = 20
+
+        /** Key for the initial [LayoutType], stored in the arguments by the creator. */
+        const val ARG_LAYOUT_TYPE = "album_list_layout_type"
+
+        /** Key for the sort order override, stored in the arguments and instance state. */
+        const val ARG_ORDER_TYPE = "album_list_order_type"
+        private const val ARG_SELECTED_GENRE = "album_list_selected_genre"
     }
 }

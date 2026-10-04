@@ -18,7 +18,6 @@ import androidx.core.view.isVisible
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.lifecycleScope
-import androidx.lifecycle.viewModelScope
 import androidx.navigation.fragment.findNavController
 import androidx.navigation.fragment.navArgs
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -57,7 +56,6 @@ import org.moire.ultrasonic.util.EntryByDiscAndTrackComparator
 import org.moire.ultrasonic.util.Settings
 import org.moire.ultrasonic.util.UiUtil.navigateToCurrent
 import org.moire.ultrasonic.util.UiUtil.toast
-import org.moire.ultrasonic.util.toastingExceptionHandler
 import org.moire.ultrasonic.view.SortOrder
 import org.moire.ultrasonic.view.ViewCapabilities
 import timber.log.Timber
@@ -68,9 +66,13 @@ import timber.log.Timber
  * In most cases the data should be just a list of Entries, but there are some cases
  * where the list can contain Albums as well. This happens especially when having ID3 tags disabled,
  * or using Offline mode, both in which Indexes instead of Artists are being used.
+ *
+ * The initial sort order is passed through the fragment's arguments, never through a
+ * constructor parameter: OS-driven recreation instantiates fragments with the default
+ * constructor, and only arguments survive that.
  */
 @Suppress("TooManyFunctions")
-open class TrackCollectionFragment(initialOrder: SortOrder? = null) :
+open class TrackCollectionFragment :
     MultiListFragment<MusicDirectory.Child>(),
     FilterableFragment {
 
@@ -99,7 +101,7 @@ open class TrackCollectionFragment(initialOrder: SortOrder? = null) :
 
     override val listModel: TrackCollectionModel by viewModel()
 
-    private var sortOrder = initialOrder
+    private var sortOrder: SortOrder? = null
 
     /**
      * The id of the main layout
@@ -110,8 +112,11 @@ open class TrackCollectionFragment(initialOrder: SortOrder? = null) :
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val sortOrderName = savedInstanceState?.getString("sort_order")
-        sortOrderName?.let { sortOrder = SortOrder.valueOf(it) }
+
+        // Initial state comes from the arguments (written by the creator of the fragment
+        // and preserved by the OS across recreation), then the instance state wins if present.
+        arguments?.getString(ARG_SORT_ORDER)?.let { sortOrder = SortOrder.fromName(it) }
+        savedInstanceState?.getString(ARG_SORT_ORDER)?.let { sortOrder = SortOrder.fromName(it) }
     }
 
     @Suppress("LongMethod")
@@ -206,7 +211,7 @@ open class TrackCollectionFragment(initialOrder: SortOrder? = null) :
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
-        outState.putString("sort_order", sortOrder?.name)
+        outState.putString(ARG_SORT_ORDER, sortOrder?.name)
     }
 
     private fun loadMoreTracks() {
@@ -569,11 +574,9 @@ open class TrackCollectionFragment(initialOrder: SortOrder? = null) :
         val refresh2 = navArgs.refresh || refresh
 
         if (refresh || append || listModel.currentList.value == null) {
-            listModel.viewModelScope.launch(
-                toastingExceptionHandler()
-            ) {
-                swipeRefresh?.isRefreshing = true
-
+            // The whole branching and the coroutine itself live in the model; the fragment
+            // only forwards its state and updates the title along the way.
+            listModel.launchWithLoadingIndicator {
                 if (playlistId != null) {
                     setTitle(playlistName!!)
                     listModel.getPlaylist(playlistId, playlistName)
@@ -606,8 +609,6 @@ open class TrackCollectionFragment(initialOrder: SortOrder? = null) :
                         listModel.getMusicDirectory(refresh2, id, name)
                     }
                 }
-
-                swipeRefresh?.isRefreshing = false
             }
         }
         return listModel.currentList
@@ -686,6 +687,11 @@ open class TrackCollectionFragment(initialOrder: SortOrder? = null) :
 
     override fun setOrderType(newOrder: SortOrder) {
         sortOrder = newOrder
+
+        // Persist to the arguments as well: instance state alone is lost on process death,
+        // and Settings is only written for the main Songs tab.
+        arguments?.putString(ARG_SORT_ORDER, newOrder.name)
+
         val isSongsTab = navArgs.playlistId == null &&
             navArgs.podcastChannelId == null &&
             navArgs.shareId == null
@@ -708,5 +714,10 @@ open class TrackCollectionFragment(initialOrder: SortOrder? = null) :
             supported.add(SortOrder.STARRED)
         }
         return supported
+    }
+
+    companion object {
+        /** Key for the sort order override, stored in the arguments and instance state. */
+        const val ARG_SORT_ORDER = "track_collection_sort_order"
     }
 }

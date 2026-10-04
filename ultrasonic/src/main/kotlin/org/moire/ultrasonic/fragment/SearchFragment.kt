@@ -11,11 +11,9 @@ import android.os.Bundle
 import android.view.MenuItem
 import android.view.View
 import androidx.core.view.isVisible
-import androidx.lifecycle.viewModelScope
 import androidx.navigation.fragment.findNavController
 import androidx.navigation.fragment.navArgs
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
-import kotlinx.coroutines.launch
 import org.koin.android.ext.android.inject
 import org.koin.androidx.viewmodel.ext.android.viewModel
 import org.moire.ultrasonic.R
@@ -37,14 +35,12 @@ import org.moire.ultrasonic.domain.Track
 import org.moire.ultrasonic.fragment.FragmentTitle.setTitle
 import org.moire.ultrasonic.model.SearchListModel
 import org.moire.ultrasonic.service.DownloadManager
-import org.moire.ultrasonic.service.PlaybackQueueActions
 import org.moire.ultrasonic.service.PlaybackRepository
 import org.moire.ultrasonic.subsonic.VideoPlayer
 import org.moire.ultrasonic.util.ContextMenuUtil
 import org.moire.ultrasonic.util.RefreshableFragment
 import org.moire.ultrasonic.util.UiUtil
 import org.moire.ultrasonic.util.UiUtil.toast
-import org.moire.ultrasonic.util.toastingExceptionHandler
 
 /**
  * Initiates a search on the media library and displays the results
@@ -55,7 +51,6 @@ class SearchFragment :
     RefreshableFragment {
     private var searchResult: SearchResult? = null
     override var swipeRefresh: SwipeRefreshLayout? = null
-    private val playbackQueue: PlaybackQueueActions by inject()
     private val playback: PlaybackRepository by inject()
     private val downloadManager: DownloadManager by inject()
     private val popupMenuFactory: PopupMenuFactory by inject()
@@ -142,12 +137,8 @@ class SearchFragment :
     }
 
     private fun search(query: String, autoplay: Boolean) {
-        listModel.viewModelScope.launch(
-            toastingExceptionHandler()
-        ) {
-            swipeRefresh?.isRefreshing = true
+        listModel.launchWithLoadingIndicator {
             val result = listModel.search(query)
-            swipeRefresh?.isRefreshing = false
             if (result != null && autoplay) {
                 autoplay()
             }
@@ -235,9 +226,7 @@ class SearchFragment :
     }
 
     private fun onSongSelected(song: Track, append: Boolean) {
-        listModel.viewModelScope.launch {
-            playbackQueue.playAppended(song, replaceQueue = !append)
-        }
+        listModel.playSong(song, append)
         toast(resources.getQuantityString(R.plurals.n_songs_added_to_end, 1, 1))
     }
 

@@ -14,7 +14,9 @@ import kotlinx.coroutines.withContext
 import org.moire.ultrasonic.data.ActiveServerProvider
 import org.moire.ultrasonic.domain.SearchCriteria
 import org.moire.ultrasonic.domain.SearchResult
+import org.moire.ultrasonic.domain.Track
 import org.moire.ultrasonic.service.MusicServiceFactory
+import org.moire.ultrasonic.service.PlaybackQueueActions
 import org.moire.ultrasonic.util.CommunicationError
 import org.moire.ultrasonic.util.Settings
 
@@ -22,7 +24,8 @@ class SearchListModel(
     application: Application,
     activeServerProvider: ActiveServerProvider,
     musicServiceFactory: MusicServiceFactory,
-    communicationError: CommunicationError
+    communicationError: CommunicationError,
+    private val playbackQueue: PlaybackQueueActions
 ) : GenericListModel(application, activeServerProvider, musicServiceFactory, communicationError) {
 
     var searchResult: MutableLiveData<SearchResult?> = MutableLiveData()
@@ -39,6 +42,16 @@ class SearchListModel(
 
             if (result != null) searchResult.postValue(result)
             result
+        }
+    }
+
+    /**
+     * Enqueue a single song for playback. Runs on the ViewModel's scope so the
+     * enqueue outlives the fragment that triggered it.
+     */
+    fun playSong(song: Track, append: Boolean) {
+        launchWithErrorHandler {
+            playbackQueue.playAppended(song, replaceQueue = !append)
         }
     }
 

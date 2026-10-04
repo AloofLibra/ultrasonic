@@ -19,6 +19,7 @@ import org.moire.ultrasonic.service.CachedMusicService
 import org.moire.ultrasonic.service.MusicService
 import org.moire.ultrasonic.service.MusicServiceFactory
 import org.moire.ultrasonic.util.CommunicationError
+import org.moire.ultrasonic.view.SortOrder
 
 class AlbumListModel(
     application: Application,
@@ -28,8 +29,82 @@ class AlbumListModel(
 ) : GenericListModel(application, activeServerProvider, musicServiceFactory, communicationError) {
 
     val list: MutableLiveData<List<Album>> = MutableLiveData()
+
+    /**
+     * Set when a load requires the user to pick a genre; the observing fragment
+     * displays the selection dialog. Empty means no selection is needed.
+     */
+    val genreSelectionRequest: MutableLiveData<List<String>> = MutableLiveData()
+
     private var lastType: AlbumListType? = null
     private var loadedUntil: Int = 0
+
+    /**
+     * Central entry point for loading the album list: launches on the ViewModel scope and
+     * owns the branching between albums of an artist, genre selection and plain album lists.
+     */
+    @Suppress("LongParameterList")
+    fun fetchAlbums(
+        byArtist: Boolean,
+        artistId: String?,
+        artistName: String?,
+        orderType: SortOrder?,
+        fallbackListType: AlbumListType,
+        size: Int,
+        offset: Int,
+        refresh: Boolean,
+        append: Boolean,
+        selectedGenre: String?,
+        newSortOrderChosen: Boolean = false
+    ) {
+        launchWithLoadingIndicator {
+            if (byArtist) {
+                getAlbumsOfArtist(artistId!!, artistName)
+            } else if (orderType == SortOrder.BY_GENRE) {
+                fetchAlbumsByGenre(
+                    refresh = refresh,
+                    append = append,
+                    size = size,
+                    offset = offset,
+                    selectedGenre = selectedGenre,
+                    newSortOrderChosen = newSortOrderChosen
+                )
+            } else {
+                getAlbums(
+                    albumListType = orderType?.mapToAlbumListType() ?: fallbackListType,
+                    size = size,
+                    offset = offset,
+                    append = append,
+                    refresh = refresh or append
+                )
+            }
+        }
+    }
+
+    @Suppress("LongParameterList")
+    private suspend fun fetchAlbumsByGenre(
+        refresh: Boolean,
+        append: Boolean,
+        size: Int,
+        offset: Int,
+        selectedGenre: String?,
+        newSortOrderChosen: Boolean
+    ) {
+        if (selectedGenre != null && !newSortOrderChosen) {
+            getAlbums(
+                albumListType = AlbumListType.BY_GENRE,
+                size = size,
+                offset = offset,
+                append = append,
+                refresh = refresh or append,
+                genre = selectedGenre
+            )
+            return
+        }
+        val genres = getGenres(true)
+        if (genres.isEmpty()) return
+        genreSelectionRequest.postValue(genres.map { it.name })
+    }
 
     suspend fun getAlbumsOfArtist(id: String, name: String?) {
         withContext(Dispatchers.IO) {
@@ -157,8 +232,8 @@ class AlbumListModel(
         musicService.getGenres(refresh)
     }
 
-    fun sortListByOrder(order: AlbumListType) {
-        val newList = when (order) {
+    fun sortListByOrder(order: SortOrder) {
+        val newList = when (order.mapToAlbumListType()) {
             AlbumListType.BY_YEAR -> {
                 list.value?.sortedBy {
                     it.year
@@ -192,4 +267,21 @@ class AlbumListModel(
         AlbumListType.RECENT -> false
         else -> true
     }
+}
+
+/**
+ * Maps the user-facing sort order to the Subsonic album list type.
+ * Lives with the model, which is the sole consumer of the mapping.
+ */
+private fun SortOrder.mapToAlbumListType(): AlbumListType = when (this) {
+    SortOrder.RANDOM -> AlbumListType.RANDOM
+    SortOrder.NEWEST -> AlbumListType.NEWEST
+    SortOrder.HIGHEST -> AlbumListType.HIGHEST
+    SortOrder.FREQUENT -> AlbumListType.FREQUENT
+    SortOrder.RECENT -> AlbumListType.RECENT
+    SortOrder.BY_NAME -> AlbumListType.SORTED_BY_NAME
+    SortOrder.BY_ARTIST -> AlbumListType.SORTED_BY_ARTIST
+    SortOrder.BY_GENRE -> AlbumListType.BY_GENRE
+    SortOrder.STARRED -> AlbumListType.STARRED
+    SortOrder.BY_YEAR -> AlbumListType.BY_YEAR
 }
