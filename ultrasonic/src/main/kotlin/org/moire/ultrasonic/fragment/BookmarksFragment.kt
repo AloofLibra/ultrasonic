@@ -11,7 +11,6 @@ import android.os.Bundle
 import android.view.View
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.lifecycleScope
-import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.launch
 import org.moire.ultrasonic.R
 import org.moire.ultrasonic.adapters.BaseAdapter
@@ -19,7 +18,6 @@ import org.moire.ultrasonic.domain.MusicDirectory
 import org.moire.ultrasonic.domain.Track
 import org.moire.ultrasonic.fragment.FragmentTitle.setTitle
 import org.moire.ultrasonic.service.QueueInsertionMode
-import org.moire.ultrasonic.util.toastingExceptionHandler
 
 /**
  * Lists the Bookmarks available on the server
@@ -42,12 +40,8 @@ class BookmarksFragment : TrackCollectionFragment() {
         refresh: Boolean,
         append: Boolean
     ): LiveData<List<MusicDirectory.Child>> {
-        listModel.viewModelScope.launch(
-            toastingExceptionHandler()
-        ) {
-            swipeRefresh?.isRefreshing = true
+        listModel.launchWithLoadingIndicator {
             listModel.getBookmarks()
-            swipeRefresh?.isRefreshing = false
         }
         return listModel.currentList
     }

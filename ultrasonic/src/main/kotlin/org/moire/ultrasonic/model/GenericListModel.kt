@@ -13,6 +13,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -54,6 +55,32 @@ open class GenericListModel(
     val isRefreshing: LiveData<Boolean> get() = _isRefreshing
 
     open fun showSelectFolderHeader(): Boolean = false
+
+    /**
+     * Unified error handling for coroutines launched by the models. Reports through
+     * [CommunicationError] and toasts the user.
+     */
+    private val errorHandler = CoroutineExceptionHandler { _, exception ->
+        communicationError.handleError(exception, context, showToast = true)
+    }
+
+    /**
+     * Launches a one-shot operation on the ViewModel's scope with error handling.
+     * Fragments must not touch viewModelScope directly; they call this (or a dedicated
+     * model method) so coroutine lifetime stays owned by - and testable with - the ViewModel.
+     */
+    fun launchWithErrorHandler(block: suspend () -> Unit): Job =
+        viewModelScope.launch(errorHandler) {
+            block()
+        }
+
+    /**
+     * Launches [block] with error handling and the delayed loading indicator, so the
+     * pull-to-refresh state of the observing fragment is driven through [isRefreshing].
+     */
+    fun launchWithLoadingIndicator(block: suspend () -> Unit): Job = launchWithErrorHandler {
+        withDelayedLoadingIndicator { block() }
+    }
 
     /**
      * Helper function to check online status

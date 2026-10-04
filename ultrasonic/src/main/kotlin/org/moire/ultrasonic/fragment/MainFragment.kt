@@ -193,27 +193,18 @@ class MusicCollectionAdapter(fragment: Fragment, initialType: LayoutType = Layou
 
         val fragment = when (position) {
             0 -> ArtistListFragment()
-
-            1 -> {
-                val savedOrder = Settings.lastAlbumSortOrder
-                    .takeIf { it.isNotEmpty() }
-                    ?.let { SortOrder.fromName(it) }
-                AlbumListFragment(layoutType, savedOrder)
-            }
-
-            2 -> {
-                val savedOrder = Settings.lastSongsSortOrder
-                    .takeIf { it.isNotEmpty() }
-                    ?.let { SortOrder.fromName(it) }
-                    ?: SortOrder.RANDOM
-                TrackCollectionFragment(savedOrder)
-            }
-
+            1 -> AlbumListFragment()
+            2 -> TrackCollectionFragment()
             else -> SelectGenreFragment()
         }
 
+        // Initial state (layout type / sort order overrides) is passed through the arguments,
+        // not constructor parameters: OS-driven recreation instantiates fragments with the
+        // default constructor, and only the arguments survive that.
+        val args = action.arguments
+        applyInitialFragmentState(position, args)
+        fragment.arguments = args
         fragmentMap[position] = SoftReference(fragment)
-        fragment.arguments = action.arguments
 
         // See comment in onPageSelected
         if (propagateCapabilitiesMatcher == position) {
@@ -231,6 +222,24 @@ class MusicCollectionAdapter(fragment: Fragment, initialType: LayoutType = Layou
         2 -> context.getString(R.string.main_songs_title)
         3 -> context.getString(R.string.main_genres_title)
         else -> "Unknown"
+    }
+
+    private fun applyInitialFragmentState(position: Int, args: Bundle) {
+        when (position) {
+            1 -> {
+                args.putString(AlbumListFragment.ARG_LAYOUT_TYPE, layoutType.name)
+                Settings.lastAlbumSortOrder
+                    .takeIf { it.isNotEmpty() }
+                    ?.let { args.putString(AlbumListFragment.ARG_ORDER_TYPE, it) }
+            }
+
+            2 -> {
+                val savedOrder = Settings.lastSongsSortOrder
+                    .takeIf { it.isNotEmpty() }
+                    ?: SortOrder.RANDOM.name
+                args.putString(TrackCollectionFragment.ARG_SORT_ORDER, savedOrder)
+            }
+        }
     }
 }
 
