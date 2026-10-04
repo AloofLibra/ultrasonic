@@ -41,6 +41,7 @@
     <string name="setting_key.chat_refresh_interval" translatable="false">chatRefreshInterval</string>
     <string name="setting_key.directory_cache_time" translatable="false">directoryCacheTime</string>
     <string name="setting_key.clear_bookmark" translatable="false">clearBookmark</string>
+    <string name="setting_key.save_bookmark_on_pause" translatable="false">saveBookmarkOnPause</string>
     <string name="setting_key.disc_sort" translatable="false">discAndTrackSort</string>
     <string name="setting_key.ask_for_share_details" translatable="false">sharingAlwaysAskForDetails</string>
     <string name="setting_key.default_share_description" translatable="false">sharingDefaultDescription</string>

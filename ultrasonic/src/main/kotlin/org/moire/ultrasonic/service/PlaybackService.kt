@@ -42,6 +42,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.Credentials
@@ -75,6 +77,8 @@ import org.moire.ultrasonic.util.toMediaItem
 import org.moire.ultrasonic.util.toTrack
 import timber.log.Timber
 
+private const val BOOKMARK_INTERVAL_MS = 30_000L
+
 @SuppressLint("UnsafeOptInUsageError")
 @Suppress("TooManyFunctions") // Service lifecycle and Player.Listener callbacks
 class PlaybackService :
@@ -100,6 +104,7 @@ class PlaybackService :
     private var backendSwitchGeneration = 0L
 
     private var accessStateSubscription: Job? = null
+    private var bookmarkJob: Job? = null
 
     // Recovery state for failed playback items (see recoverFromPlaybackError).
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -152,6 +157,7 @@ class PlaybackService :
 
     private fun releasePlayerAndSession() {
         Timber.i("Releasing player and session")
+        stopPeriodicBookmarkSave()
         cancel()
         cancelPendingRecovery()
         backendSwitchGeneration++
@@ -732,6 +738,9 @@ class PlaybackService :
                 }
             }
             previousMediaItem = mediaItem
+            if (Settings.shouldSaveBookmarkOnPause && player.isPlaying) {
+                startPeriodicBookmarkSave()
+            }
 
             // Since we cannot update the metadata of the media item after creation,
             // we cannot set change the rating on it
@@ -750,6 +759,14 @@ class PlaybackService :
             updateWidgetPlayerState(isPlaying)
             cacheNextSongs()
             scrobblePlayerState()
+            if (Settings.shouldSaveBookmarkOnPause) {
+                if (isPlaying) {
+                    startPeriodicBookmarkSave()
+                } else if (player.playbackState == Player.STATE_READY) {
+                    stopPeriodicBookmarkSave()
+                    saveBookmark()
+                }
+            }
         }
 
         override fun onRepeatModeChanged(repeatMode: Int) {
@@ -764,6 +781,35 @@ class PlaybackService :
             if (playbackState == Player.STATE_READY) failureTracker.onPlaybackRecovered()
             if (playbackState == Player.STATE_IDLE) playbackStateStore.persist(player)
             scrobblePlayerState()
+        }
+    }
+
+    private fun startPeriodicBookmarkSave() {
+        bookmarkJob?.cancel()
+        bookmarkJob = launch {
+            delay(BOOKMARK_INTERVAL_MS)
+            while (isActive) {
+                saveBookmark()
+                delay(BOOKMARK_INTERVAL_MS)
+            }
+        }
+    }
+
+    private fun stopPeriodicBookmarkSave() {
+        bookmarkJob?.cancel()
+        bookmarkJob = null
+    }
+
+    private fun saveBookmark() {
+        val track = player.currentMediaItem?.toTrack() ?: return
+        val positionMs = player.currentPosition
+        launch {
+            runCatching {
+                withContext(Dispatchers.IO) {
+                    musicServiceFactory.getMusicService()
+                        .createBookmark(track.id, positionMs.toInt())
+                }
+            }.onFailure { Timber.w(it, "Failed to save bookmark") }
         }
     }
 

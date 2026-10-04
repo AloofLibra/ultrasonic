@@ -236,6 +236,9 @@ object Settings {
     var shouldClearBookmark
         by BooleanSetting(getKey(R.string.setting_key_clear_bookmark), false)
 
+    var shouldSaveBookmarkOnPause
+        by BooleanSetting(getKey(R.string.setting_key_save_bookmark_on_pause), false)
+
     var shouldAskForShareDetails
         by BooleanSetting(getKey(R.string.setting_key_ask_for_share_details), true)
 
