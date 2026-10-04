@@ -23,7 +23,12 @@ class PodcastListModel(
     activeServerProvider: ActiveServerProvider,
     musicServiceFactory: MusicServiceFactory,
     communicationError: CommunicationError
-) : GenericListModel(applicationContext, activeServerProvider, musicServiceFactory, communicationError) {
+) : GenericListModel(
+    applicationContext,
+    activeServerProvider,
+    musicServiceFactory,
+    communicationError
+) {
     private val channels: MutableLiveData<List<PodcastsChannel>> = MutableLiveData()
 
     /**

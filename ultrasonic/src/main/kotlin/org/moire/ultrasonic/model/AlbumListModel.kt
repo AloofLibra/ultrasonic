@@ -26,7 +26,12 @@ class AlbumListModel(
     activeServerProvider: ActiveServerProvider,
     musicServiceFactory: MusicServiceFactory,
     communicationError: CommunicationError
-) : GenericListModel(applicationContext, activeServerProvider, musicServiceFactory, communicationError) {
+) : GenericListModel(
+    applicationContext,
+    activeServerProvider,
+    musicServiceFactory,
+    communicationError
+) {
 
     val list: MutableLiveData<List<Album>> = MutableLiveData()
 

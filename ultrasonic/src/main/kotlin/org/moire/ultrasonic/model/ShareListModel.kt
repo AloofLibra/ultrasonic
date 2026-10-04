@@ -23,7 +23,12 @@ class ShareListModel(
     activeServerProvider: ActiveServerProvider,
     musicServiceFactory: MusicServiceFactory,
     communicationError: CommunicationError
-) : GenericListModel(applicationContext, activeServerProvider, musicServiceFactory, communicationError) {
+) : GenericListModel(
+    applicationContext,
+    activeServerProvider,
+    musicServiceFactory,
+    communicationError
+) {
     private val shares: MutableLiveData<List<Share>> = MutableLiveData()
 
     /**

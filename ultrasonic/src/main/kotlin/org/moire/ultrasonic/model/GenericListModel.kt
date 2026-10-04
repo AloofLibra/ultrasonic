@@ -8,14 +8,14 @@
 package org.moire.ultrasonic.model
 
 import android.content.Context
-import androidx.lifecycle.LiveData
-import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.moire.ultrasonic.data.ActiveServerProvider
@@ -38,19 +38,24 @@ open class GenericListModel(
     val activeServer: ServerSetting
         get() = activeServerProvider.getActiveServer()
 
+    // This is always the application context, injected by Koin, which is safe to hold
+    // for the whole lifetime of the ViewModel. Lint cannot verify this, so the
+    // StaticFieldLeak false positive is suppressed.
+    @Suppress("StaticFieldLeak")
     private val context: Context = applicationContext.applicationContext
 
     var currentListIsSortable = true
     var showHeader = true
 
-    val musicFolders: MutableLiveData<List<MusicFolder>> = MutableLiveData(listOf())
+    private val _musicFolders = MutableStateFlow<List<MusicFolder>>(listOf())
+    val musicFolders: StateFlow<List<MusicFolder>> = _musicFolders
 
     /**
-     * The loading state of the current load operation. Fragments observe this to drive
+     * The loading state of the current load operation. Fragments collect this to drive
      * their pull-to-refresh indicator, keeping the View out of the model's API.
      */
-    private val _isRefreshing = MutableLiveData(false)
-    val isRefreshing: LiveData<Boolean> get() = _isRefreshing
+    private val _isRefreshing = MutableStateFlow(false)
+    val isRefreshing: StateFlow<Boolean> = _isRefreshing
 
     open fun showSelectFolderHeader(): Boolean = false
 
@@ -158,9 +163,7 @@ open class GenericListModel(
         // Update the list of available folders if enabled
         @Suppress("ComplexCondition")
         if (showSelectFolderHeader() && !isOffline && !useId3Tags && refresh) {
-            musicFolders.postValue(
-                musicService.getMusicFolders(refresh)
-            )
+            _musicFolders.value = musicService.getMusicFolders(refresh)
         }
     }
 

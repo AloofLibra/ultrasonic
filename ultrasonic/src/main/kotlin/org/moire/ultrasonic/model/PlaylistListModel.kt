@@ -25,7 +25,12 @@ class PlaylistListModel(
     musicServiceFactory: MusicServiceFactory,
     communicationError: CommunicationError,
     private val cacheCleaner: CacheCleaner
-) : GenericListModel(applicationContext, activeServerProvider, musicServiceFactory, communicationError) {
+) : GenericListModel(
+    applicationContext,
+    activeServerProvider,
+    musicServiceFactory,
+    communicationError
+) {
     private val playlists: MutableLiveData<List<Playlist>> = MutableLiveData()
 
     /**

@@ -31,7 +31,12 @@ class TrackCollectionModel(
     musicServiceFactory: MusicServiceFactory,
     communicationError: CommunicationError,
     private val downloadManager: DownloadManager
-) : GenericListModel(applicationContext, activeServerProvider, musicServiceFactory, communicationError) {
+) : GenericListModel(
+    applicationContext,
+    activeServerProvider,
+    musicServiceFactory,
+    communicationError
+) {
 
     val currentList: MutableLiveData<List<MusicDirectory.Child>> = MutableLiveData()
     private var loadedUntil: Int = 0

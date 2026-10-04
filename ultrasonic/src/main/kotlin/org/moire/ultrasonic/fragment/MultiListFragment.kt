@@ -15,11 +15,15 @@ import android.view.ViewGroup
 import android.widget.TextView
 import androidx.constraintlayout.widget.ConstraintLayout
 import androidx.core.view.isVisible
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
+import kotlinx.coroutines.launch
 import org.koin.android.ext.android.inject
 import org.koin.androidx.scope.ScopeFragment
 import org.koin.androidx.viewmodel.ext.android.viewModel
@@ -128,8 +132,12 @@ abstract class MultiListFragment<T : Identifiable> :
 
         // The model signals its loading state; forward it to the pull-to-refresh
         // indicator. This keeps the View knowledge on this side of the boundary.
-        listModel.isRefreshing.observe(viewLifecycleOwner) { refreshing ->
-            swipeRefresh?.isRefreshing = refreshing
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                listModel.isRefreshing.collect { refreshing ->
+                    swipeRefresh?.isRefreshing = refreshing
+                }
+            }
         }
 
         // Populate the LiveData. Skip the fetch on config changes (e.g. rotation) when data

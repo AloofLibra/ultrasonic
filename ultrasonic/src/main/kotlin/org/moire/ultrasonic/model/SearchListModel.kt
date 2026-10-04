@@ -26,7 +26,12 @@ class SearchListModel(
     musicServiceFactory: MusicServiceFactory,
     communicationError: CommunicationError,
     private val playbackQueue: PlaybackQueueActions
-) : GenericListModel(applicationContext, activeServerProvider, musicServiceFactory, communicationError) {
+) : GenericListModel(
+    applicationContext,
+    activeServerProvider,
+    musicServiceFactory,
+    communicationError
+) {
 
     var searchResult: MutableLiveData<SearchResult?> = MutableLiveData()
 

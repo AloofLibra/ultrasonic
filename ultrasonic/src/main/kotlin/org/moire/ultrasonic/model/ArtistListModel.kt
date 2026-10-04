@@ -24,7 +24,12 @@ class ArtistListModel(
     activeServerProvider: ActiveServerProvider,
     musicServiceFactory: MusicServiceFactory,
     communicationError: CommunicationError
-) : GenericListModel(applicationContext, activeServerProvider, musicServiceFactory, communicationError) {
+) : GenericListModel(
+    applicationContext,
+    activeServerProvider,
+    musicServiceFactory,
+    communicationError
+) {
     private val artists: MutableLiveData<List<ArtistOrIndex>> = MutableLiveData()
 
     /**

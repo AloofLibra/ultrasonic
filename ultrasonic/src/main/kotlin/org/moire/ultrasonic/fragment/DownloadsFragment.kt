@@ -99,6 +99,11 @@ class DownloadListModel(
     musicServiceFactory: MusicServiceFactory,
     communicationError: CommunicationError,
     private val downloadManager: DownloadManager
-) : GenericListModel(applicationContext, activeServerProvider, musicServiceFactory, communicationError) {
+) : GenericListModel(
+    applicationContext,
+    activeServerProvider,
+    musicServiceFactory,
+    communicationError
+) {
     fun getList(): LiveData<List<Track>> = downloadManager.observableDownloads
 }
