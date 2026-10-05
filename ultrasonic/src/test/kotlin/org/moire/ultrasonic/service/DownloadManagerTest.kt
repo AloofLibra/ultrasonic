@@ -35,6 +35,7 @@ import org.moire.ultrasonic.util.FileUtil.getCompleteFile
 import org.moire.ultrasonic.util.Storage
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowEnvironment
 
 /**
@@ -46,6 +47,7 @@ import org.robolectric.shadows.ShadowEnvironment
  * download tasks are started against the mocked MusicServiceFactory.
  */
 @RunWith(RobolectricTestRunner::class)
+@Config(sdk = [28])
 class DownloadManagerTest {
 
     private class FakeHost : DownloadManager.Host {
@@ -162,14 +164,16 @@ class DownloadManagerTest {
     }
 
     @Test
-    fun `deleting one server removes only its queued downloads`() = runBlocking {
-        val first = track("shared").copy(serverId = 1)
-        val second = track("shared").copy(serverId = 2)
-        manager.downloadAsync(listOf(first, second))
+    fun `deleting one server removes only its queued downloads`() {
+        runBlocking {
+            val first = track("shared").copy(serverId = 1)
+            val second = track("shared").copy(serverId = 2)
+            manager.downloadAsync(listOf(first, second))
 
-        manager.cancelForServer(1)
+            manager.cancelForServer(1)
 
-        manager.inFlightDownloads().map { it.serverId } shouldBeEqualTo listOf(2)
+            manager.inFlightDownloads().map { it.serverId } shouldBeEqualTo listOf(2)
+        }
     }
 
     @Test

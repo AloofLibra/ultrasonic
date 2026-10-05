@@ -19,7 +19,6 @@ import androidx.media3.datasource.HttpDataSource.HttpDataSourceException
 import java.io.IOException
 import java.io.InputStream
 import java.io.InterruptedIOException
-import org.moire.ultrasonic.util.AbstractFile
 import org.moire.ultrasonic.util.FileUtil
 import org.moire.ultrasonic.util.Storage
 import timber.log.Timber
@@ -45,9 +44,9 @@ class CachedDataSource(private var upstreamDataSource: DataSource) : BaseDataSou
     private var responseByteStream: InputStream? = null
     private var openedFile = false
     private var cachePath: String? = null
-    private var cacheFile: AbstractFile? = null
 
     override fun open(dataSpec: DataSpec): Long {
+        if (this.dataSpec != null) close()
         Timber.i(
             "CachedDatasource: Open: %s",
             dataSpec.toString()
@@ -56,6 +55,9 @@ class CachedDataSource(private var upstreamDataSource: DataSource) : BaseDataSou
         this.dataSpec = dataSpec
         bytesRead = 0
         bytesToRead = 0
+        cachePath = null
+        responseByteStream = null
+        openedFile = false
 
         val components = dataSpec.uri.toString().split('|')
         val path = components[2]
@@ -171,13 +173,20 @@ class CachedDataSource(private var upstreamDataSource: DataSource) : BaseDataSou
 
     override fun close() {
         Timber.i("CachedDatasource: close %s", openedFile)
-        if (openedFile) {
-            openedFile = false
-            transferEnded()
-            responseByteStream?.close()
+        try {
+            if (openedFile) {
+                openedFile = false
+                transferEnded()
+                responseByteStream?.close()
+            } else if (dataSpec != null) {
+                upstreamDataSource.close()
+            }
+        } finally {
             responseByteStream = null
-        } else {
-            upstreamDataSource.close()
+            cachePath = null
+            dataSpec = null
+            bytesRead = 0
+            bytesToRead = 0
         }
     }
 
@@ -195,15 +204,13 @@ class CachedDataSource(private var upstreamDataSource: DataSource) : BaseDataSou
 
         if (!found) return -1
 
+        val file = Storage.getFromPath(filePath) ?: return -1
+        val length = file.getDocumentFileDescriptor("r")?.use { it.length } ?: return -1
+        if (length <= 0) return -1
+
+        responseByteStream = file.getFileInputStream()
         cachePath = filePath
         openedFile = true
-
-        cacheFile = Storage.getFromPath(filePath)!!
-        responseByteStream = cacheFile!!.getFileInputStream()
-
-        val descriptor = cacheFile!!.getDocumentFileDescriptor("r")
-        val length = descriptor!!.length
-        descriptor.close()
 
         return length
     }
