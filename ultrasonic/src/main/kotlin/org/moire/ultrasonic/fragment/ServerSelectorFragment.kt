@@ -101,7 +101,7 @@ class ServerSelectorFragment : Fragment() {
                 serverSettingsModel.deleteItemById(id)
 
                 // Clear the metadata cache
-                activeServerProvider.deleteMetaDatabase(activeServerId)
+                activeServerProvider.deleteMetaDatabase(id)
 
                 Timber.i("Server deleted, id: $id")
             }

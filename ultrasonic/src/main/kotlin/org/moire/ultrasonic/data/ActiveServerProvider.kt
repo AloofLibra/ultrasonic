@@ -341,7 +341,11 @@ class ActiveServerProvider(private val repository: ServerSettingDao) :
 
     @Synchronized
     fun deleteMetaDatabase(id: Int) {
-        cachedDatabase?.close()
+        if (cachedServerId == id) {
+            cachedDatabase?.close()
+            cachedDatabase = null
+            cachedServerId = null
+        }
         UApp.applicationContext().deleteDatabase(METADATA_DB + id)
         Timber.i("Deleted metadataBase, id:$id")
     }
