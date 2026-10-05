@@ -7,7 +7,6 @@
 
 package org.moire.ultrasonic.data
 
-import androidx.room.Room
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -40,8 +39,7 @@ import timber.log.Timber
 class ActiveServerProvider(private val repository: ServerSettingDao) :
     CoroutineScope by CoroutinePatterns.loggingScope(Dispatchers.IO) {
 
-    private var cachedDatabase: MetaDatabase? = null
-    private var cachedServerId: Int? = null
+    private val metadataDatabases = MetaDatabaseRegistry()
 
     private val _accessState = MutableStateFlow(
         LibraryAccessState(Settings.activeServer, Settings.explicitOffline)
@@ -308,45 +306,18 @@ class ActiveServerProvider(private val repository: ServerSettingDao) :
      * this rather than the effective, offline database.
      */
     @Synchronized
-    fun getSelectedMetaDatabase(): MetaDatabase {
-        val selectedServer = getSelectedServerId()
+    fun getSelectedMetaDatabase(): MetaDatabase = getMetaDatabaseForServer(getSelectedServerId())
 
-        if (selectedServer == cachedServerId && cachedDatabase != null) {
-            return cachedDatabase!!
-        }
+    /** Metadata storage owned by a server, independent of the current UI selection. */
+    @Synchronized
+    fun getMetaDatabaseForServer(serverId: Int): MetaDatabase =
+        metadataDatabases.forServer(serverId)
 
-        if (selectedServer < 1) {
-            return offlineMetaDatabase
-        }
-
-        Timber.i("Switching to new database, id:$selectedServer")
-        cachedServerId = selectedServer
-        cachedDatabase = initDatabase(selectedServer)
-
-        return cachedDatabase!!
-    }
-
-    val offlineMetaDatabase: MetaDatabase by lazy {
-        initDatabase(0)
-    }
-
-    private fun initDatabase(serverId: Int): MetaDatabase = Room.databaseBuilder(
-        UApp.applicationContext(),
-        MetaDatabase::class.java,
-        METADATA_DB + serverId
-    )
-        .addMigrations(META_MIGRATION_2_3, META_MIGRATION_3_4)
-        .fallbackToDestructiveMigrationOnDowngrade(true)
-        .build()
+    val offlineMetaDatabase: MetaDatabase get() = metadataDatabases.forServer(0)
 
     @Synchronized
     fun deleteMetaDatabase(id: Int) {
-        if (cachedServerId == id) {
-            cachedDatabase?.close()
-            cachedDatabase = null
-            cachedServerId = null
-        }
-        UApp.applicationContext().deleteDatabase(METADATA_DB + id)
+        metadataDatabases.delete(id)
         Timber.i("Deleted metadataBase, id:$id")
     }
 
