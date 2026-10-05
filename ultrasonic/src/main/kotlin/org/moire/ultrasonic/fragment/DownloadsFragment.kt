@@ -7,7 +7,7 @@
 
 package org.moire.ultrasonic.fragment
 
-import android.app.Application
+import android.content.Context
 import android.os.Bundle
 import android.view.MenuItem
 import android.view.View
@@ -94,11 +94,16 @@ class DownloadsFragment : MultiListFragment<Track>() {
 }
 
 class DownloadListModel(
-    application: Application,
+    applicationContext: Context,
     activeServerProvider: ActiveServerProvider,
     musicServiceFactory: MusicServiceFactory,
     communicationError: CommunicationError,
     private val downloadManager: DownloadManager
-) : GenericListModel(application, activeServerProvider, musicServiceFactory, communicationError) {
+) : GenericListModel(
+    applicationContext,
+    activeServerProvider,
+    musicServiceFactory,
+    communicationError
+) {
     fun getList(): LiveData<List<Track>> = downloadManager.observableDownloads
 }

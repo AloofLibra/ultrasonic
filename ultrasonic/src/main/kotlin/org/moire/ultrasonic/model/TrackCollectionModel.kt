@@ -7,7 +7,7 @@
 
 package org.moire.ultrasonic.model
 
-import android.app.Application
+import android.content.Context
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
@@ -26,12 +26,17 @@ import org.moire.ultrasonic.util.Util
 * Model for retrieving different collections of tracks from the API
 */
 class TrackCollectionModel(
-    application: Application,
+    applicationContext: Context,
     activeServerProvider: ActiveServerProvider,
     musicServiceFactory: MusicServiceFactory,
     communicationError: CommunicationError,
     private val downloadManager: DownloadManager
-) : GenericListModel(application, activeServerProvider, musicServiceFactory, communicationError) {
+) : GenericListModel(
+    applicationContext,
+    activeServerProvider,
+    musicServiceFactory,
+    communicationError
+) {
 
     val currentList: MutableLiveData<List<MusicDirectory.Child>> = MutableLiveData()
     private var loadedUntil: Int = 0

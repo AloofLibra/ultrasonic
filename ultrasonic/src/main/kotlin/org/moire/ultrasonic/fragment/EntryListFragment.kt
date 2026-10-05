@@ -11,7 +11,9 @@ import android.os.Bundle
 import android.view.MenuItem
 import android.view.View
 import androidx.core.view.isVisible
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.fragment.findNavController
 import kotlinx.coroutines.launch
 import org.koin.android.ext.android.inject
@@ -112,15 +114,17 @@ abstract class EntryListFragment<T : GenericEntry> : MultiListFragment<T>() {
      */
     private val folderHeader: FolderSelectorBinder.FolderHeader by lazy {
         val header = FolderSelectorBinder.FolderHeader(
-            listModel.musicFolders.value!!,
+            listModel.musicFolders.value,
             listModel.activeServer.musicFolderId
         )
 
-        listModel.musicFolders.observe(
-            viewLifecycleOwner
-        ) {
-            header.folders = it
-            viewAdapter.notifyItemChanged(0)
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                listModel.musicFolders.collect {
+                    header.folders = it
+                    viewAdapter.notifyItemChanged(0)
+                }
+            }
         }
 
         header

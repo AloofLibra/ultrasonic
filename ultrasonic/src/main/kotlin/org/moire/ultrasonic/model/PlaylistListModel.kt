@@ -6,7 +6,7 @@
  */
 package org.moire.ultrasonic.model
 
-import android.app.Application
+import android.content.Context
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import org.moire.ultrasonic.data.ActiveServerProvider
@@ -20,12 +20,17 @@ import org.moire.ultrasonic.util.CommunicationError
  * Provides a ViewModel which contains the list of available Playlists
  */
 class PlaylistListModel(
-    application: Application,
+    applicationContext: Context,
     activeServerProvider: ActiveServerProvider,
     musicServiceFactory: MusicServiceFactory,
     communicationError: CommunicationError,
     private val cacheCleaner: CacheCleaner
-) : GenericListModel(application, activeServerProvider, musicServiceFactory, communicationError) {
+) : GenericListModel(
+    applicationContext,
+    activeServerProvider,
+    musicServiceFactory,
+    communicationError
+) {
     private val playlists: MutableLiveData<List<Playlist>> = MutableLiveData()
 
     /**
