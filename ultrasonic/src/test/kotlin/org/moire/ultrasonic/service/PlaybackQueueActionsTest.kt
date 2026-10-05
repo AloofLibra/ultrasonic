@@ -1,6 +1,7 @@
 package org.moire.ultrasonic.service
 
 import androidx.media3.common.C
+import androidx.media3.common.MediaItem
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
@@ -103,10 +104,52 @@ class PlaybackQueueActionsTest {
         verify(playback, never()).play()
     }
 
-    private fun playback(shuffleEnabled: Boolean): PlaybackRepository {
+    @Test
+    fun `play next without shuffle inserts immediately after current item`() = runTest {
+        val playback = playback(shuffleEnabled = false, currentIndex = 2, queueSize = 5)
+
+        PlaybackQueueActions(playback).add(
+            tracks = emptyList(),
+            insertionMode = QueueInsertionMode.AFTER_CURRENT,
+            autoPlay = false
+        )
+
+        // insertAt = currentMediaItemIndex + 1 = 3
+        verify(playback).addMediaItems(3, emptyList())
+    }
+
+    @Test
+    fun `play next with shuffle inserts at correct index for QueueAwarePlayer to reorder`() =
+        runTest {
+            val playback = playback(shuffleEnabled = true, currentIndex = 1, queueSize = 4)
+
+            PlaybackQueueActions(playback).add(
+                tracks = emptyList(),
+                insertionMode = QueueInsertionMode.AFTER_CURRENT,
+                autoPlay = false
+            )
+
+            // insertAt = currentMediaItemIndex + 1 = 2; QueueAwarePlayer handles shuffle order
+            verify(playback).addMediaItems(2, emptyList())
+        }
+
+    private fun playback(
+        shuffleEnabled: Boolean,
+        currentIndex: Int = C.INDEX_UNSET,
+        queueSize: Int = 0
+    ): PlaybackRepository {
         val playback = mock<PlaybackRepository>()
+        val entries = (0 until queueSize).map { i ->
+            PlaybackQueueEntry(mediaItemIndex = i, mediaItem = MediaItem.EMPTY)
+        }
         whenever(playback.snapshot).thenReturn(
-            MutableStateFlow(PlaybackSnapshot(shuffleModeEnabled = shuffleEnabled))
+            MutableStateFlow(
+                PlaybackSnapshot(
+                    shuffleModeEnabled = shuffleEnabled,
+                    currentMediaItemIndex = currentIndex,
+                    queueInPlayOrder = entries
+                )
+            )
         )
         return playback
     }
