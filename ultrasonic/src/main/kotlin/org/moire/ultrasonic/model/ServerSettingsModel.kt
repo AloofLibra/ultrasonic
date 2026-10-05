@@ -15,6 +15,8 @@ import org.moire.ultrasonic.data.ActiveServerProvider
 import org.moire.ultrasonic.data.ActiveServerProvider.Companion.OFFLINE_DB_ID
 import org.moire.ultrasonic.data.ServerSetting
 import org.moire.ultrasonic.data.ServerSettingDao
+import org.moire.ultrasonic.service.MusicServiceFactory
+import org.moire.ultrasonic.service.UltrasonicBus
 import timber.log.Timber
 
 /**
@@ -23,6 +25,7 @@ import timber.log.Timber
 class ServerSettingsModel(
     private val repository: ServerSettingDao,
     private val activeServerProvider: ActiveServerProvider,
+    private val musicServiceFactory: MusicServiceFactory,
     application: Application
 ) : AndroidViewModel(application) {
 
@@ -111,14 +114,18 @@ class ServerSettingsModel(
     /**
      * Updates a Setting in the database
      */
-    fun updateItem(serverSetting: ServerSetting?) {
+    suspend fun updateItem(serverSetting: ServerSetting?) {
         if (serverSetting == null) return
 
-        appScope.launch {
-            repository.update(serverSetting)
-            activeServerProvider.invalidateCache()
-            Timber.d("updateItem updated server setting: $serverSetting")
+        repository.update(serverSetting)
+        activeServerProvider.invalidateCache()
+        if (activeServerProvider.getSelectedServerId() == serverSetting.id) {
+            musicServiceFactory.resetMusicService()
+            if (!activeServerProvider.isOffline()) {
+                UltrasonicBus.publishActiveServerChanged(serverSetting)
+            }
         }
+        Timber.d("updateItem updated server setting: $serverSetting")
     }
 
     /**
