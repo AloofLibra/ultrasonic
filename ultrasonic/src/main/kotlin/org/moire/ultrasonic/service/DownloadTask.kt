@@ -14,6 +14,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import org.moire.ultrasonic.data.ActiveServerProvider
@@ -41,11 +42,12 @@ class DownloadTask(
     val downloadTrack: DownloadableTrack,
     private val scope: CoroutineScope,
     private val stateChangedCallback: (DownloadableTrack, DownloadState, progress: Int?) -> Unit,
-    musicServiceFactory: MusicServiceFactory,
+    private val musicServiceFactory: MusicServiceFactory,
     private val imageLoaderProvider: ImageLoaderProvider,
     private val activeServerProvider: ActiveServerProvider
 ) {
-    private val musicService = musicServiceFactory.getMusicService()
+    private lateinit var serverService: MusicServiceFactory.ServerService
+    private val musicService: MusicService get() = serverService.musicService
 
     private var job: Job? = null
     private var inputStream: InputStream? = null
@@ -219,6 +221,7 @@ class DownloadTask(
     fun start() {
         Timber.i("Launching new Job ${downloadTrack.pinnedFile}")
         job = scope.launch(exceptionHandler()) {
+            serverService = musicServiceFactory.forServer(downloadTrack.sourceServerId)
             FileUtil.createDirectoryForParent(downloadTrack.pinnedFile)
             if (!checkIfExists() && isActive) {
                 download()
@@ -233,8 +236,14 @@ class DownloadTask(
         job?.cancel()
     }
 
+    suspend fun cancelAndJoin() {
+        job?.cancelAndJoin()
+    }
+
     private fun Track.cacheMetadataAndArtwork() {
-        val onlineDB = activeServerProvider.getSelectedMetaDatabase()
+        val onlineDB = activeServerProvider.getMetaDatabaseForServer(
+            downloadTrack.sourceServerId
+        )
         val offlineDB = activeServerProvider.offlineMetaDatabase
 
         var artistId: String? = if (artistId.isNullOrEmpty()) null else artistId
@@ -280,7 +289,7 @@ class DownloadTask(
         // Now cache the track data
         offlineDB.trackDao().insert(this)
         // Download the largest size that we can display in the UI
-        imageLoaderProvider.executeOn { imageLoader ->
+        imageLoaderProvider.executeOn(serverService.apiClient) { imageLoader ->
             imageLoader.downloadCoverArt(this@cacheMetadataAndArtwork)
             // Cache small copies of the Artist picture
             directArtist?.let { imageLoader.cacheArtistPicture(it) }
@@ -296,8 +305,7 @@ class DownloadTask(
         }
         activeServerProvider.offlineMetaDatabase.localMediaCatalogDao().upsert(
             toLocalMediaCatalogEntry(
-                sourceServerId = serverId.takeIf { it > 0 }
-                    ?: activeServerProvider.getSelectedServerId(),
+                sourceServerId = downloadTrack.sourceServerId,
                 localPath = localPath,
                 pinned = localPath == getPinnedFile()
             )

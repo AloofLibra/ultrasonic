@@ -25,6 +25,7 @@ import org.moire.ultrasonic.api.subsonic.SubsonicAPIVersions
 import org.moire.ultrasonic.api.subsonic.SubsonicClientConfiguration
 import org.moire.ultrasonic.data.ActiveServerProvider
 import org.moire.ultrasonic.data.LibraryAccessState
+import org.moire.ultrasonic.data.ServerSetting
 import org.moire.ultrasonic.util.Constants
 import timber.log.Timber
 
@@ -54,6 +55,17 @@ class MusicServiceFactory(
         OfflineMusicService(activeServerProvider)
     }
 ) {
+
+    data class ServerService(val musicService: MusicService, val apiClient: SubsonicAPIClient)
+
+    /** Builds a service whose configuration and entity IDs remain tied to one server. */
+    suspend fun forServer(serverId: Int): ServerService {
+        val server = requireNotNull(activeServerProvider.getServerById(serverId)) {
+            "Server $serverId was deleted before its download started"
+        }.copy()
+        val client = SubsonicAPIClient(configurationFor(server), okLogger)
+        return ServerService(RESTMusicService(client, activeServerProvider, server), client)
+    }
 
     // Identifies the access state the delegate was last built for. Only the transition
     // dimensions are compared: server property edits intentionally do not rebuild.
@@ -107,20 +119,7 @@ class MusicServiceFactory(
     private fun buildMusicService() {
         Timber.i("Building the MusicService for the current access state")
         val server = activeServerProvider.getActiveServer()
-        val configuration = SubsonicClientConfiguration(
-            baseUrl = server.url,
-            username = server.userName,
-            password = server.password,
-            minimalProtocolVersion = SubsonicAPIVersions.getClosestKnownClientApiVersion(
-                server.minimumApiVersion ?: Constants.REST_PROTOCOL_VERSION
-            ),
-            clientID = Constants.REST_CLIENT_ID,
-            allowSelfSignedCertificate = server.allowSelfSignedCertificate,
-            forcePlainTextPassword = server.forcePlainTextPassword,
-            debug = BuildConfig.DEBUG,
-            isRealProtocolVersion = server.minimumApiVersion != null
-        )
-        val apiClient = SubsonicAPIClient(configuration, okLogger)
+        val apiClient = SubsonicAPIClient(configurationFor(server), okLogger)
         currentApiClient = apiClient
         currentDelegate = if (activeServerProvider.isOffline()) {
             offlineServiceFactory()
@@ -129,6 +128,20 @@ class MusicServiceFactory(
         }
         loadedStateKey = accessStateKey
     }
+
+    private fun configurationFor(server: ServerSetting) = SubsonicClientConfiguration(
+        baseUrl = server.url,
+        username = server.userName,
+        password = server.password,
+        minimalProtocolVersion = SubsonicAPIVersions.getClosestKnownClientApiVersion(
+            server.minimumApiVersion ?: Constants.REST_PROTOCOL_VERSION
+        ),
+        clientID = Constants.REST_CLIENT_ID,
+        allowSelfSignedCertificate = server.allowSelfSignedCertificate,
+        forcePlainTextPassword = server.forcePlainTextPassword,
+        debug = BuildConfig.DEBUG,
+        isRealProtocolVersion = server.minimumApiVersion != null
+    )
 
     private val accessStateKey: Triple<Int, Boolean, LibraryAccessState.AutomaticOfflineReason?>
         get() {

@@ -7,8 +7,12 @@ import android.view.ViewGroup
 import android.widget.AdapterView
 import android.widget.ListView
 import androidx.fragment.app.Fragment
+import androidx.lifecycle.lifecycleScope
 import androidx.navigation.fragment.findNavController
 import com.google.android.material.floatingactionbutton.FloatingActionButton
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.koin.android.ext.android.inject
 import org.koin.androidx.viewmodel.ext.android.viewModel
 import org.moire.ultrasonic.R
@@ -16,6 +20,7 @@ import org.moire.ultrasonic.adapters.ServerRowAdapter
 import org.moire.ultrasonic.data.ActiveServerProvider
 import org.moire.ultrasonic.data.ServerSetting
 import org.moire.ultrasonic.model.ServerSettingsModel
+import org.moire.ultrasonic.service.DownloadManager
 import org.moire.ultrasonic.util.ErrorDialog
 import org.moire.ultrasonic.util.UiUtil
 import timber.log.Timber
@@ -28,6 +33,7 @@ class ServerSelectorFragment : Fragment() {
     private var listView: ListView? = null
     private val serverSettingsModel: ServerSettingsModel by viewModel()
     private val activeServerProvider: ActiveServerProvider by inject()
+    private val downloadManager: DownloadManager by inject()
     private var serverRowAdapter: ServerRowAdapter? = null
 
     @Override
@@ -96,14 +102,15 @@ class ServerSelectorFragment : Fragment() {
                 val activeServerId = activeServerProvider.getSelectedServerId()
 
                 // If the currently active server is deleted, go offline
-                if (id == activeServerId) activeServerProvider.clearSelectedServer()
-
-                serverSettingsModel.deleteItemById(id)
-
-                // Clear the metadata cache
-                activeServerProvider.deleteMetaDatabase(id)
-
-                Timber.i("Server deleted, id: $id")
+                lifecycleScope.launch {
+                    if (id == activeServerId) activeServerProvider.clearSelectedServer().join()
+                    downloadManager.cancelForServer(id)
+                    serverSettingsModel.deleteItemById(id)
+                    withContext(Dispatchers.IO) {
+                        activeServerProvider.deleteMetaDatabase(id)
+                    }
+                    Timber.i("Server deleted, id: $id")
+                }
             }
             .setNegativeButton(R.string.common_cancel) { dialog, _ ->
                 dialog.dismiss()

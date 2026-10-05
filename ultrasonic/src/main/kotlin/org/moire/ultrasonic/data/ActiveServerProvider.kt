@@ -10,6 +10,7 @@ package org.moire.ultrasonic.data
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -108,6 +109,8 @@ class ActiveServerProvider(private val repository: ServerSettingDao) :
 
     // The server selected by the user; this is not the effective server while offline.
     fun getSelectedServerId(): Int = Settings.activeServer
+
+    suspend fun getServerById(serverId: Int): ServerSetting? = repository.findById(serverId)
 
     /**
      * Queries if Scrobbling is enabled
@@ -279,17 +282,15 @@ class ActiveServerProvider(private val repository: ServerSettingDao) :
     }
 
     /** Clears a deleted selected server; unlike manual offline mode, there is nothing to restore. */
-    fun clearSelectedServer() {
-        launch {
-            withContext(Dispatchers.Main) {
-                val state = _accessState.value
-                if (state.selectedServerId == OFFLINE_DB_ID && state.explicitOffline) {
-                    return@withContext
-                }
-                Settings.activeServer = OFFLINE_DB_ID
-                Settings.explicitOffline = true
-                publishResolvedAccessState(OFFLINE_DB_ID, explicitOffline = true, null)
+    fun clearSelectedServer(): Job = launch {
+        withContext(Dispatchers.Main) {
+            val state = _accessState.value
+            if (state.selectedServerId == OFFLINE_DB_ID && state.explicitOffline) {
+                return@withContext
             }
+            Settings.activeServer = OFFLINE_DB_ID
+            Settings.explicitOffline = true
+            publishResolvedAccessState(OFFLINE_DB_ID, explicitOffline = true, null)
         }
     }
 
@@ -297,16 +298,8 @@ class ActiveServerProvider(private val repository: ServerSettingDao) :
     fun getActiveMetaDatabase(): MetaDatabase {
         if (isOffline()) return offlineMetaDatabase
 
-        return getSelectedMetaDatabase()
+        return getMetaDatabaseForServer(getSelectedServerId())
     }
-
-    /**
-     * Metadata for the server selected by the user, even if it is temporarily unreachable.
-     * Background work that belongs to that server (for example a completed download) must use
-     * this rather than the effective, offline database.
-     */
-    @Synchronized
-    fun getSelectedMetaDatabase(): MetaDatabase = getMetaDatabaseForServer(getSelectedServerId())
 
     /** Metadata storage owned by a server, independent of the current UI selection. */
     @Synchronized
@@ -324,12 +317,14 @@ class ActiveServerProvider(private val repository: ServerSettingDao) :
     /**
      * Sets the minimum Subsonic API version of the current server.
      */
-    fun setMinimumApiVersion(apiVersion: String) {
+    fun setMinimumApiVersionForServer(serverId: Int, apiVersion: String) {
         launch {
-            val server = _accessState.value.server ?: return@launch
+            val server = repository.findById(serverId) ?: return@launch
             val updated = server.copy(minimumApiVersion = apiVersion)
             repository.update(updated)
-            _accessState.value = _accessState.value.copy(server = updated)
+            if (_accessState.value.selectedServerId == serverId && !_accessState.value.isOffline) {
+                _accessState.value = _accessState.value.copy(server = updated)
+            }
         }
     }
 

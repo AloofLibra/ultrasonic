@@ -97,17 +97,15 @@ class ServerSettingsModel(
     /**
      * Removes a Setting from the database
      */
-    fun deleteItemById(id: Int) {
+    suspend fun deleteItemById(id: Int) {
         if (id == OFFLINE_DB_ID) return
 
-        viewModelScope.launch {
-            val itemToBeDeleted = repository.findById(id)
-            if (itemToBeDeleted != null) {
-                repository.delete(itemToBeDeleted)
-                Timber.d("deleteItem deleted id: $id")
-                reindexSettings()
-                activeServerProvider.invalidateCache()
-            }
+        val itemToBeDeleted = repository.findById(id)
+        if (itemToBeDeleted != null) {
+            repository.delete(itemToBeDeleted)
+            Timber.d("deleteItem deleted id: $id")
+            reindexSettings()
+            activeServerProvider.invalidateCache()
         }
     }
 

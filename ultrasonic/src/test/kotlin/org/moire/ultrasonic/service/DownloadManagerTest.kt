@@ -148,6 +148,31 @@ class DownloadManagerTest {
     }
 
     @Test
+    fun `same remote track id from different servers has separate queue entries`() {
+        val first = track("shared").copy(serverId = 1)
+        val second = track("shared").copy(serverId = 2)
+        runBlocking {
+            manager.downloadAsync(listOf(first))
+            manager.downloadAsync(listOf(second))
+        }
+
+        manager.inFlightDownloads().map { it.serverId }.sorted() shouldBeEqualTo listOf(1, 2)
+        manager.getDownloadState(first) shouldBeEqualTo DownloadState.QUEUED
+        manager.getDownloadState(second) shouldBeEqualTo DownloadState.QUEUED
+    }
+
+    @Test
+    fun `deleting one server removes only its queued downloads`() = runBlocking {
+        val first = track("shared").copy(serverId = 1)
+        val second = track("shared").copy(serverId = 2)
+        manager.downloadAsync(listOf(first, second))
+
+        manager.cancelForServer(1)
+
+        manager.inFlightDownloads().map { it.serverId } shouldBeEqualTo listOf(2)
+    }
+
+    @Test
     fun `already downloaded tracks are skipped instead of queued`() {
         runBlocking {
             val downloaded = track("1")
@@ -193,7 +218,7 @@ class DownloadManagerTest {
 
     @Test
     fun `retrying requeues the track and increments the try count`() {
-        val item = DownloadableTrack(track("5"), false, 0, 0)
+        val item = DownloadableTrack(track("5"), 1, false, 0, 0)
 
         manager.downloadStateChangedCallback(item, DownloadState.RETRYING, null)
 
@@ -203,7 +228,7 @@ class DownloadManagerTest {
 
     @Test
     fun `failed downloads are remembered and removed by delete`() {
-        val item = DownloadableTrack(track("6"), false, 0, 0)
+        val item = DownloadableTrack(track("6"), 1, false, 0, 0)
         manager.downloadStateChangedCallback(item, DownloadState.FAILED, null)
         manager.getDownloadState(track("6")) shouldBeEqualTo DownloadState.FAILED
 
@@ -219,7 +244,7 @@ class DownloadManagerTest {
         manager.attachService(host)
         manager.detachService()
 
-        val item = DownloadableTrack(track("9"), false, 0, 0)
+        val item = DownloadableTrack(track("9"), 1, false, 0, 0)
         manager.downloadStateChangedCallback(item, DownloadState.FAILED, null)
 
         manager.getDownloadState(track("9")) shouldBeEqualTo DownloadState.FAILED

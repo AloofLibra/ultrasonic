@@ -75,8 +75,8 @@ class DownloadManager(
     private val retryHandler = Handler(Looper.getMainLooper())
 
     private val downloadQueue = PriorityBlockingQueue<DownloadableTrack>()
-    private val activeDownloads = ConcurrentHashMap<String, DownloadTask>()
-    private val failedList = ConcurrentHashMap<String, DownloadableTrack>()
+    private val activeDownloads = ConcurrentHashMap<DownloadKey, DownloadTask>()
+    private val failedList = ConcurrentHashMap<DownloadKey, DownloadableTrack>()
 
     val observableDownloads = MutableLiveData<List<Track>>()
 
@@ -148,7 +148,7 @@ class DownloadManager(
                 imageLoaderProvider,
                 activeServerProvider
             )
-            activeDownloads[track.id] = downloadTask
+            activeDownloads[track.key] = downloadTask
 
             downloadTask.start()
             listChanged = true
@@ -188,7 +188,7 @@ class DownloadManager(
         when (downloadState) {
             DownloadState.FAILED -> {
                 downloadQueue.remove(item)
-                failedList[item.id] = item
+                failedList[item.key] = item
             }
 
             DownloadState.RETRYING -> {
@@ -200,7 +200,7 @@ class DownloadManager(
         }
 
         if (downloadState.isFinalState()) {
-            activeDownloads.remove(item.id)
+            activeDownloads.remove(item.key)
             processNextTracks()
         }
     }
@@ -234,7 +234,8 @@ class DownloadManager(
 
             // Remove tracks which are currently downloading
             filteredTracks = filteredTracks.filter {
-                !downloadQueue.any { i -> i.id == it.id } && !activeDownloads.containsKey(it.id)
+                !downloadQueue.any { i -> i.key == it.downloadKey() } &&
+                    !activeDownloads.containsKey(it.downloadKey())
             }
 
             // The remaining tracks should be added to the download queue
@@ -243,7 +244,8 @@ class DownloadManager(
             val tracksToDownload =
                 filteredTracks.map {
                     DownloadableTrack(
-                        it,
+                        it.copy(serverId = it.downloadKey().serverId),
+                        it.downloadKey().serverId,
                         save,
                         0,
                         if (isHighPriority) priority++ else backgroundPriorityCounter++
@@ -340,13 +342,13 @@ class DownloadManager(
         }
 
         // Update Pinned flag of items in progress
-        downloadQueue.filter { item -> tracks.any { it.id == item.id } }
+        downloadQueue.filter { item -> tracks.any { it.downloadKey() == item.key } }
             .forEach { it.pinned = shouldPin }
         tracks.forEach {
-            activeDownloads[it.id]?.downloadTrack?.pinned = shouldPin
+            activeDownloads[it.downloadKey()]?.downloadTrack?.pinned = shouldPin
         }
         tracks.forEach {
-            failedList[it.id]?.pinned = shouldPin
+            failedList[it.downloadKey()]?.pinned = shouldPin
         }
         return filteredTracks
     }
@@ -354,6 +356,17 @@ class DownloadManager(
     fun requestStop() {
         serviceController.stopService()
         failedList.clear()
+    }
+
+    /** Finishes work for a server before its metadata database is closed and deleted. */
+    suspend fun cancelForServer(serverId: Int) {
+        val tasks = synchronized(this) {
+            downloadQueue.removeIf { it.sourceServerId == serverId }
+            failedList.keys.removeIf { it.serverId == serverId }
+            activeDownloads.filterKeys { it.serverId == serverId }.values.toList()
+        }
+        tasks.forEach { it.cancelAndJoin() }
+        updateLiveData()
     }
 
     private fun delete(track: Track) {
@@ -364,8 +377,8 @@ class DownloadManager(
 
     private suspend fun deleteAsync(track: Track) {
         withContext(Dispatchers.IO) {
-            downloadQueue.get(track.id)?.let { downloadQueue.remove(it) }
-            failedList.remove(track.id)
+            downloadQueue.get(track.downloadKey())?.let { downloadQueue.remove(it) }
+            failedList.remove(track.downloadKey())
             cancelDownload(track)
 
             Storage.delete(track.getPartialFile())
@@ -421,9 +434,9 @@ class DownloadManager(
     private suspend fun unpinAsync(track: Track) {
         withContext(Dispatchers.IO) {
             // Update Pinned flag of items in progress
-            downloadQueue.get(track.id)?.pinned = false
-            activeDownloads[track.id]?.downloadTrack?.pinned = false
-            failedList[track.id]?.pinned = false
+            downloadQueue.get(track.downloadKey())?.pinned = false
+            activeDownloads[track.downloadKey()]?.downloadTrack?.pinned = false
+            failedList[track.downloadKey()]?.pinned = false
 
             val pinnedFile = track.getPinnedFile()
             if (!Storage.isPathExists(pinnedFile)) return@withContext
@@ -463,14 +476,14 @@ class DownloadManager(
         // The activeDownloads lookup below reports DOWNLOADING or RETRYING for tracks
         // that are being downloaded right now; QUEUED is only correct for tracks that
         // are still waiting in the queue.
-        if (downloadQueue.contains(track.id)) return DownloadState.QUEUED
+        if (downloadQueue.contains(track.downloadKey())) return DownloadState.QUEUED
 
-        val downloadableTrack = activeDownloads[track.id]?.downloadTrack
+        val downloadableTrack = activeDownloads[track.downloadKey()]?.downloadTrack
         if (downloadableTrack != null) {
             if (downloadableTrack.tryCount > 0) return DownloadState.RETRYING
             return DownloadState.DOWNLOADING
         }
-        if (failedList[track.id] != null) return DownloadState.FAILED
+        if (failedList[track.downloadKey()] != null) return DownloadState.FAILED
         if (Storage.isPathExists(track.getCompleteFile())) return DownloadState.DONE
         if (Storage.isPathExists(track.getPinnedFile())) return DownloadState.PINNED
         return DownloadState.IDLE
@@ -487,7 +500,7 @@ class DownloadManager(
     }
 
     private fun cancelDownload(track: Track) {
-        activeDownloads[track.id]?.cancel()
+        activeDownloads[track.downloadKey()]?.cancel()
     }
 
     private fun postState(track: Track, state: DownloadState, progress: Int? = null) {
@@ -509,7 +522,7 @@ class DownloadManager(
      */
     fun inFlightDownloads(): List<Track> =
         (downloadQueue.map { it.track } + activeDownloads.values.map { it.downloadTrack.track })
-            .distinctBy { it.id }
+            .distinctBy { it.downloadKey() }
 
     private fun startService() {
         try {
@@ -519,15 +532,18 @@ class DownloadManager(
         }
     }
 
-    fun PriorityBlockingQueue<DownloadableTrack>.get(id: String): DownloadableTrack? {
+    private fun Track.downloadKey(): DownloadKey =
+        downloadKey(activeServerProvider.getSelectedServerId())
+
+    fun PriorityBlockingQueue<DownloadableTrack>.get(key: DownloadKey): DownloadableTrack? {
         for (el in this) {
-            if (el.id == id) return el
+            if (el.key == key) return el
         }
         return null
     }
 
-    fun PriorityBlockingQueue<DownloadableTrack>.contains(id: String): Boolean =
-        (this.get(id) != null)
+    fun PriorityBlockingQueue<DownloadableTrack>.contains(key: DownloadKey): Boolean =
+        (this.get(key) != null)
 }
 
 /**

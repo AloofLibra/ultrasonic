@@ -67,6 +67,14 @@ class ImageLoaderProvider(
         }
     }
 
+    /** Runs download artwork work with the API client captured by its server task. */
+    fun executeOn(client: SubsonicAPIClient, cb: (iL: ImageLoader) -> Unit) {
+        launch(CoroutinePatterns.loggingExceptionHandler) {
+            val loader = ImageLoader(UApp.applicationContext(), client, config)
+            withContext(Dispatchers.Main) { cb(loader) }
+        }
+    }
+
     companion object {
         val config by lazy {
             var defaultSize = 0
