@@ -29,6 +29,9 @@ This is a list of requirements that the internal playback is built around.
   play order and starts at its first item while shuffle is enabled.
 - Adding "next" during shuffle puts all inserted items immediately after the current item in their
   supplied order; Media3's randomly assigned insertion positions must not leak into the UI order.
+  Implementation: `QueueAwarePlayer.addMediaItems` detects `shuffleModeEnabled && index ==
+  currentMediaItemIndex + 1` and rewrites the shuffle order via `ShuffleOrderCoordinator.insertNext`
+  to splice the new items at `currentShufflePos + 1`.
 - Reordering a shuffled queue changes play order without accidentally treating a play-order row as
   a canonical Media3 index.
 - Queue, current item/index/position, repeat mode, shuffle flag, and exact shuffle order survive
