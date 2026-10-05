@@ -7,6 +7,7 @@ import androidx.media3.session.MediaSession
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.SettableFuture
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -21,8 +22,12 @@ private const val POSITION_PERSIST_DELAY_MS = 750L
 
 /** Service-scoped persistence for the authoritative Player state. */
 @androidx.annotation.OptIn(UnstableApi::class)
-internal class PlaybackStateStore(private val serializer: PlaybackStateSerializer) {
-    private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+internal class PlaybackStateStore(
+    private val serializer: PlaybackStateSerializer,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val persistDelayMs: Long = POSITION_PERSIST_DELAY_MS
+) {
+    private val ioScope = CoroutineScope(SupervisorJob() + ioDispatcher)
     private var pendingWrite: Job? = null
     private var restored = false
     private var closed = false
@@ -74,7 +79,7 @@ internal class PlaybackStateStore(private val serializer: PlaybackStateSerialize
             serializer.serializeNow(state)
         } else {
             pendingWrite = ioScope.launch {
-                delay(POSITION_PERSIST_DELAY_MS)
+                delay(persistDelayMs)
                 serializer.serializeNow(state)
             }
         }
