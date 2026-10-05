@@ -20,7 +20,6 @@ class DownloadableTrack(
     var tryCount: Int,
     var priority: Int
 ) : Identifiable {
-    val key: DownloadKey get() = DownloadKey(sourceServerId, track.id)
     val pinnedFile = track.getPinnedFile()
     val partialFile = track.getPartialFile()
     val completeFile = track.getCompleteFile()
@@ -31,7 +30,5 @@ class DownloadableTrack(
     fun compareTo(other: DownloadableTrack): Int = priority.compareTo(other.priority)
 }
 
-data class DownloadKey(val serverId: Int, val trackId: String)
-
-fun Track.downloadKey(selectedServerId: Int): DownloadKey =
-    DownloadKey(serverId.takeIf { it > 0 } ?: selectedServerId, id)
+fun Track.downloadSourceServerId(selectedServerId: Int): Int =
+    serverId.takeIf { it > 0 } ?: selectedServerId

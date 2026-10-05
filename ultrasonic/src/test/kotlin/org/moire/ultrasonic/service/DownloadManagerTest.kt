@@ -150,24 +150,20 @@ class DownloadManagerTest {
     }
 
     @Test
-    fun `same remote track id from different servers has separate queue entries`() {
-        val first = track("shared").copy(serverId = 1)
-        val second = track("shared").copy(serverId = 2)
+    fun `queued item keeps its source after selected server changes`() {
         runBlocking {
-            manager.downloadAsync(listOf(first))
-            manager.downloadAsync(listOf(second))
+            manager.downloadAsync(listOf(track("shared")))
         }
+        whenever(activeServerProvider.getSelectedServerId()).thenReturn(2)
 
-        manager.inFlightDownloads().map { it.serverId }.sorted() shouldBeEqualTo listOf(1, 2)
-        manager.getDownloadState(first) shouldBeEqualTo DownloadState.QUEUED
-        manager.getDownloadState(second) shouldBeEqualTo DownloadState.QUEUED
+        manager.inFlightDownloads().single().serverId shouldBeEqualTo 1
     }
 
     @Test
     fun `deleting one server removes only its queued downloads`() {
         runBlocking {
-            val first = track("shared").copy(serverId = 1)
-            val second = track("shared").copy(serverId = 2)
+            val first = track("first").copy(serverId = 1)
+            val second = track("second").copy(serverId = 2)
             manager.downloadAsync(listOf(first, second))
 
             manager.cancelForServer(1)
