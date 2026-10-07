@@ -118,8 +118,6 @@
     <string name="settings.max_bitrate_mobile">最大位元速率 - 行動網路</string>
     <string name="settings.max_bitrate_unlimited">不限制</string>
     <string name="settings.max_bitrate_wifi">最大位元速率 - 無線網路</string>
-    <string name="settings.network_timeout_15000">15 秒</string>
-    <string name="settings.network_timeout_30000">30 秒</string>
     <string name="settings.playback.bluetooth_disabled">已停用</string>
     <string name="settings.preload_unlimited">不限制</string>
     <string name="settings.server_name">名稱</string>
@@ -245,14 +243,12 @@
     <string name="settings.search_500">500</string>
     <string name="settings.max_bitrate_160">160 Kbps</string>
     <string name="util.zero_time">0:00</string>
-    <string name="settings.network_timeout_120000">120 秒</string>
     <string name="settings.share_hours">小時</string>
     <string name="settings.theme_black">黑色</string>
     <string name="server_editor.authentication">認證</string>
     <string name="settings.preload_2">2 首歌</string>
     <string name="settings.search_10">10</string>
     <string name="settings.server_address">伺服器地址</string>
-    <string name="settings.network_timeout_60000">60 秒</string>
     <string name="settings.search_5">5</string>
     <string name="settings.preload_100">100 首歌</string>
     <string name="settings.theme_light">明色</string>
@@ -274,11 +270,6 @@
     <string name="settings.max_bitrate_32">32 Kbps</string>
     <string name="settings.max_bitrate_320">320 Kbps</string>
     <string name="settings.max_bitrate_64">64 Kbps</string>
-    <string name="settings.network_timeout">網路延時</string>
-    <string name="settings.network_timeout_105000">105 秒</string>
-    <string name="settings.network_timeout_45000">45 秒</string>
-    <string name="settings.network_timeout_75000">75 秒</string>
-    <string name="settings.network_timeout_90000">90 秒</string>
     <string name="settings.notifications_title">通知</string>
     <string name="settings.network_title">網路</string>
     <string name="settings.other_title">其他設定</string>

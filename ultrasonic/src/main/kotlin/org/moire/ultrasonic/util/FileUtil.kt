@@ -162,15 +162,6 @@ object FileUtil {
         return String.format(Locale.ROOT, "%s%s", FormatUtil.md5Hex(albumDirPath), suffix)
     }
 
-    fun getAvatarFile(username: String?): File? {
-        if (username == null) {
-            return null
-        }
-        val albumArtDir = albumArtDirectory
-        val md5Hex = FormatUtil.md5Hex(username)
-        return File(albumArtDir, String.format(Locale.ROOT, "%s%s", md5Hex, SUFFIX_LARGE))
-    }
-
     /**
      * Get the album art file for a given album directory
      * @param albumDir The album directory

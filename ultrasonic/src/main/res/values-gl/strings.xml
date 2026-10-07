@@ -226,8 +226,6 @@
     <string name="settings.override_language_summary">Tes que reiniciar a app ao cambiar o idioma</string>
     <string name="settings.playback.resume_on_bluetooth_device">Retomar cando se conecta un dispositivo Bluetooth</string>
     <string name="settings.playback.pause_on_bluetooth_device">Pór en pausa cando se desconecta o dispositivo Bluetooth</string>
-    <string name="settings.network_timeout_75000">75 segundos</string>
-    <string name="settings.network_timeout_90000">90 segundos</string>
     <string name="settings.playback.bluetooth_all">Todos os dispositivos Bluetooth</string>
     <string name="settings.playback.bluetooth_a2dp">Só dispositivos de audio (A2DP)</string>
     <string name="settings.playback.resume_play_on_headphones_plug.title">Retomar ao conectar auriculares</string>
@@ -245,8 +243,6 @@
     <string name="settings.server_address">Enderezo do servidor</string>
     <string name="settings.server_name">Nome</string>
     <string name="settings.server_password">Contrasinal</string>
-    <string name="settings.server_scaling_summary">Descargar imaxes escaladas desde o servidor no lugar do tamaño completo (aforra datos)</string>
-    <string name="settings.server_scaling_title">Escalado no servidor das Imaxes dos Álbums</string>
     <string name="settings.server_color">Cor do servidor</string>
     <string name="settings.show_now_playing">Mostrar A Reproducir</string>
     <string name="settings.test_connection_title">Probar Conexión</string>
@@ -284,8 +280,6 @@
     <string name="api.subsonic.upgrade_client">Versións non compatibles. Instala unha versión superior da app Ultrasonic.</string>
     <string name="api.subsonic.trial_period_is_over">O período de proba rematou.</string>
     <string name="foreground_exception_text">Preme no botón de reprodución na notificación multimedia se aínda está presente, se non, abre a app para iniciar a reprodución e volver conectar a sesión ao controlador</string>
-    <string name="settings.network_timeout_45000">45 segundos</string>
-    <string name="settings.network_timeout_60000">60 segundos</string>
     <plurals name="n_songs_to_be_downloaded">
         <item quantity="one">%d canción seleccionada para descarga</item>
         <item quantity="other">%d cancións seleccionadas para descarga</item>
@@ -352,9 +346,6 @@
     <string name="settings.hide_media_summary">Agochar ficheiros de música ás outras apps.</string>
     <string name="settings.hide_media_toast">Ten efecto a próxima vez que Android escanee o móbil buscando música.</string>
     <string name="settings.max_artists">Máx Artistas</string>
-    <string name="settings.network_timeout_105000">105 segundos</string>
-    <string name="settings.network_timeout_120000">120 segundos</string>
-    <string name="settings.network_timeout_15000">15 segundos</string>
     <string name="settings.preload_1000">1000 cancións</string>
     <string name="settings.preload_unlimited">Sen límite</string>
     <string name="settings.scrobble_summary">Lembra configurar as credenciais no servizo(s) Scrobble no servidor</string>
@@ -397,8 +388,6 @@
     <string name="select_album.play_all">Reproducir todo</string>
     <string name="settings.cache_size_2000">2 GB</string>
     <string name="settings.cache_size_20000">20 GB</string>
-    <string name="settings.network_timeout">Caducidade da Rede</string>
-    <string name="settings.network_timeout_30000">30 segundos</string>
     <string name="settings.preload_2">2 cancións</string>
     <string name="settings.preload_3">3 cancións</string>
     <string name="settings.preload_5">5 cancións</string>

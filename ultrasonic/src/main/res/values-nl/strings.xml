@@ -232,15 +232,6 @@
     <string name="settings.max_bitrate_unlimited">Ongelimiteerd</string>
     <string name="settings.max_bitrate_wifi">Max. bitsnelheid via wifi</string>
     <string name="settings.max_songs">Max. aantal nummers</string>
-    <string name="settings.network_timeout">Netwerktime-out</string>
-    <string name="settings.network_timeout_105000">105 seconden</string>
-    <string name="settings.network_timeout_120000">120 seconden</string>
-    <string name="settings.network_timeout_15000">15 seconden</string>
-    <string name="settings.network_timeout_30000">30 seconden</string>
-    <string name="settings.network_timeout_45000">45 seconden</string>
-    <string name="settings.network_timeout_60000">60 seconden</string>
-    <string name="settings.network_timeout_75000">75 seconden</string>
-    <string name="settings.network_timeout_90000">90 seconden</string>
     <string name="settings.notifications_title">Meldingen</string>
     <string name="settings.network_title">Netwerk</string>
     <string name="settings.other_title">Overige instellingen</string>
@@ -283,8 +274,6 @@
     <string name="settings.server_address">Serveradres</string>
     <string name="settings.server_name">Naam</string>
     <string name="settings.server_password">Wachtwoord</string>
-    <string name="settings.server_scaling_summary">Verkleinde afbeeldingen ophalen van server in plaats van volledige (bespaart bandbreedte)</string>
-    <string name="settings.server_scaling_title">Verkleinde afbeeldingen ophalen van server</string>
     <string name="settings.server_username">Gebruikersnaam</string>
     <string name="settings.server_color">Serverkleur</string>
     <string name="settings.show_now_playing">\"Nu aan het afspelen\"-melding tonen</string>

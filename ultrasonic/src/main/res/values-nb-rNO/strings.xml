@@ -7,12 +7,6 @@
     <string name="settings.directory_cache_time_1">1 minutt</string>
     <string name="settings.directory_cache_time_10">10 minutter</string>
     <string name="settings.directory_cache_time_2">2 minutter</string>
-    <string name="settings.network_timeout_105000">105 sekunder</string>
-    <string name="settings.network_timeout_120000">120 sekunder</string>
-    <string name="settings.network_timeout_15000">15 sekunder</string>
-    <string name="settings.network_timeout_30000">30 sekunder</string>
-    <string name="settings.network_timeout_45000">45 sekunder</string>
-    <string name="settings.network_timeout_60000">60 sekunder</string>
     <string name="settings.preload_10">10 sanger</string>
     <string name="settings.search_15">15</string>
     <string name="settings.preload_3">3 sanger</string>
@@ -219,9 +213,6 @@
     <string name="settings.invalid_url">Angi en gyldig nettadresse.</string>
     <string name="settings.max_artists">Maks. artister</string>
     <string name="settings.max_bitrate_unlimited">Ubegrenset</string>
-    <string name="settings.network_timeout">Nettverkstidsavbrudd</string>
-    <string name="settings.network_timeout_90000">90 sekunder</string>
-    <string name="settings.network_timeout_75000">75 sekunder</string>
     <string name="settings.notifications_title">Merknader</string>
     <string name="settings.network_title">Nettverk</string>
     <string name="settings.other_title">Andre innstillinger</string>
@@ -391,8 +382,6 @@
     <string name="settings.show_now_playing">Vis «Spilles nå»</string>
     <string name="settings.show_now_playing_summary">Vis sporet som spilles i alle aktiviteter</string>
     <string name="settings.search_history_cleared">Søkehistorikk tømt</string>
-    <string name="settings.server_scaling_summary">Last ned skalerte bilder fra tjeneren istedenfor full størrelse (sparer båndbredde)</string>
-    <string name="settings.server_scaling_title">Skalering av albumsbilder på tjeneren</string>
     <string name="settings.scrobble_summary">Husk å sette opp bruker og passord i skrobblingstjenesten(e) på tjeneren</string>
     <string name="settings.scrobble_title">Skrobble mine avspillinger</string>
     <string name="settings.title.force_plain_text_password">Påtving passord-identitetsbekreftelse i klartekst</string>

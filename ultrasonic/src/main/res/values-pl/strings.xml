@@ -185,15 +185,6 @@
     <string name="settings.max_bitrate_unlimited">Bez limitu</string>
     <string name="settings.max_bitrate_wifi">Maksymalny bitrate dla połączenia Wi-Fi</string>
     <string name="settings.max_songs">Maksymalna ilość wyników - utwory</string>
-    <string name="settings.network_timeout">Przekroczenie limitu czasu sieci</string>
-    <string name="settings.network_timeout_105000">105 sekund</string>
-    <string name="settings.network_timeout_120000">120 sekund</string>
-    <string name="settings.network_timeout_15000">15 sekund</string>
-    <string name="settings.network_timeout_30000">30 sekund</string>
-    <string name="settings.network_timeout_45000">45 sekund</string>
-    <string name="settings.network_timeout_60000">60 sekund</string>
-    <string name="settings.network_timeout_75000">75 sekund</string>
-    <string name="settings.network_timeout_90000">90 sekund</string>
     <string name="settings.notifications_title">Powiadomienia</string>
     <string name="settings.network_title">Sieć</string>
     <string name="settings.other_title">Inne ustawienia</string>
@@ -231,8 +222,6 @@
     <string name="settings.server_address">Adres serwera</string>
     <string name="settings.server_name">Nazwa</string>
     <string name="settings.server_password">Hasło</string>
-    <string name="settings.server_scaling_summary">Pobiera przeskalowane obrazy z serwera zamiast pełnego rozmiaru (oszczędza ilość przesyłanych danych)</string>
-    <string name="settings.server_scaling_title">Skalowanie okładek po stronie serwera</string>
     <string name="settings.server_username">Nazwa użytkownika</string>
     <string name="settings.show_now_playing">Wyświetlaj powiadomienia o utworach</string>
     <string name="settings.show_now_playing_summary">Wyświetla bieżący utwór we wszystkich aktywnościach</string>

@@ -15,12 +15,6 @@
             a:title="@string/settings.theme_title"
             app:iconSpaceReserved="false"/>
         <CheckBoxPreference
-            a:defaultValue="true"
-            a:key="@string/setting_key.server_scaling"
-            a:summary="@string/settings.server_scaling_summary"
-            a:title="@string/settings.server_scaling_title"
-            app:iconSpaceReserved="false"/>
-        <CheckBoxPreference
             a:defaultValue="false"
             a:key="@string/setting_key.display_bitrate_with_artist"
             a:summary="@string/settings.display_bitrate_summary"
@@ -193,13 +187,6 @@
             a:key="@string/setting_key.wifi_required_for_download"
             a:summary="@string/settings.wifi_required_summary"
             a:title="@string/settings.wifi_required_title"
-            app:iconSpaceReserved="false"/>
-        <ListPreference
-            a:defaultValue="15000"
-            a:entries="@array/networkTimeoutNames"
-            a:entryValues="@array/networkTimeoutValues"
-            a:key="@string/setting_key.network_timeout"
-            a:title="@string/settings.network_timeout"
             app:iconSpaceReserved="false"/>
         <ListPreference
             a:defaultValue="5000"

@@ -209,15 +209,6 @@
     <string name="settings.max_bitrate_unlimited">Неограниченный</string>
     <string name="settings.max_bitrate_wifi">Максимальный битрейт - Wi-Fi подключение</string>
     <string name="settings.max_songs">Максимум треков</string>
-    <string name="settings.network_timeout">Таймаут сети</string>
-    <string name="settings.network_timeout_105000">105 секунд</string>
-    <string name="settings.network_timeout_120000">120 секунд</string>
-    <string name="settings.network_timeout_15000">15 секунд</string>
-    <string name="settings.network_timeout_30000">30 секунд</string>
-    <string name="settings.network_timeout_45000">45 секунд</string>
-    <string name="settings.network_timeout_60000">60 секунд</string>
-    <string name="settings.network_timeout_75000">75 секунд</string>
-    <string name="settings.network_timeout_90000">90 секунд</string>
     <string name="settings.notifications_title">Уведомления</string>
     <string name="settings.network_title">Сеть</string>
     <string name="settings.other_title">Другие настройки</string>
@@ -257,8 +248,6 @@
     <string name="settings.server_address">Адрес сервера</string>
     <string name="settings.server_name">Имя</string>
     <string name="settings.server_password">Пароль</string>
-    <string name="settings.server_scaling_summary">Загрузка масштабированных изображений с сервера вместо полноразмерного (экономит трафик)</string>
-    <string name="settings.server_scaling_title">Серверное масштабирование обложек альбомов</string>
     <string name="settings.server_username">Имя пользователя</string>
     <string name="settings.show_now_playing">Показать что сейчас играет</string>
     <string name="settings.show_now_playing_summary">Показать текущий воспроизводимый трек во всех активностях</string>
