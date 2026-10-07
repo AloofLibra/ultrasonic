@@ -234,16 +234,20 @@ class DownloadManager(
 
             // Remove tracks which are currently downloading
             filteredTracks = filteredTracks.filter {
-                !downloadQueue.any { i -> i.id == it.id } && !activeDownloads.containsKey(it.id)
+                !downloadQueue.any { i -> i.id == it.id } &&
+                    !activeDownloads.containsKey(it.id)
             }
 
             // The remaining tracks should be added to the download queue
             // By using the counter we ensure that the songs are added in the correct order
             var priority = 0
+            val selectedServerId = activeServerProvider.getSelectedServerId()
             val tracksToDownload =
                 filteredTracks.map {
+                    val sourceServerId = it.downloadSourceServerId(selectedServerId)
                     DownloadableTrack(
-                        it,
+                        it.copy(serverId = sourceServerId),
+                        sourceServerId,
                         save,
                         0,
                         if (isHighPriority) priority++ else backgroundPriorityCounter++
@@ -354,6 +358,17 @@ class DownloadManager(
     fun requestStop() {
         serviceController.stopService()
         failedList.clear()
+    }
+
+    /** Finishes work for a server before its metadata database is closed and deleted. */
+    suspend fun cancelForServer(serverId: Int) {
+        val tasks = synchronized(this) {
+            downloadQueue.removeIf { it.sourceServerId == serverId }
+            failedList.entries.removeIf { it.value.sourceServerId == serverId }
+            activeDownloads.values.filter { it.downloadTrack.sourceServerId == serverId }
+        }
+        tasks.forEach { it.cancelAndJoin() }
+        updateLiveData()
     }
 
     private fun delete(track: Track) {

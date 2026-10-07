@@ -61,7 +61,7 @@ val appPermanentStorage = module {
 
     single { get<AppDatabase>().serverSettingDao() }
 
-    viewModel { ServerSettingsModel(get(), get(), get()) }
+    viewModel { ServerSettingsModel(get(), get(), get(), get()) }
 
     viewModel { EditServerModel(get()) }
     viewModel { ChatViewModel() }

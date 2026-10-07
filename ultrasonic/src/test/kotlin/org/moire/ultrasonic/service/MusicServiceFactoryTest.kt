@@ -9,6 +9,7 @@ package org.moire.ultrasonic.service
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import kotlinx.coroutines.runBlocking
 import okhttp3.logging.HttpLoggingInterceptor
 import org.amshove.kluent.shouldBeEqualTo
 import org.amshove.kluent.shouldNotBeEqualTo
@@ -27,6 +28,7 @@ import org.moire.ultrasonic.data.ActiveServerProvider
 import org.moire.ultrasonic.data.LibraryAccessState
 import org.moire.ultrasonic.data.ServerSetting
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 /**
  * Verifies the switch logic of the long-lived [MusicServiceFactory]: the delegate is
@@ -37,6 +39,7 @@ import org.robolectric.RobolectricTestRunner
  * object, which reads Android settings and resources.
  */
 @RunWith(RobolectricTestRunner::class)
+@Config(sdk = [28])
 class MusicServiceFactoryTest {
 
     companion object {
@@ -176,6 +179,32 @@ class MusicServiceFactoryTest {
 
         second shouldNotBeEqualTo builtDelegates.first()
         builtDelegates.size shouldBeEqualTo 2
+    }
+
+    @Test
+    fun `server bound service uses its own server after selection changes`() {
+        runBlocking {
+            stubState(selectedServerId = 9, serverUrl = "https://selected.example.com")
+            val source = ServerSetting(
+                id = 7,
+                index = 1,
+                name = "source",
+                url = "https://source.example.com",
+                userName = "source-user",
+                password = "pass",
+                jukeboxByDefault = false,
+                allowSelfSignedCertificate = false,
+                forcePlainTextPassword = false,
+                musicFolderId = "",
+                minimumApiVersion = null
+            )
+            whenever(activeServerProvider.getServerById(7)).thenReturn(source)
+
+            val service = factory.forServer(7).musicService
+
+            service.getStreamUrl("song", null, null)
+                .orEmpty().startsWith("https://source.example.com/") shouldBeEqualTo true
+        }
     }
 
     @Test

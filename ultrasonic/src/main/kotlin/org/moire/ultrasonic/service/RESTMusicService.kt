@@ -18,6 +18,7 @@ import org.moire.ultrasonic.api.subsonic.models.JukeboxAction
 import org.moire.ultrasonic.api.subsonic.throwOnFailure
 import org.moire.ultrasonic.api.subsonic.toStreamResponse
 import org.moire.ultrasonic.data.ActiveServerProvider
+import org.moire.ultrasonic.data.ServerSetting
 import org.moire.ultrasonic.domain.Album
 import org.moire.ultrasonic.domain.Artist
 import org.moire.ultrasonic.domain.Bookmark
@@ -43,6 +44,7 @@ import org.moire.ultrasonic.domain.toIndexList
 import org.moire.ultrasonic.domain.toMusicDirectoryDomainEntity
 import org.moire.ultrasonic.domain.toTrackEntity
 import org.moire.ultrasonic.util.FileUtil
+import org.moire.ultrasonic.util.Settings
 import timber.log.Timber
 
 /**
@@ -51,8 +53,11 @@ import timber.log.Timber
 @Suppress("LargeClass")
 open class RESTMusicService(
     private val subsonicAPIClient: SubsonicAPIClient,
-    private val activeServerProvider: ActiveServerProvider
+    private val activeServerProvider: ActiveServerProvider,
+    private val boundServer: ServerSetting? = null
 ) : MusicService {
+
+    private val server: ServerSetting get() = boundServer ?: activeServerProvider.getActiveServer()
 
     // Shortcut to the API
     @Suppress("VariableNaming", "PropertyName")
@@ -85,7 +90,7 @@ open class RESTMusicService(
         val response = API.getIndexes(musicFolderId, null).execute().throwOnFailure()
 
         return response.body()!!.indexes.toIndexList(
-            activeServerProvider.getSelectedServerId(),
+            activeServerId,
             musicFolderId
         )
     }
@@ -142,7 +147,9 @@ open class RESTMusicService(
 
     @Throws(Exception::class)
     override fun search(criteria: SearchCriteria): SearchResult = try {
-        if (activeServerProvider.shouldUseId3Tags()) {
+        if (boundServer?.let { Settings.id3TagsEnabledOnline }
+            ?: activeServerProvider.shouldUseId3Tags()
+        ) {
             search3(criteria)
         } else {
             search2(criteria)
@@ -212,7 +219,7 @@ open class RESTMusicService(
     @Throws(IOException::class)
     private fun savePlaylist(name: String, playlist: MusicDirectory) {
         val playlistFile = FileUtil.getPlaylistFile(
-            activeServerProvider.getActiveServer().name,
+            server.name,
             name
         )
 
@@ -443,7 +450,7 @@ open class RESTMusicService(
     }
 
     override fun isJukeboxAvailable(): Boolean {
-        val username = activeServerProvider.getActiveServer().userName
+        val username = server.userName
         return getUser(username).jukeboxRole
     }
 
@@ -596,14 +603,14 @@ open class RESTMusicService(
     }
 
     private val activeServerId: Int
-        get() = activeServerProvider.getSelectedServerId()
+        get() = boundServer?.id ?: activeServerProvider.getSelectedServerId()
 
     init {
         // The client will notice if the minimum supported API version has changed
         // By registering a callback we ensure this info is saved in the database as well
         subsonicAPIClient.onProtocolChange = {
             Timber.i("Server minimum API version set to %s", it)
-            activeServerProvider.setMinimumApiVersion(it.restApiVersion)
+            activeServerProvider.setMinimumApiVersionForServer(activeServerId, it.restApiVersion)
         }
     }
 }

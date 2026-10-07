@@ -15,6 +15,7 @@ import org.moire.ultrasonic.util.FileUtil.getPinnedFile
 
 class DownloadableTrack(
     val track: Track,
+    val sourceServerId: Int,
     var pinned: Boolean,
     var tryCount: Int,
     var priority: Int
@@ -28,3 +29,6 @@ class DownloadableTrack(
     override fun compareTo(other: Identifiable) = compareTo(other as DownloadableTrack)
     fun compareTo(other: DownloadableTrack): Int = priority.compareTo(other.priority)
 }
+
+fun Track.downloadSourceServerId(selectedServerId: Int): Int =
+    serverId.takeIf { it > 0 } ?: selectedServerId

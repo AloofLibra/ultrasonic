@@ -35,6 +35,7 @@ import org.moire.ultrasonic.util.FileUtil.getCompleteFile
 import org.moire.ultrasonic.util.Storage
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowEnvironment
 
 /**
@@ -46,6 +47,7 @@ import org.robolectric.shadows.ShadowEnvironment
  * download tasks are started against the mocked MusicServiceFactory.
  */
 @RunWith(RobolectricTestRunner::class)
+@Config(sdk = [28])
 class DownloadManagerTest {
 
     private class FakeHost : DownloadManager.Host {
@@ -148,6 +150,29 @@ class DownloadManagerTest {
     }
 
     @Test
+    fun `queued item keeps its source after selected server changes`() {
+        runBlocking {
+            manager.downloadAsync(listOf(track("shared")))
+        }
+        whenever(activeServerProvider.getSelectedServerId()).thenReturn(2)
+
+        manager.inFlightDownloads().single().serverId shouldBeEqualTo 1
+    }
+
+    @Test
+    fun `deleting one server removes only its queued downloads`() {
+        runBlocking {
+            val first = track("first").copy(serverId = 1)
+            val second = track("second").copy(serverId = 2)
+            manager.downloadAsync(listOf(first, second))
+
+            manager.cancelForServer(1)
+
+            manager.inFlightDownloads().map { it.serverId } shouldBeEqualTo listOf(2)
+        }
+    }
+
+    @Test
     fun `already downloaded tracks are skipped instead of queued`() {
         runBlocking {
             val downloaded = track("1")
@@ -193,7 +218,7 @@ class DownloadManagerTest {
 
     @Test
     fun `retrying requeues the track and increments the try count`() {
-        val item = DownloadableTrack(track("5"), false, 0, 0)
+        val item = DownloadableTrack(track("5"), 1, false, 0, 0)
 
         manager.downloadStateChangedCallback(item, DownloadState.RETRYING, null)
 
@@ -203,7 +228,7 @@ class DownloadManagerTest {
 
     @Test
     fun `failed downloads are remembered and removed by delete`() {
-        val item = DownloadableTrack(track("6"), false, 0, 0)
+        val item = DownloadableTrack(track("6"), 1, false, 0, 0)
         manager.downloadStateChangedCallback(item, DownloadState.FAILED, null)
         manager.getDownloadState(track("6")) shouldBeEqualTo DownloadState.FAILED
 
@@ -219,7 +244,7 @@ class DownloadManagerTest {
         manager.attachService(host)
         manager.detachService()
 
-        val item = DownloadableTrack(track("9"), false, 0, 0)
+        val item = DownloadableTrack(track("9"), 1, false, 0, 0)
         manager.downloadStateChangedCallback(item, DownloadState.FAILED, null)
 
         manager.getDownloadState(track("9")) shouldBeEqualTo DownloadState.FAILED

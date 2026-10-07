@@ -7,10 +7,10 @@
 
 package org.moire.ultrasonic.data
 
-import androidx.room.Room
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -40,8 +40,7 @@ import timber.log.Timber
 class ActiveServerProvider(private val repository: ServerSettingDao) :
     CoroutineScope by CoroutinePatterns.loggingScope(Dispatchers.IO) {
 
-    private var cachedDatabase: MetaDatabase? = null
-    private var cachedServerId: Int? = null
+    private val metadataDatabases = MetaDatabaseRegistry()
 
     private val _accessState = MutableStateFlow(
         LibraryAccessState(Settings.activeServer, Settings.explicitOffline)
@@ -110,6 +109,8 @@ class ActiveServerProvider(private val repository: ServerSettingDao) :
 
     // The server selected by the user; this is not the effective server while offline.
     fun getSelectedServerId(): Int = Settings.activeServer
+
+    suspend fun getServerById(serverId: Int): ServerSetting? = repository.findById(serverId)
 
     /**
      * Queries if Scrobbling is enabled
@@ -281,17 +282,15 @@ class ActiveServerProvider(private val repository: ServerSettingDao) :
     }
 
     /** Clears a deleted selected server; unlike manual offline mode, there is nothing to restore. */
-    fun clearSelectedServer() {
-        launch {
-            withContext(Dispatchers.Main) {
-                val state = _accessState.value
-                if (state.selectedServerId == OFFLINE_DB_ID && state.explicitOffline) {
-                    return@withContext
-                }
-                Settings.activeServer = OFFLINE_DB_ID
-                Settings.explicitOffline = true
-                publishResolvedAccessState(OFFLINE_DB_ID, explicitOffline = true, null)
+    fun clearSelectedServer(): Job = launch {
+        withContext(Dispatchers.Main) {
+            val state = _accessState.value
+            if (state.selectedServerId == OFFLINE_DB_ID && state.explicitOffline) {
+                return@withContext
             }
+            Settings.activeServer = OFFLINE_DB_ID
+            Settings.explicitOffline = true
+            publishResolvedAccessState(OFFLINE_DB_ID, explicitOffline = true, null)
         }
     }
 
@@ -299,66 +298,33 @@ class ActiveServerProvider(private val repository: ServerSettingDao) :
     fun getActiveMetaDatabase(): MetaDatabase {
         if (isOffline()) return offlineMetaDatabase
 
-        return getSelectedMetaDatabase()
+        return getMetaDatabaseForServer(getSelectedServerId())
     }
 
-    /**
-     * Metadata for the server selected by the user, even if it is temporarily unreachable.
-     * Background work that belongs to that server (for example a completed download) must use
-     * this rather than the effective, offline database.
-     */
+    /** Metadata storage owned by a server, independent of the current UI selection. */
     @Synchronized
-    fun getSelectedMetaDatabase(): MetaDatabase {
-        val selectedServer = getSelectedServerId()
+    fun getMetaDatabaseForServer(serverId: Int): MetaDatabase =
+        metadataDatabases.forServer(serverId)
 
-        if (selectedServer == cachedServerId && cachedDatabase != null) {
-            return cachedDatabase!!
-        }
-
-        if (selectedServer < 1) {
-            return offlineMetaDatabase
-        }
-
-        Timber.i("Switching to new database, id:$selectedServer")
-        cachedServerId = selectedServer
-        cachedDatabase = initDatabase(selectedServer)
-
-        return cachedDatabase!!
-    }
-
-    val offlineMetaDatabase: MetaDatabase by lazy {
-        initDatabase(0)
-    }
-
-    private fun initDatabase(serverId: Int): MetaDatabase = Room.databaseBuilder(
-        UApp.applicationContext(),
-        MetaDatabase::class.java,
-        METADATA_DB + serverId
-    )
-        .addMigrations(META_MIGRATION_2_3, META_MIGRATION_3_4)
-        .fallbackToDestructiveMigrationOnDowngrade(true)
-        .build()
+    val offlineMetaDatabase: MetaDatabase get() = metadataDatabases.forServer(0)
 
     @Synchronized
     fun deleteMetaDatabase(id: Int) {
-        if (cachedServerId == id) {
-            cachedDatabase?.close()
-            cachedDatabase = null
-            cachedServerId = null
-        }
-        UApp.applicationContext().deleteDatabase(METADATA_DB + id)
+        metadataDatabases.delete(id)
         Timber.i("Deleted metadataBase, id:$id")
     }
 
     /**
      * Sets the minimum Subsonic API version of the current server.
      */
-    fun setMinimumApiVersion(apiVersion: String) {
+    fun setMinimumApiVersionForServer(serverId: Int, apiVersion: String) {
         launch {
-            val server = _accessState.value.server ?: return@launch
+            val server = repository.findById(serverId) ?: return@launch
             val updated = server.copy(minimumApiVersion = apiVersion)
             repository.update(updated)
-            _accessState.value = _accessState.value.copy(server = updated)
+            if (_accessState.value.selectedServerId == serverId && !_accessState.value.isOffline) {
+                _accessState.value = _accessState.value.copy(server = updated)
+            }
         }
     }
 

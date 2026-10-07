@@ -36,12 +36,9 @@ import kotlinx.coroutines.launch
 import org.koin.android.ext.android.inject
 import org.koin.androidx.viewmodel.ext.android.viewModel
 import org.moire.ultrasonic.R
-import org.moire.ultrasonic.data.ActiveServerProvider
 import org.moire.ultrasonic.data.ServerSetting
 import org.moire.ultrasonic.model.EditServerModel
 import org.moire.ultrasonic.model.ServerSettingsModel
-import org.moire.ultrasonic.service.MusicServiceFactory
-import org.moire.ultrasonic.service.UltrasonicBus
 import org.moire.ultrasonic.util.CommunicationError
 import org.moire.ultrasonic.util.ErrorDialog
 import org.moire.ultrasonic.util.InfoDialog
@@ -57,8 +54,6 @@ private const val DIALOG_PADDING = 12
 class EditServerFragment : Fragment() {
 
     private val serverSettingsModel: ServerSettingsModel by viewModel()
-    private val activeServerProvider: ActiveServerProvider by inject()
-    private val musicServiceFactory: MusicServiceFactory by inject()
     private val communicationError: CommunicationError by inject()
 
     private var currentServerSetting: ServerSetting? = null
@@ -100,6 +95,7 @@ class EditServerFragment : Fragment() {
         savedInstanceState: Bundle?
     ): View? = inflater.inflate(R.layout.server_edit, container, false)
 
+    @Suppress("LongMethod", "TooGenericExceptionCaught")
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
@@ -124,32 +120,27 @@ class EditServerFragment : Fragment() {
                 if (t != null) {
                     currentServerSetting = t
                     if (!isInstanceStateSaved) setFields()
-                    // Remove the minimum API version so it can be detected again
-                    if (currentServerSetting?.minimumApiVersion != null) {
-                        currentServerSetting!!.minimumApiVersion = null
-                        serverSettingsModel.updateItem(currentServerSetting)
-                        if (
-                            activeServerProvider.getActiveServer().id ==
-                            currentServerSetting!!.id
-                        ) {
-                            musicServiceFactory.resetMusicService()
-                        }
-                    }
                 }
             }
             saveButton!!.setOnClickListener {
                 if (currentServerSetting != null) {
                     if (getFields()) {
-                        serverSettingsModel.updateItem(currentServerSetting)
-                        // Apply modifications if the current server was modified
-                        if (
-                            activeServerProvider.getActiveServer().id ==
-                            currentServerSetting!!.id
-                        ) {
-                            musicServiceFactory.resetMusicService()
-                            UltrasonicBus.publishActiveServerChanged(currentServerSetting!!)
+                        val updated = currentServerSetting!!.copy(minimumApiVersion = null)
+                        saveButton!!.isEnabled = false
+                        viewLifecycleOwner.lifecycleScope.launch {
+                            try {
+                                serverSettingsModel.updateItem(updated)
+                                findNavController().navigateUp()
+                            } catch (cancelled: CancellationException) {
+                                throw cancelled
+                            } catch (exception: Exception) {
+                                saveButton?.isEnabled = true
+                                ErrorDialog.Builder(requireContext())
+                                    .setTitle(R.string.error_label)
+                                    .setMessage(communicationError.getErrorMessage(exception))
+                                    .show()
+                            }
                         }
-                        findNavController().navigateUp()
                     }
                 }
             }
