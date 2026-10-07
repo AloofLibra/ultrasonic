@@ -158,9 +158,6 @@ object Settings {
     var seekInterval
         by StringIntSetting(getKey(R.string.setting_key_increment_time), 5000)
 
-    val seekIntervalMillis: Long
-        get() = (seekInterval / 1000).toLong()
-
     var resumePlayOnHeadphonePlug
         by BooleanSetting(R.string.setting_key_resume_play_on_headphones_plug, true)
 
@@ -203,16 +200,9 @@ object Settings {
 
     var activeServer by IntSetting(getKey(R.string.setting_key_server_instance), -1)
 
-    // Version 4 creates the local media catalog from the legacy metadata cache. This records
-    // that the one-time filesystem reconciliation completed successfully.
-    var localMediaCatalogLegacyDownloadsReconciled
-        by BooleanSetting("local_media_catalog_legacy_downloads_reconciled", false)
-
     // Kept outside the preference XML on purpose: this is application state, not a user-facing
     // preference.  The selected server remains in activeServer while offline is explicitly set.
     var explicitOffline by BooleanSetting("library_explicit_offline", false)
-
-    var serverScaling by BooleanSetting(getKey(R.string.setting_key_server_scaling), false)
 
     var firstRunExecuted by BooleanSetting(getKey(R.string.setting_key_first_run_executed), false)
 
@@ -317,8 +307,6 @@ object Settings {
         getKey(R.string.setting_key_last_songs_sort_order),
         ""
     )
-
-    fun hasKey(key: String): Boolean = preferences.contains(key)
 
     private fun getKey(key: Int): String = appContext.getString(key)
 

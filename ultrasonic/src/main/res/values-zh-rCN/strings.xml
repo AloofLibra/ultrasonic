@@ -218,15 +218,6 @@
     <string name="settings.max_bitrate_unlimited">不限制</string>
     <string name="settings.max_bitrate_wifi">最大比特率 - WIFI</string>
     <string name="settings.max_songs">最大歌曲</string>
-    <string name="settings.network_timeout">网络超时</string>
-    <string name="settings.network_timeout_105000">105 秒</string>
-    <string name="settings.network_timeout_120000">120 秒</string>
-    <string name="settings.network_timeout_15000">15 秒</string>
-    <string name="settings.network_timeout_30000">30 秒</string>
-    <string name="settings.network_timeout_45000">45 秒</string>
-    <string name="settings.network_timeout_60000">60 秒</string>
-    <string name="settings.network_timeout_75000">75 秒</string>
-    <string name="settings.network_timeout_90000">90 秒</string>
     <string name="settings.notifications_title">通知</string>
     <string name="settings.network_title">网络</string>
     <string name="settings.other_title">其他设置</string>
@@ -266,8 +257,6 @@
     <string name="settings.server_address">服务器地址</string>
     <string name="settings.server_name">名称</string>
     <string name="settings.server_password">密码</string>
-    <string name="settings.server_scaling_summary">从服务器下载缩放图像而不是全尺寸（节省数据流量）</string>
-    <string name="settings.server_scaling_title">服务器端专辑图片缩放</string>
     <string name="settings.server_username">用户名</string>
     <string name="settings.server_color">服务器颜色</string>
     <string name="settings.show_now_playing">显示正在播放</string>

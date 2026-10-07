@@ -191,15 +191,6 @@
     <string name="settings.max_bitrate_unlimited">Korlátlan</string>
     <string name="settings.max_bitrate_wifi">Max. bitráta - Wi-Fi kapcsolat</string>
     <string name="settings.max_songs">Dalok max. találati száma</string>
-    <string name="settings.network_timeout">Hálózati időtúllépés</string>
-    <string name="settings.network_timeout_105000">105 másodperc</string>
-    <string name="settings.network_timeout_120000">120 másodperc</string>
-    <string name="settings.network_timeout_15000">15 másodperc</string>
-    <string name="settings.network_timeout_30000">30 másodperc</string>
-    <string name="settings.network_timeout_45000">45 másodperc</string>
-    <string name="settings.network_timeout_60000">60 másodperc</string>
-    <string name="settings.network_timeout_75000">75 másodperc</string>
-    <string name="settings.network_timeout_90000">90 másodperc</string>
     <string name="settings.notifications_title">Értesítések</string>
     <string name="settings.network_title">Hálózat</string>
     <string name="settings.other_title">Egyéb beállítások</string>
@@ -239,8 +230,6 @@
     <string name="settings.server_address">Kiszolgáló címe</string>
     <string name="settings.server_name">Név</string>
     <string name="settings.server_password">Jelszó</string>
-    <string name="settings.server_scaling_summary">Teljes méretű helyett átméretezett képek letöltése a kiszolgálóról (sávszélesség-takarékos).</string>
-    <string name="settings.server_scaling_title">Albumborító átméretezés (Kiszolgáló-oldali)</string>
     <string name="settings.server_username">Felhasználónév</string>
     <string name="settings.show_now_playing">Lejátszó-kezelőpanel</string>
     <string name="settings.show_now_playing_summary">Lejátszó-kezelőpanel megjelenítése minden oldalon.</string>

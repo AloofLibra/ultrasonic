@@ -230,15 +230,6 @@
     <string name="settings.max_bitrate_unlimited">Unbegrenzt</string>
     <string name="settings.max_bitrate_wifi">Max. Bitrate - WLAN</string>
     <string name="settings.max_songs">Max. Anzahl der Titel</string>
-    <string name="settings.network_timeout">Netzwerk-Zeitüberschreitung</string>
-    <string name="settings.network_timeout_105000">105 Sekunden</string>
-    <string name="settings.network_timeout_120000">120 Sekunden</string>
-    <string name="settings.network_timeout_15000">15 Sekunden</string>
-    <string name="settings.network_timeout_30000">30 Sekunden</string>
-    <string name="settings.network_timeout_45000">45 Sekunden</string>
-    <string name="settings.network_timeout_60000">60 Sekunden</string>
-    <string name="settings.network_timeout_75000">75 Sekunden</string>
-    <string name="settings.network_timeout_90000">90 Sekunden</string>
     <string name="settings.notifications_title">Benachrichtigungen</string>
     <string name="settings.network_title">Netzwerk</string>
     <string name="settings.other_title">Andere Einstellungen</string>
@@ -281,8 +272,6 @@
     <string name="settings.server_address">Server Adresse</string>
     <string name="settings.server_name">Name</string>
     <string name="settings.server_password">Kennwort</string>
-    <string name="settings.server_scaling_summary">Skalierte Cover vom Server laden (spart Bandbreite)</string>
-    <string name="settings.server_scaling_title">Serverseitige Skalierung der Cover</string>
     <string name="settings.server_username">Benutzername</string>
     <string name="settings.server_color">Server Farbe</string>
     <string name="settings.show_now_playing">Aktuellen Titel anzeigen</string>

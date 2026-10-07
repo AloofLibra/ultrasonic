@@ -232,15 +232,6 @@
     <string name="settings.max_bitrate_unlimited">Ilimitado</string>
     <string name="settings.max_bitrate_wifi">Tasa de bits máxima - Wifi</string>
     <string name="settings.max_songs">Máximo de canciones</string>
-    <string name="settings.network_timeout">Tiempo de espera de la red</string>
-    <string name="settings.network_timeout_105000">105 segundos</string>
-    <string name="settings.network_timeout_120000">120 segundos</string>
-    <string name="settings.network_timeout_15000">15 segundos</string>
-    <string name="settings.network_timeout_30000">30 segundos</string>
-    <string name="settings.network_timeout_45000">45 segundos</string>
-    <string name="settings.network_timeout_60000">60 segundos</string>
-    <string name="settings.network_timeout_75000">75 segundos</string>
-    <string name="settings.network_timeout_90000">90 segundos</string>
     <string name="settings.notifications_title">Notificaciones</string>
     <string name="settings.network_title">Red</string>
     <string name="settings.other_title">Otra configuración</string>
@@ -283,8 +274,6 @@
     <string name="settings.server_address">Dirección del servidor</string>
     <string name="settings.server_name">Nombre</string>
     <string name="settings.server_password">Contraseña</string>
-    <string name="settings.server_scaling_summary">Descarga imágenes escaladas del servidor en lugar del tamaño completo (ahorra ancho de banda)</string>
-    <string name="settings.server_scaling_title">Escalado de portadas en el servidor</string>
     <string name="settings.server_username">Nombre de usuario</string>
     <string name="settings.server_color">Color del servidor</string>
     <string name="settings.show_now_playing">Mostrar reproduciendo ahora</string>

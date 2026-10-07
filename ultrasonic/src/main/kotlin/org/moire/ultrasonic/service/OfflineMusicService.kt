@@ -24,7 +24,6 @@ import org.moire.ultrasonic.api.subsonic.models.AlbumListType
 import org.moire.ultrasonic.data.ActiveServerProvider
 import org.moire.ultrasonic.data.LocalMediaCatalogEntry
 import org.moire.ultrasonic.data.MetaDatabase
-import org.moire.ultrasonic.data.toLocalMediaCatalogEntry
 import org.moire.ultrasonic.domain.Album
 import org.moire.ultrasonic.domain.Artist
 import org.moire.ultrasonic.domain.ArtistOrIndex
@@ -47,8 +46,6 @@ import org.moire.ultrasonic.util.AbstractFile
 import org.moire.ultrasonic.util.Constants
 import org.moire.ultrasonic.util.EntryByDiscAndTrackComparator
 import org.moire.ultrasonic.util.FileUtil
-import org.moire.ultrasonic.util.FileUtil.getCompleteFile
-import org.moire.ultrasonic.util.FileUtil.getPinnedFile
 import org.moire.ultrasonic.util.Settings
 import org.moire.ultrasonic.util.Storage
 import org.moire.ultrasonic.util.Util.safeClose
@@ -64,12 +61,6 @@ class OfflineMusicService(private val activeServerProvider: ActiveServerProvider
     private var cachedArtists = metaDatabase.artistDao()
     private var cachedAlbums = metaDatabase.albumDao()
     private var cachedTracks = metaDatabase.trackDao()
-
-    init {
-        if (!Settings.localMediaCatalogLegacyDownloadsReconciled) {
-            reconcileLegacyDownloads()
-        }
-    }
 
     override fun getIndexes(musicFolderId: String?, refresh: Boolean): List<Index> {
         val indexes: MutableList<Index> = ArrayList()
@@ -538,33 +529,6 @@ class OfflineMusicService(private val activeServerProvider: ActiveServerProvider
             coverArt = entry.coverArt,
             path = entry.localPath
         )
-
-    /**
-     * Version 4 introduces the catalog after downloads have already existed for years. Rebuild
-     * rows from the legacy metadata cache when its corresponding file is still present.
-     */
-    private fun reconcileLegacyDownloads() {
-        val catalog = metaDatabase.localMediaCatalogDao()
-        cachedTracks.get().forEach { track ->
-            val localPath = when {
-                Storage.isPathExists(track.getPinnedFile()) -> track.getPinnedFile()
-                Storage.isPathExists(track.getCompleteFile()) -> track.getCompleteFile()
-                else -> return@forEach
-            }
-            catalog.upsert(
-                track.toLocalMediaCatalogEntry(
-                    sourceServerId = if (track.serverId > 0) {
-                        track.serverId
-                    } else {
-                        activeServerProvider.getSelectedServerId()
-                    },
-                    localPath = localPath,
-                    pinned = localPath == track.getPinnedFile()
-                )
-            )
-        }
-        Settings.localMediaCatalogLegacyDownloadsReconciled = true
-    }
 
     private fun getName(fileName: String, isDirectory: Boolean): String? {
         if (isDirectory) {

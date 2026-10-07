@@ -185,15 +185,6 @@
     <string name="settings.max_bitrate_unlimited">Ilimitado</string>
     <string name="settings.max_bitrate_wifi">Máx. de Taxa de Bits - Wi-Fi</string>
     <string name="settings.max_songs">Máximo de Músicas</string>
-    <string name="settings.network_timeout">Timeout da Rede</string>
-    <string name="settings.network_timeout_105000">105 segundos</string>
-    <string name="settings.network_timeout_120000">120 segundos</string>
-    <string name="settings.network_timeout_15000">15 segundos</string>
-    <string name="settings.network_timeout_30000">30 segundos</string>
-    <string name="settings.network_timeout_45000">45 segundos</string>
-    <string name="settings.network_timeout_60000">60 segundos</string>
-    <string name="settings.network_timeout_75000">75 segundos</string>
-    <string name="settings.network_timeout_90000">90 segundos</string>
     <string name="settings.notifications_title">Notificações</string>
     <string name="settings.network_title">Rede</string>
     <string name="settings.other_title">Outras Configurações</string>
@@ -231,8 +222,6 @@
     <string name="settings.server_address">Endereço do Servidor</string>
     <string name="settings.server_name">Nome</string>
     <string name="settings.server_password">Senha</string>
-    <string name="settings.server_scaling_summary">Descarrega imagens reduzidas do servidor ao invés do tamanho completo (economiza banda)</string>
-    <string name="settings.server_scaling_title">Reduzir Arte dos Álbuns</string>
     <string name="settings.server_username">Login</string>
     <string name="settings.show_now_playing">Mostrar Reprodução Atual</string>
     <string name="settings.show_now_playing_summary">Mostrar a faixa tocada atualmente em todas as atividades</string>
