@@ -11,7 +11,8 @@ fun PodcastChannel.toDomainEntity(): PodcastsChannel = PodcastsChannel(
     this.title,
     this.url,
     this.description,
-    this.status
+    this.status,
+    this.coverArt.ifEmpty { null }
 )
 
 fun List<PodcastChannel>.toDomainEntitiesList(): List<PodcastsChannel> = this

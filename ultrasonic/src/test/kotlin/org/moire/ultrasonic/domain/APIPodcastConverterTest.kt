@@ -31,7 +31,14 @@ class APIPodcastConverterTest {
             status `should be equal to` entity.status
             title `should be equal to` entity.title
             url `should be equal to` entity.url
+            coverArt `should be equal to` entity.coverArt
         }
+    }
+
+    @Test
+    fun `Should map empty coverArt to null`() {
+        val entity = PodcastChannel(id = "1", coverArt = "")
+        entity.toDomainEntity().coverArt `should be equal to` null
     }
 
     @Test

@@ -7,7 +7,8 @@ data class PodcastsChannel(
     val title: String?,
     val url: String?,
     val description: String?,
-    val status: String?
+    val status: String?,
+    val coverArt: String? = null
 ) : GenericEntry(),
     Serializable {
     companion object {
