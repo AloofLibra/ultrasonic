@@ -5,8 +5,13 @@ import androidx.media3.common.MediaItem
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
 import org.moire.ultrasonic.service.PlaybackSnapshot
+import org.robolectric.RobolectricTestRunner
 
+// Player.Commands.EMPTY (used by PlaybackSnapshot) triggers Android framework calls in its
+// static initializer on media3 1.11+, so plain JVM android.jar stubs are not enough here.
+@RunWith(RobolectricTestRunner::class)
 class TrackPlayingIndicatorTest {
     @Test
     fun `shuffled queue marks play-order row rather than canonical row`() {

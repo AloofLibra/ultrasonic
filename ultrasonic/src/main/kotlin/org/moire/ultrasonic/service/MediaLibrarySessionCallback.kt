@@ -241,14 +241,19 @@ class MediaLibrarySessionCallback(
         )
     }
 
-    override fun onConnect(
+    override fun onConnectAsync(
         session: MediaSession,
         controller: MediaSession.ControllerInfo
-    ): MediaSession.ConnectionResult {
+    ): ListenableFuture<MediaSession.ConnectionResult> {
         Timber.i("onConnect")
 
-        val connectionResult = super.onConnect(session, controller)
-        val availableSessionCommands = connectionResult.availableSessionCommands.buildUpon()
+        // media3 1.11 changed the default MediaSession.Callback.onConnect() to return a sentinel
+        // result with EMPTY commands (it is only used to detect that the callback is not
+        // overridden). Calling super and forwarding its player commands would therefore grant
+        // connecting controllers no player commands at all, breaking playback and queue
+        // updates. Build the connection result explicitly instead.
+        val availableSessionCommands =
+            MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS.buildUpon()
 
         for (commandButton in allCustomCommands) {
             // Add custom command to available session commands.
@@ -266,9 +271,11 @@ class MediaLibrarySessionCallback(
 
         configureRepeatMode(session.player)
 
-        return MediaSession.ConnectionResult.accept(
-            availableSessionCommands.build(),
-            connectionResult.availablePlayerCommands
+        return Futures.immediateFuture(
+            MediaSession.ConnectionResult.accept(
+                availableSessionCommands.build(),
+                MediaSession.ConnectionResult.DEFAULT_PLAYER_COMMANDS
+            )
         )
     }
 
