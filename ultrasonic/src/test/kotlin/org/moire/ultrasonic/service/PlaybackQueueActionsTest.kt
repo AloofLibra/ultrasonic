@@ -5,13 +5,18 @@ import androidx.media3.common.MediaItem
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
+import org.junit.runner.RunWith
 import org.mockito.kotlin.any
 import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
+import org.robolectric.RobolectricTestRunner
 
+// Player.Commands.EMPTY (used by PlaybackSnapshot) triggers Android framework calls in its
+// static initializer on media3 1.11+, so plain JVM android.jar stubs are not enough here.
+@RunWith(RobolectricTestRunner::class)
 class PlaybackQueueActionsTest {
     @Test
     fun `play shuffled replaces queue before starting a full shuffle`() = runTest {
