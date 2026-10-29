@@ -25,7 +25,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
-@OptIn(UnstableApi::class)
+@androidx.annotation.OptIn(UnstableApi::class)
 @RunWith(RobolectricTestRunner::class)
 class PlaybackLoadErrorPolicyTest {
 
@@ -92,7 +92,7 @@ class PlaybackLoadErrorPolicyTest {
 
     private fun loadErrorInfo(exception: IOException, errorCount: Int): LoadErrorInfo =
         LoadErrorInfo(
-            LoadEventInfo(0L, DataSpec(Uri.EMPTY), 0L),
+            LoadEventInfo.Builder(0L, DataSpec(Uri.EMPTY), 0L).build(),
             MediaLoadData(
                 C.DATA_TYPE_MEDIA,
                 C.TRACK_TYPE_AUDIO,
