@@ -14,7 +14,6 @@ import java.util.Random
 import org.moire.ultrasonic.R
 import org.moire.ultrasonic.subsonic.ImageLoaderProvider
 import org.moire.ultrasonic.util.FormatUtil
-import org.moire.ultrasonic.util.Util
 
 /**
  * This Binder can bind a list of entries into a Header
@@ -46,16 +45,16 @@ class HeaderViewBinder(context: Context, private val imageLoaderProvider: ImageL
         val resources = context.resources
 
         val artworkSelection = random.nextInt(item.childCount)
-        val size = Util.getAlbumImageSize(context)
 
-        imageLoaderProvider.executeOn {
-            it.loadImage(
-                holder.coverArtView,
-                item.entries[artworkSelection],
-                false,
-                size
-            )
-        }
+        // Bind the load request synchronously: Coil keys its requests per view and
+        // retargets them when the holder is rebound, so a background dispatcher hop is
+        // not needed and would only risk binding the request to a stale holder.
+        imageLoaderProvider.getImageLoader().loadImage(
+            holder.coverArtView,
+            item.entries[artworkSelection],
+            true,
+            0
+        )
 
         if (item.name != null) {
             holder.titleView.isVisible = true

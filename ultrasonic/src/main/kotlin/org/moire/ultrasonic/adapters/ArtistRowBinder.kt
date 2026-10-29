@@ -61,18 +61,17 @@ class ArtistRowBinder(
 
         if (showArtistPicture()) {
             holder.coverArt.visibility = View.VISIBLE
-            // executeOn dispatches to a background thread and back to the main thread itself;
-            // no ad-hoc scope is needed here.
-            imageLoaderProvider.executeOn {
-                it.loadImage(
-                    view = holder.coverArt,
-                    id = holder.coverArtId,
-                    key = FileUtil.getArtistArtKey(item.name, false),
-                    large = false,
-                    size = 0,
-                    defaultResourceId = R.drawable.ic_contact_picture
-                )
-            }
+            // Bind the load request synchronously: Coil keys its requests per view and
+            // retargets them when the holder is rebound, so a background dispatcher hop
+            // is not needed and would only risk binding the request to a stale holder.
+            imageLoaderProvider.getImageLoader().loadImage(
+                view = holder.coverArt,
+                id = holder.coverArtId,
+                key = FileUtil.getArtistArtKey(item.name, false),
+                large = false,
+                size = 0,
+                defaultResourceId = R.drawable.ic_contact_picture
+            )
         } else {
             holder.coverArt.visibility = View.GONE
         }
