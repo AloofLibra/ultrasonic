@@ -58,8 +58,6 @@ class MainFragment : ScopeFragment() {
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
-        FragmentTitle.setTitle(this, R.string.music_library_label)
-
         // Load last layout from settings
         layoutType = LayoutType.from(Settings.lastViewType)
 
