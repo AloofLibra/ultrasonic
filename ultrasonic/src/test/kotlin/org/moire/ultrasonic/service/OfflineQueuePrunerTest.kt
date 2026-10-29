@@ -20,7 +20,7 @@ import org.junit.runner.RunWith
 import org.moire.ultrasonic.util.buildMediaItem
 import org.robolectric.RobolectricTestRunner
 
-@OptIn(UnstableApi::class)
+@androidx.annotation.OptIn(UnstableApi::class)
 @RunWith(RobolectricTestRunner::class)
 class OfflineQueuePrunerTest {
 

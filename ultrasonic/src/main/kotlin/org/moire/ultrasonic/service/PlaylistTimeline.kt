@@ -8,6 +8,7 @@
 package org.moire.ultrasonic.service
 
 import android.annotation.SuppressLint
+import androidx.media3.common.AdPlaybackState
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
@@ -107,8 +108,15 @@ class PlaylistTimeline @JvmOverloads constructor(
     override fun getPeriodCount(): Int = windowCount
 
     override fun getPeriod(periodIndex: Int, period: Period, setIds: Boolean): Period {
-        period[null, null, periodIndex, Util.msToUs(DEFAULT_DURATION_MS)] =
-            0
+        period.set(
+            null,
+            null,
+            periodIndex,
+            Util.msToUs(DEFAULT_DURATION_MS),
+            0,
+            AdPlaybackState.NONE,
+            false
+        )
         return period
     }
 
