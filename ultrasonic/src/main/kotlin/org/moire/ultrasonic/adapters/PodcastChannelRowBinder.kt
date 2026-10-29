@@ -29,15 +29,16 @@ class PodcastChannelRowBinder(
         holder.coverArt.setOnClickListener { onItemClick(item) }
 
         if (item.coverArt != null) {
-            imageLoaderProvider.executeOn {
-                it.loadImage(
-                    holder.coverArt,
-                    item.coverArt,
-                    FileUtil.getArtistArtKey(item.title, false),
-                    false,
-                    0
-                )
-            }
+            // Bind the load request synchronously: Coil keys its requests per view and
+            // retargets them when the holder is rebound, so a background dispatcher hop
+            // is not needed and would only risk binding the request to a stale holder.
+            imageLoaderProvider.getImageLoader().loadImage(
+                holder.coverArt,
+                item.coverArt,
+                FileUtil.getArtistArtKey(item.title, false),
+                false,
+                0
+            )
         } else {
             holder.coverArt.setImageResource(R.drawable.unknown_album)
         }

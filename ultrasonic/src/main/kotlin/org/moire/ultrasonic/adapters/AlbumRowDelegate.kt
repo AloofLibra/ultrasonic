@@ -58,15 +58,16 @@ open class AlbumRowDelegate(
         holder.star.setImageResource(if (item.starred) starDrawable else starHollowDrawable)
         holder.star.setOnClickListener { onStarClick(item, holder.star) }
 
-        imageLoaderProvider.executeOn {
-            it.loadImage(
-                holder.coverArt,
-                item,
-                false,
-                0,
-                R.drawable.unknown_album
-            )
-        }
+        // Bind the load request synchronously: Coil keys its requests per view and
+        // retargets them when the holder is rebound, so a background dispatcher hop is
+        // not needed and would only risk binding the request to a stale holder.
+        imageLoaderProvider.getImageLoader().loadImage(
+            holder.coverArt,
+            item,
+            false,
+            0,
+            R.drawable.unknown_album
+        )
     }
 
     /**

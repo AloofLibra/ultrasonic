@@ -18,12 +18,7 @@ import coil3.request.placeholder
 import coil3.toBitmap
 import com.google.common.util.concurrent.ListenableFuture
 import java.io.File
-import java.io.FileOutputStream
 import java.io.IOException
-import java.io.InputStream
-import java.io.OutputStream
-import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.CountDownLatch
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.guava.future
@@ -39,7 +34,6 @@ import org.moire.ultrasonic.domain.MusicDirectory
 import org.moire.ultrasonic.domain.Track
 import org.moire.ultrasonic.util.CoroutinePatterns
 import org.moire.ultrasonic.util.FileUtil
-import org.moire.ultrasonic.util.Util.safeClose
 import timber.log.Timber
 
 /**
@@ -50,8 +44,6 @@ class ImageLoader(
     apiClient: SubsonicAPIClient,
     private val config: ImageLoaderConfig
 ) : CoroutineScope by CoroutinePatterns.loggingScope(Dispatchers.Main) {
-    private val cacheInProgress: ConcurrentHashMap<String, CountDownLatch> = ConcurrentHashMap()
-
     // Shortcut
     @Suppress("VariableNaming", "PropertyName")
     val API = apiClient.api
@@ -217,8 +209,9 @@ class ImageLoader(
         // Return if have a cache hit
         if (File(file).exists()) return
 
-        // If another coroutine has started caching this file, wait for it to finish
-        val alreadyInProgress = cacheInProgress.putIfAbsent(file, CountDownLatch(1))
+        // If another consumer (e.g. a list row fetcher) has started caching this file,
+        // wait for it to finish instead of downloading it a second time
+        val alreadyInProgress = CoverArtDownloadRegistry.tryStart(file)
         if (alreadyInProgress != null) {
             alreadyInProgress.await()
             return
@@ -237,26 +230,15 @@ class ImageLoader(
             // Check for failure
             if (response.stream == null) return
 
-            // Write Response stream to file
-            var inputStream: InputStream? = null
-            try {
-                inputStream = response.stream
-                val bytes = inputStream!!.readBytes()
-                var outputStream: OutputStream? = null
-                try {
-                    outputStream = FileOutputStream(file)
-                    outputStream.write(bytes)
-                } finally {
-                    outputStream.safeClose()
-                }
-            } finally {
-                inputStream.safeClose()
-            }
+            // Write Response stream to file (atomically, so concurrent readers never
+            // see a partially written file)
+            val bytes = response.stream!!.use { it.readBytes() }
+            CoverArtFetcher.writeCoverArtFileAtomically(file, bytes)
         } catch (all: Exception) {
             Timber.w(all)
             runCatching { File(file).delete() }
         } finally {
-            cacheInProgress.remove(file)?.countDown()
+            CoverArtDownloadRegistry.finish(file)
         }
     }
 
