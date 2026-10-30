@@ -78,6 +78,11 @@ class DownloadManager(
     private val activeDownloads = ConcurrentHashMap<String, DownloadTask>()
     private val failedList = ConcurrentHashMap<String, DownloadableTrack>()
 
+    // The last published progress percentage per track id. It allows UI elements which
+    // rebind a track (e.g. a recycled list row) to restore the current progress value
+    // immediately instead of flashing zero until the next progress event arrives.
+    private val downloadProgress = ConcurrentHashMap<String, Int>()
+
     val observableDownloads = MutableLiveData<List<Track>>()
 
     private var backgroundPriorityCounter = 100
@@ -110,6 +115,7 @@ class DownloadManager(
         retrying = false
 
         clearDownloads()
+        downloadProgress.clear()
         observableDownloads.value = listOf()
 
         scope?.cancel()
@@ -506,6 +512,13 @@ class DownloadManager(
     }
 
     private fun postState(track: Track, state: DownloadState, progress: Int? = null) {
+        if (progress != null) {
+            downloadProgress[track.id] = progress
+        } else if (state.isFinalState() || state == DownloadState.IDLE) {
+            // The download is over (or was given up for a retry): forget the stale
+            // percentage so a rebinding row does not display it for another track.
+            downloadProgress.remove(track.id)
+        }
         UltrasonicBus.publishTrackDownloadState(
             UltrasonicBus.TrackDownloadState(
                 track.id,
@@ -514,6 +527,12 @@ class DownloadManager(
             )
         )
     }
+
+    /**
+     * The last progress percentage published for a track which is still downloading,
+     * or null if the track is not downloading or its size is unknown.
+     */
+    fun getDownloadProgress(track: Track): Int? = downloadProgress[track.id]
 
     /**
      * Tracks which are queued or actively downloading in this manager.

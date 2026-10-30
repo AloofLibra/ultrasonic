@@ -99,7 +99,15 @@ class TrackViewHolder(
         isSelected: Boolean = false,
         showPlayingInPlayOrder: Boolean = false
     ) {
+        val songChanged = entry?.id != song.id
         entry = song
+
+        if (songChanged) {
+            // A recycled holder may still display the download state of the previously
+            // bound song; reset it, so the new song never flashes a stale percentage.
+            cachedStatus = DownloadState.UNKNOWN
+            progressIndicator.progress = 0
+        }
 
         // Create new Jobs for the new Subscriptions
         busSubscription?.cancel()
@@ -181,11 +189,15 @@ class TrackViewHolder(
     private fun queryDownloadState(song: Track) {
         scope.launch {
             val state = downloadManager.getDownloadState(song)
+            // Include the last known progress: with parallel downloads rows are rebound
+            // whenever another download starts or finishes, and without it the circle
+            // would flash zero (or a stale value) until the next progress event.
+            val progress = downloadManager.getDownloadProgress(song)
             withContext(Dispatchers.Main) {
-                if (entry === song) updateStatus(state, null)
+                if (entry === song) updateStatus(state, progress)
             }
             UltrasonicBus.publishTrackDownloadState(
-                UltrasonicBus.TrackDownloadState(song.id, state, null)
+                UltrasonicBus.TrackDownloadState(song.id, state, progress)
             )
         }
     }
@@ -319,7 +331,10 @@ class TrackViewHolder(
     }
 
     private fun updateStatus(status: DownloadState, progress: Int?) {
-        progressIndicator.progress = progress ?: 0
+        // Only definite progress values may move the indicator: state-only updates
+        // (progress == null) must not reset the displayed percentage, otherwise the
+        // circle flickers between values while the track keeps downloading.
+        if (progress != null) progressIndicator.progress = progress
 
         if (status == cachedStatus) return
         cachedStatus = status
