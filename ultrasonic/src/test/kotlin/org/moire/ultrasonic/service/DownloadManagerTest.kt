@@ -12,6 +12,7 @@ import android.os.Environment
 import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
 import java.io.File
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.runBlocking
 import org.amshove.kluent.shouldBeEqualTo
 import org.junit.Before
@@ -36,6 +37,7 @@ import org.moire.ultrasonic.util.Storage
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.LooperMode
 import org.robolectric.shadows.ShadowEnvironment
 
 /**
@@ -52,8 +54,14 @@ class DownloadManagerTest {
 
     private class FakeHost : DownloadManager.Host {
         var drainedCount = 0
+        var storageAvailable = true
+        var storageChecks = 0
 
-        override val isExternalStorageAvailable: Boolean = true
+        override val isExternalStorageAvailable: Boolean
+            get() {
+                storageChecks++
+                return storageAvailable
+            }
 
         override fun onDownloadsDrained() {
             drainedCount++
@@ -286,5 +294,61 @@ class DownloadManagerTest {
         // The drained counter must not have increased again: the detached manager
         // must not trigger any further processing.
         host.drainedCount shouldBeEqualTo 1
+    }
+
+    @Test
+    @LooperMode(LooperMode.Mode.PAUSED)
+    fun `cooldown delays queued work and backs off until a success`() {
+        manager.attachService(host)
+        host.storageAvailable = false
+        val item = DownloadableTrack(track("retry"), 1, false, 0, 0)
+        val looper = shadowOf(Looper.getMainLooper())
+
+        fun checkDelay(seconds: Long) {
+            val checks = host.storageChecks
+            manager.processNextTracks()
+            looper.idleFor(seconds - 1, TimeUnit.SECONDS)
+            host.storageChecks shouldBeEqualTo checks
+            looper.idleFor(1, TimeUnit.SECONDS)
+            host.storageChecks shouldBeEqualTo checks + 1
+        }
+
+        manager.downloadStateChangedCallback(item, DownloadState.RETRYING, null)
+        checkDelay(5)
+        for (delay in listOf(10L, 20L, 40L, 60L, 60L)) {
+            manager.downloadStateChangedCallback(item, DownloadState.FAILED, null)
+            // A failure removes this item; requeue a different item to exercise the queue-wide gate.
+            val queued = DownloadableTrack(track("queued-$delay"), 1, false, 0, 0)
+            runBlocking { manager.downloadAsync(listOf(queued.track)) }
+            checkDelay(delay)
+        }
+
+        manager.downloadStateChangedCallback(item, DownloadState.FAILED, null)
+        manager.downloadStateChangedCallback(item, DownloadState.DONE, null)
+        checkDelay(60)
+        manager.downloadStateChangedCallback(item, DownloadState.FAILED, null)
+        checkDelay(5)
+        manager.detachService()
+    }
+
+    @Test
+    @LooperMode(LooperMode.Mode.PAUSED)
+    fun `clearing or detaching cancels scheduled processing`() {
+        manager.attachService(host)
+        host.storageAvailable = false
+        val item = DownloadableTrack(track("retry"), 1, false, 0, 0)
+        val looper = shadowOf(Looper.getMainLooper())
+
+        manager.downloadStateChangedCallback(item, DownloadState.RETRYING, null)
+        manager.clearDownloads()
+        val checksAfterClear = host.storageChecks
+        looper.idleFor(1, TimeUnit.MINUTES)
+        host.storageChecks shouldBeEqualTo checksAfterClear
+
+        manager.downloadStateChangedCallback(item, DownloadState.RETRYING, null)
+        manager.detachService()
+        val checksAfterDetach = host.storageChecks
+        looper.idleFor(1, TimeUnit.MINUTES)
+        host.storageChecks shouldBeEqualTo checksAfterDetach
     }
 }

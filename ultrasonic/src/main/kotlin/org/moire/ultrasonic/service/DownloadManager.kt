@@ -11,6 +11,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import androidx.lifecycle.MutableLiveData
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.PriorityBlockingQueue
@@ -35,6 +36,7 @@ import org.moire.ultrasonic.util.Util
 import timber.log.Timber
 
 private const val CHECK_INTERVAL = 5000L
+private const val MAX_RETRY_INTERVAL = 60000L
 
 /**
  * Owns the download queue, the active downloads and all download state.
@@ -71,8 +73,10 @@ class DownloadManager(
     private var host: Host? = null
     private var scope: CoroutineScope? = null
     private var isShuttingDown = false
-    private var retrying = false
     private val retryHandler = Handler(Looper.getMainLooper())
+    private var nextRetryDelay = CHECK_INTERVAL
+    private var cooldownUntil = 0L
+    private val retryRunnable = Runnable { processNextTracks() }
 
     private val downloadQueue = PriorityBlockingQueue<DownloadableTrack>()
     private val activeDownloads = ConcurrentHashMap<String, DownloadTask>()
@@ -112,8 +116,6 @@ class DownloadManager(
     fun detachService() {
         host = null
         isShuttingDown = true
-        retrying = false
-
         clearDownloads()
         downloadProgress.clear()
         observableDownloads.value = listOf()
@@ -124,17 +126,22 @@ class DownloadManager(
 
     @Synchronized
     fun processNextTracks() {
-        retrying = false
-
         val serviceScope = scope ?: return
         val serviceHost = host ?: return
 
+        val remainingCooldown = cooldownUntil - SystemClock.elapsedRealtime()
+        if (remainingCooldown > 0 && downloadQueue.isNotEmpty()) {
+            scheduleProcessing(remainingCooldown)
+            return
+        }
+
+        retryHandler.removeCallbacks(retryRunnable)
         if (
             !Util.hasUsableNetwork() ||
             !Util.isExternalStoragePresent() ||
             !serviceHost.isExternalStorageAvailable
         ) {
-            retryProcessNextTracks()
+            scheduleProcessing(CHECK_INTERVAL)
             return
         }
 
@@ -171,16 +178,13 @@ class DownloadManager(
         }
     }
 
-    private fun retryProcessNextTracks() {
-        Timber.i("Scheduling retry to process next tracks")
-        if (isShuttingDown || retrying) return
-        retrying = true
-        retryHandler.postDelayed(
-            { if (retrying) processNextTracks() },
-            CHECK_INTERVAL
-        )
+    private fun scheduleProcessing(delay: Long) {
+        if (isShuttingDown) return
+        retryHandler.removeCallbacks(retryRunnable)
+        retryHandler.postDelayed(retryRunnable, delay)
     }
 
+    @Synchronized
     internal fun downloadStateChangedCallback(
         item: DownloadableTrack,
         downloadState: DownloadState,
@@ -207,6 +211,18 @@ class DownloadManager(
 
         if (downloadState.isFinalState()) {
             activeDownloads.remove(item.id)
+            when (downloadState) {
+                DownloadState.RETRYING, DownloadState.FAILED -> if (!isShuttingDown &&
+                    host != null
+                ) {
+                    cooldownUntil = SystemClock.elapsedRealtime() + nextRetryDelay
+                    nextRetryDelay = (nextRetryDelay * 2).coerceAtMost(MAX_RETRY_INTERVAL)
+                }
+
+                DownloadState.DONE, DownloadState.PINNED -> nextRetryDelay = CHECK_INTERVAL
+
+                else -> {}
+            }
             processNextTracks()
         }
     }
@@ -296,7 +312,11 @@ class DownloadManager(
         observableDownloads.postValue(temp.distinct().sorted())
     }
 
+    @Synchronized
     fun clearDownloads() {
+        retryHandler.removeCallbacks(retryRunnable)
+        cooldownUntil = 0L
+        nextRetryDelay = CHECK_INTERVAL
         // Clear the pending queue
         while (!downloadQueue.isEmpty()) {
             postState(downloadQueue.remove().track, DownloadState.IDLE)
