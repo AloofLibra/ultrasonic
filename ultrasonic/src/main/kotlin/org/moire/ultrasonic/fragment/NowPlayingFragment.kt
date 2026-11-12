@@ -112,7 +112,7 @@ class NowPlayingFragment : ScopeFragment() {
                 nowPlayingAlbumArtImage!!.setOnClickListener {
                     val id3 = Settings.id3TagsEnabledOnline
                     val action = NavigationGraphDirections.toTrackCollection(
-                        isAlbum = id3,
+                        isAlbum = true,
                         id = if (id3) file.albumId else file.parent,
                         name = file.album
                     )
