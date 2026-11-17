@@ -3,6 +3,7 @@ package org.moire.ultrasonic.service
 import androidx.media3.common.C
 import org.moire.ultrasonic.domain.Track
 import org.moire.ultrasonic.util.toMediaItem
+import timber.log.Timber
 
 enum class QueueInsertionMode { CLEAR, APPEND, AFTER_CURRENT }
 
@@ -16,6 +17,13 @@ class PlaybackQueueActions(private val playback: PlaybackRepository) {
         startIndex: Int = C.INDEX_UNSET,
         startPositionMs: Long = 0
     ) {
+        Timber.i(
+            "Playback queue requested: tracks=%d, mode=%s, autoplay=%s, shuffle=%s",
+            tracks.size,
+            insertionMode,
+            autoPlay,
+            shuffle
+        )
         val items = tracks.map { it.toMediaItem() }
         val shuffleWasEnabled = playback.snapshot.value.shuffleModeEnabled
         when (insertionMode) {

@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import timber.log.Timber
 
 @Suppress("TooManyFunctions") // Implements the PlaybackRepository seam
 class MediaPlayerManager(private val controllerProvider: MediaControllerProvider) :
@@ -107,13 +108,27 @@ class MediaPlayerManager(private val controllerProvider: MediaControllerProvider
         }
     }
 
-    private suspend fun withController(block: MediaController.() -> Unit) {
+    private suspend fun withController(
+        operation: String? = null,
+        block: MediaController.() -> Unit
+    ) {
+        if (operation != null) Timber.i("Playback %s requested", operation)
         val controller = controllerProvider.awaitController()
-        withContext(Dispatchers.Main.immediate) { controller.block() }
+        withContext(Dispatchers.Main.immediate) {
+            if (operation != null) {
+                Timber.i(
+                    "Playback %s dispatched (state=%d, mediaId=%s)",
+                    operation,
+                    controller.playbackState,
+                    controller.currentMediaItem?.mediaId
+                )
+            }
+            controller.block()
+        }
     }
 
-    override suspend fun prepare() = withController { prepare() }
-    override suspend fun play() = withController { play() }
+    override suspend fun prepare() = withController("prepare") { prepare() }
+    override suspend fun play() = withController("play") { play() }
     override suspend fun pause() = withController { pause() }
     override suspend fun togglePlayPause() = withController {
         if (isPlaying) pause() else play()
