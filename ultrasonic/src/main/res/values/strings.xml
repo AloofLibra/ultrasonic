@@ -133,7 +133,6 @@
     <string name="main.welcome_title">Welcome to Ultrasonic!</string>
     <string name="main.welcome_cancel">Take me to the settings</string>
     <string name="menu.about">About</string>
-    <string name="menu.common">Common</string>
     <string name="menu.deleted_playlist">Deleted playlist %s</string>
     <string name="menu.deleted_playlist_error">Failed to delete playlist %s</string>
     <string name="menu.downloads">Downloads</string>

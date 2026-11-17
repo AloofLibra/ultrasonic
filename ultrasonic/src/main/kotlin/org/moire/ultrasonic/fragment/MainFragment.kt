@@ -7,7 +7,6 @@
 
 package org.moire.ultrasonic.fragment
 
-import android.content.Context
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -18,8 +17,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.viewpager2.adapter.FragmentStateAdapter
 import androidx.viewpager2.widget.ViewPager2
 import androidx.viewpager2.widget.ViewPager2.OnPageChangeCallback
-import com.google.android.material.tabs.TabLayout
-import com.google.android.material.tabs.TabLayoutMediator
+import com.google.android.material.bottomnavigation.BottomNavigationView
 import java.lang.ref.SoftReference
 import kotlin.collections.HashMap
 import kotlin.collections.hashMapOf
@@ -46,6 +44,7 @@ class MainFragment : ScopeFragment() {
 
     private lateinit var musicCollectionAdapter: MusicCollectionAdapter
     private lateinit var viewPager: ViewPager2
+    private var pageChangeCallback: OnPageChangeCallback? = null
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -81,7 +80,7 @@ class MainFragment : ScopeFragment() {
         filterButtonBar!!.setLayoutType(layoutType)
 
         // Reconfigure available capabilities when we switch between online and offline mode.
-        lifecycleScope.launch {
+        viewLifecycleOwner.lifecycleScope.launch {
             UltrasonicBus.activeServerChanged.collect {
                 val frag = findCurrentFragment()
                 filterButtonBar!!.configureWithCapabilitiesFromFragment(frag)
@@ -89,11 +88,29 @@ class MainFragment : ScopeFragment() {
         }
 
         // Listen to changes in the current page (=fragment)
-        viewPager.registerOnPageChangeCallback(object : OnPageChangeCallback() {
+        val navigation = view.findViewById<BottomNavigationView>(R.id.library_navigation)
+        val navigationItems = listOf(
+            R.id.library_artists,
+            R.id.library_albums,
+            R.id.library_playlists,
+            R.id.library_songs,
+            R.id.library_genres
+        )
+        navigation.setOnItemSelectedListener { item ->
+            val position = navigationItems.indexOf(item.itemId)
+            if (position < 0) {
+                false
+            } else {
+                if (viewPager.currentItem != position) viewPager.currentItem = position
+                true
+            }
+        }
+        pageChangeCallback = object : OnPageChangeCallback() {
             override fun onPageSelected(position: Int) {
                 super.onPageSelected(position)
 
                 Timber.i("On Page changed $position")
+                navigation.selectedItemId = navigationItems[position]
 
                 // This is a bit tricky. We need to configure the FilterButtonBar based on the
                 // fragments capabilities. But this function can be called before the fragment has
@@ -107,13 +124,8 @@ class MainFragment : ScopeFragment() {
                     musicCollectionAdapter.propagateCapabilitiesMatcher = position
                 }
             }
-        })
-
-        // The TabLayoutMediator manages the names of the Tabs (Albums, Artists, etc)
-        val tabLayout: TabLayout = binding!!.findViewById(R.id.tab_layout)
-        TabLayoutMediator(tabLayout, viewPager) { tab, position ->
-            tab.text = musicCollectionAdapter.getTitleForFragment(position, requireContext())
-        }.attach()
+        }.also(viewPager::registerOnPageChangeCallback)
+        navigation.selectedItemId = navigationItems[viewPager.currentItem]
     }
 
     private fun updateLayoutTypeOnCurrentFragment(it: LayoutType) {
@@ -140,11 +152,16 @@ class MainFragment : ScopeFragment() {
     private fun findFragmentAtPosition(fragmentManager: FragmentManager, position: Int): Fragment? {
         // If a fragment was recently created and never shown the fragment manager might not
         // hold a reference to it. Fallback on the WeakMap instead.
-        return fragmentManager.findFragmentByTag("f$position")
+        return fragmentManager.findFragmentByTag("f${musicCollectionAdapter.getItemId(position)}")
             ?: musicCollectionAdapter.fragmentMap[position]?.get()
     }
 
     override fun onDestroyView() {
+        pageChangeCallback?.let(viewPager::unregisterOnPageChangeCallback)
+        pageChangeCallback = null
+        viewPager.adapter = null
+        filterButtonBar = null
+        binding = null
         super.onDestroyView()
     }
 }
@@ -171,7 +188,13 @@ class MusicCollectionAdapter(fragment: Fragment, initialType: LayoutType = Layou
     // viewPager.findFragmentAtPosition(childFragmentManager, position) is sometimes delayed..
     var fragmentMap: HashMap<Int, SoftReference<Fragment>> = hashMapOf()
 
-    override fun getItemCount(): Int = 4
+    private val pageIds = listOf(0L, 1L, 4L, 2L, 3L)
+
+    override fun getItemCount(): Int = pageIds.size
+
+    override fun getItemId(position: Int): Long = pageIds[position]
+
+    override fun containsItem(itemId: Long): Boolean = itemId in pageIds
 
     override fun createFragment(position: Int): Fragment {
         Timber.i("Creating new fragment at position: $position")
@@ -184,7 +207,9 @@ class MusicCollectionAdapter(fragment: Fragment, initialType: LayoutType = Layou
                 size = Settings.maxAlbums
             )
 
-            2 -> NavigationGraphDirections.toTrackCollection()
+            2 -> NavigationGraphDirections.toPlaylistFragment()
+
+            3 -> NavigationGraphDirections.toTrackCollection()
 
             else -> NavigationGraphDirections.toGenreList()
         }
@@ -192,7 +217,8 @@ class MusicCollectionAdapter(fragment: Fragment, initialType: LayoutType = Layou
         val fragment = when (position) {
             0 -> ArtistListFragment()
             1 -> AlbumListFragment()
-            2 -> TrackCollectionFragment()
+            2 -> PlaylistsFragment()
+            3 -> TrackCollectionFragment()
             else -> SelectGenreFragment()
         }
 
@@ -214,14 +240,6 @@ class MusicCollectionAdapter(fragment: Fragment, initialType: LayoutType = Layou
         return fragment
     }
 
-    fun getTitleForFragment(pos: Int, context: Context): String = when (pos) {
-        0 -> context.getString(R.string.main_artists_title)
-        1 -> context.getString(R.string.main_albums_title)
-        2 -> context.getString(R.string.main_songs_title)
-        3 -> context.getString(R.string.main_genres_title)
-        else -> "Unknown"
-    }
-
     private fun applyInitialFragmentState(position: Int, args: Bundle) {
         when (position) {
             1 -> {
@@ -231,7 +249,7 @@ class MusicCollectionAdapter(fragment: Fragment, initialType: LayoutType = Layou
                     ?.let { args.putString(AlbumListFragment.ARG_ORDER_TYPE, it) }
             }
 
-            2 -> {
+            3 -> {
                 val savedOrder = Settings.lastSongsSortOrder
                     .takeIf { it.isNotEmpty() }
                     ?: SortOrder.RANDOM.name

@@ -345,7 +345,6 @@
     <string name="playlist.updated_info">Oppdaterte spillelisteinfo for %s</string>
     <string name="playlist.updated_info_error">Klarte ikke å oppdatere spillelisteinfo for %s</string>
     <string name="search.no_match">Ingen samsvar. Prøv igjen.</string>
-    <string name="menu.common">Felles</string>
     <string name="select_album.no_network">Advarsel: Mangler anvendbart nettverk.
 \n Hvis du bruker mobildata kan det hende du må slå på nedlastinger over kvotebaserte tilkoblinger i innstillingene.</string>
     <string name="settings.cache_size">Hurtiglagerstørrelse</string>

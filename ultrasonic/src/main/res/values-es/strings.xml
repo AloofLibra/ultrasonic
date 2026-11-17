@@ -123,7 +123,6 @@
     <string name="main.welcome_title">¡Te damos la bienvenida a Ultrasonic!</string>
     <string name="main.welcome_cancel">Llévame a la configuración</string>
     <string name="menu.about">Acerca de</string>
-    <string name="menu.common">Común</string>
     <string name="menu.deleted_playlist">Eliminada lista de reproducción %s</string>
     <string name="menu.deleted_playlist_error">Fallo al eliminar la lista de reproducción %s</string>
     <string name="menu.downloads">Descargas</string>

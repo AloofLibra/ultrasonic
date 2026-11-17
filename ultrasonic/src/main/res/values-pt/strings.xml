@@ -87,7 +87,6 @@
     <string name="main.videos">Vídeos</string>
     <string name="main.welcome_title">Bem-vindo!</string>
     <string name="menu.about">Sobre</string>
-    <string name="menu.common">Comum</string>
     <string name="menu.deleted_playlist">Playlist %s apagada</string>
     <string name="menu.deleted_playlist_error">Falha ao apagar a playlist %s</string>
     <string name="menu.exit">Sair</string>

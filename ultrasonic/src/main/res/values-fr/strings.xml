@@ -119,7 +119,6 @@
     <string name="main.welcome_title">Bienvenue sur Ultrasonic !</string>
     <string name="main.welcome_cancel">Aller aux paramètres</string>
     <string name="menu.about">À propos</string>
-    <string name="menu.common">Général</string>
     <string name="menu.deleted_playlist">Liste de lecture supprimée %s</string>
     <string name="menu.deleted_playlist_error">Échec de la suppression de la liste de lecture %s</string>
     <string name="menu.downloads">Téléchargements</string>

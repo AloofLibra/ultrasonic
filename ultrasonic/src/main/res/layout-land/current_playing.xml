@@ -13,37 +13,35 @@
         a:layout_weight="1"
         tools:ignore="UselessParent">
 
-        <FrameLayout
+        <LinearLayout
             a:id="@+id/current_playing_album_art_layout"
             a:layout_width="fill_parent"
             a:layout_height="fill_parent"
-            a:gravity="start"
+            a:baselineAligned="false"
             a:orientation="horizontal">
 
-            <ImageView
-                a:id="@+id/current_playing_album_art_image"
-                a:layout_width="fill_parent"
-                a:layout_height="fill_parent"
-                a:alpha="0.2"
-                a:contentDescription="@string/albumArt"
-                a:scaleType="centerCrop" />
-
             <LinearLayout
-                a:id="@+id/album_art_inside"
-                a:layout_width="fill_parent"
-                a:layout_height="fill_parent"
-                a:gravity="bottom"
+                a:layout_width="0dp"
+                a:layout_height="match_parent"
+                a:layout_weight="1"
+                tools:ignore="NestedWeights"
                 a:orientation="vertical">
 
-                <include layout="@layout/player_media_info" />
+                <org.moire.ultrasonic.view.BottomAlignedImageView
+                    a:id="@+id/current_playing_album_art_image"
+                    a:layout_width="fill_parent"
+                    a:layout_height="0dp"
+                    a:layout_weight="1"
+                    a:contentDescription="@string/albumArt"
+                    a:scaleType="fitCenter" />
 
                 <LinearLayout
                     a:id="@+id/song_rating"
                     a:layout_width="match_parent"
-                    a:layout_height="60dip"
+                    a:layout_height="48dp"
                     a:layout_gravity="center"
-                    a:layout_marginHorizontal="60dip"
-                    a:layout_marginVertical="10dip"
+                    a:layout_marginHorizontal="12dp"
+                    a:layout_marginVertical="4dp"
                     a:orientation="horizontal">
 
                     <ImageView
@@ -115,20 +113,27 @@
                         a:focusable="false"
                         a:gravity="center_vertical"
                         a:importantForAccessibility="no"
-                        a:layout_marginStart="10dip"
-                        a:paddingTop="8dip"
-                        a:paddingBottom="4dip"
                         a:scaleType="fitCenter"
                         a:src="@drawable/rating_heart_hollow_layered" />
 
                 </LinearLayout>
+            </LinearLayout>
+
+            <LinearLayout
+                a:layout_width="0dp"
+                a:layout_height="match_parent"
+                a:layout_weight="1"
+                a:gravity="center_vertical"
+                a:orientation="vertical">
+
+                <include layout="@layout/player_media_info" />
 
                 <include layout="@layout/player_slider" />
 
                 <include layout="@layout/media_buttons" />
 
             </LinearLayout>
-        </FrameLayout>
+        </LinearLayout>
 
         <include layout="@layout/current_playlist" a:id="@+id/playlist"/>
     </ViewFlipper>

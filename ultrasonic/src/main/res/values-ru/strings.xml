@@ -109,7 +109,6 @@
     <string name="main.welcome_title">Добро пожаловать в Ultrasonic!</string>
     <string name="main.welcome_cancel">Отведи меня в настройки</string>
     <string name="menu.about">О приложении</string>
-    <string name="menu.common">Общий</string>
     <string name="menu.deleted_playlist">Удалить плейлист %s</string>
     <string name="menu.deleted_playlist_error">Не удалось удалить плейлист %s</string>
     <string name="menu.downloads">Загрузки</string>

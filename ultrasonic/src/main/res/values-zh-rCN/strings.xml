@@ -110,7 +110,6 @@
     <string name="main.welcome_title">欢迎！</string>
     <string name="main.welcome_cancel">点击前往设置</string>
     <string name="menu.about">关于</string>
-    <string name="menu.common">公共</string>
     <string name="menu.deleted_playlist">已删除播放列表 %s</string>
     <string name="menu.deleted_playlist_error">播放列表删除失败 %s</string>
     <string name="menu.downloads">下载</string>

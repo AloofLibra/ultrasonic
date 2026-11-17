@@ -1,11 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:a="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:a="http://schemas.android.com/apk/res/android"
+    a:id="@+id/track_collection_root"
     a:layout_width="fill_parent"
-    a:layout_height="fill_parent"
-    a:orientation="vertical" >
+    a:layout_height="fill_parent">
 
-    <include layout="@layout/list_parts_empty_view" />
-    <include layout="@layout/list_parts_recycler" />
-    <include layout="@layout/track_buttons" />
+    <LinearLayout
+        a:layout_width="match_parent"
+        a:layout_height="match_parent"
+        a:orientation="vertical">
+        <include layout="@layout/list_parts_empty_view" />
+        <include layout="@layout/list_parts_recycler" />
+    </LinearLayout>
 
-</LinearLayout>
+    <include
+        layout="@layout/track_buttons"
+        a:layout_width="match_parent"
+        a:layout_height="wrap_content"
+        a:layout_gravity="bottom" />
+
+</FrameLayout>

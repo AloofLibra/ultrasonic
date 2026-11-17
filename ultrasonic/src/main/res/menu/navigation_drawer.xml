@@ -11,16 +11,6 @@
             a:icon="@drawable/ic_menu_browse"
             a:title="@string/button_bar.browse" />
         <item
-            a:id="@+id/searchFragment"
-            a:checkable="true"
-            a:icon="@drawable/ic_menu_search"
-            a:title="@string/button_bar.search" />
-        <item
-            a:id="@+id/playlistsFragment"
-            a:checkable="true"
-            a:icon="@drawable/ic_menu_playlists"
-            a:title="@string/playlist.label" />
-        <item
             a:id="@+id/downloadsFragment"
             a:checkable="true"
             a:icon="@drawable/ic_menu_download"
@@ -51,28 +41,19 @@
             a:icon="@drawable/ic_baseline_videos"
             a:title="@string/main.videos" />
         <item
-            a:id="@+id/playerFragment"
+            a:id="@+id/settingsFragment"
             a:checkable="true"
-            a:icon="@drawable/media_start"
-            a:title="@string/button_bar.now_playing" />
+            a:icon="@drawable/ic_menu_settings"
+            a:title="@string/menu.settings" />
+        <item
+            a:id="@+id/aboutFragment"
+            a:checkable="true"
+            a:icon="@drawable/ic_menu_about"
+            a:title="@string/menu.about" />
+        <item
+            a:id="@+id/menu_exit"
+            a:checkable="true"
+            a:icon="@drawable/ic_menu_exit"
+            a:title="@string/menu.exit" />
     </group>
-    <item a:title="@string/menu.common">
-        <menu>
-            <item
-                a:id="@+id/settingsFragment"
-                a:checkable="true"
-                a:icon="@drawable/ic_menu_settings"
-                a:title="@string/menu.settings" />
-            <item
-                a:id="@+id/aboutFragment"
-                a:checkable="true"
-                a:icon="@drawable/ic_menu_about"
-                a:title="@string/menu.about" />
-            <item
-                a:id="@+id/menu_exit"
-                a:checkable="true"
-                a:icon="@drawable/ic_menu_exit"
-                a:title="@string/menu.exit" />
-        </menu>
-    </item>
 </menu>

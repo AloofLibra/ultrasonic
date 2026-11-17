@@ -1,22 +1,29 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:a="http://schemas.android.com/apk/res/android"
+<com.google.android.material.card.MaterialCardView xmlns:a="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     a:id="@+id/now_playing"
     a:layout_width="fill_parent"
     a:layout_height="wrap_content"
-    a:background="?attr/colorSecondaryContainer"
-    tools:ignore="Overdraw">
+    app:cardBackgroundColor="?attr/colorSecondaryContainer"
+    app:cardCornerRadius="16dp"
+    app:cardElevation="6dp"
+    app:strokeWidth="0dp">
+
+    <LinearLayout
+        a:layout_width="match_parent"
+        a:layout_height="wrap_content"
+        a:orientation="horizontal">
 
     <ImageView
         a:id="@+id/now_playing_image"
         a:layout_width="72.0dip"
         a:layout_height="72.0dip"
         a:layout_marginStart="0dp"
-        a:elevation="4dp"
         a:focusable="true"
         a:gravity="center"
-        a:importantForAccessibility="no" />
+        a:importantForAccessibility="no"
+        a:scaleType="centerCrop" />
 
     <LinearLayout
         a:layout_width="0.0dp"
@@ -64,4 +71,5 @@
         app:iconGravity="textEnd"
         app:iconSize="42dp" />
 
-</LinearLayout>
+    </LinearLayout>
+</com.google.android.material.card.MaterialCardView>
