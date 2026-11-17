@@ -3,7 +3,7 @@
 gradle                 = "9.7.0"
 
 navigation             = "2.10.2"
-gradlePlugin           = "9.5.0"
+gradlePlugin           = "9.5.1"
 androidxcar            = "1.7.0"
 androidxcore           = "1.19.1"
 androidxTestCore       = "1.7.0"
