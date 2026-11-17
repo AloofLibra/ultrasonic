@@ -173,7 +173,6 @@ class PlayerFragment :
     private lateinit var downloadTotalDurationTextView: TextView
     private lateinit var durationTextView: TextView
     private lateinit var pauseButton: View
-    private lateinit var stopButton: View
     private lateinit var playButton: View
     private lateinit var previousButton: MaterialButton
     private lateinit var nextButton: MaterialButton
@@ -235,7 +234,6 @@ class PlayerFragment :
         playlistView = view.findViewById(R.id.playlist_view)
 
         pauseButton = view.findViewById(R.id.button_pause)
-        stopButton = view.findViewById(R.id.button_stop)
         playButton = view.findViewById(R.id.button_start)
         nextButton = view.findViewById(R.id.button_next)
         previousButton = view.findViewById(R.id.button_previous)
@@ -354,10 +352,6 @@ class PlayerFragment :
 
         pauseButton.setOnClickListener {
             playerViewModel.pause()
-        }
-
-        stopButton.setOnClickListener {
-            playerViewModel.clearQueue()
         }
 
         playButton.setOnClickListener {
@@ -1246,19 +1240,16 @@ class PlayerFragment :
         when (playbackState) {
             Player.STATE_READY -> {
                 pauseButton.isVisible = isPlaying
-                stopButton.isVisible = false
                 playButton.isVisible = !isPlaying
             }
 
             Player.STATE_BUFFERING -> {
-                pauseButton.isVisible = false
-                stopButton.isVisible = true
+                pauseButton.isVisible = true
                 playButton.isVisible = false
             }
 
             else -> {
                 pauseButton.isVisible = false
-                stopButton.isVisible = false
                 playButton.isVisible = true
             }
         }

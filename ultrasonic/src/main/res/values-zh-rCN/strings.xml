@@ -15,7 +15,6 @@
     <string name="buttons.pause">暂停</string>
     <string name="buttons.repeat">重复播放</string>
     <string name="buttons.shuffle">随机播放</string>
-    <string name="buttons.stop">停止</string>
     <string name="buttons.next">下一首</string>
     <string name="buttons.previous">上一首</string>
     <string name="podcasts.label">播客</string>

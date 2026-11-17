@@ -15,7 +15,6 @@
     <string name="buttons.pause">Szünet</string>
     <string name="buttons.repeat">Ismétlés</string>
     <string name="buttons.shuffle">Véletlen sorrendű</string>
-    <string name="buttons.stop">Állj</string>
     <string name="buttons.next">Következő</string>
     <string name="buttons.previous">Előző</string>
     <string name="podcasts.label">Podcast</string>

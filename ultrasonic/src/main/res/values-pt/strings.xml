@@ -333,7 +333,6 @@
     <string name="buttons.play">Tocar</string>
     <string name="buttons.pause">Pausar</string>
     <string name="buttons.repeat">Repetir</string>
-    <string name="buttons.stop">Parar</string>
     <string name="buttons.next">Próxima</string>
     <string name="grid_view">Cápa</string>
     <string name="list_view">Lista</string>

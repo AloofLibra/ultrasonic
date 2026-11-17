@@ -312,7 +312,6 @@
     <string name="settings.use_id3_offline">Użyj metody ID3 także kiedy nie masz połączenia</string>
     <string name="settings.debug.log_keep">Zatrzymaj pliki</string>
     <string name="download.menu_shuffle_off">Wyłączony tryb losowy</string>
-    <string name="buttons.stop">Zatrzymaj</string>
     <string name="language.fr">Francuski</string>
     <string name="common.unpin_selection_confirmation">Czy na pewno chcesz odpiąć zaznaczone pozycje\?</string>
     <string name="settings.custom_cache_location">Niestandardowa lokalizacja pamięci podręcznej</string>

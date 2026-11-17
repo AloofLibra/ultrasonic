@@ -67,21 +67,6 @@
         app:iconGravity="textEnd"
         app:iconSize="48dp" />
 
-    <Button
-        a:id="@+id/button_stop"
-        style="@style/Widget.Material3.Button.IconButton"
-        a:layout_width="0dip"
-        a:layout_height="74dp"
-        a:layout_weight="2"
-        a:adjustViewBounds="true"
-        a:focusable="true"
-        a:scaleType="fitCenter"
-        tools:visibility="gone"
-        a:contentDescription="@string/buttons.stop"
-        app:icon="@drawable/media_stop"
-        app:iconGravity="textEnd"
-        app:iconSize="48dp" />
-
     <org.moire.ultrasonic.view.AutoRepeatButton
         a:id="@+id/button_next"
         style="@style/Widget.Material3.Button.IconButton"
