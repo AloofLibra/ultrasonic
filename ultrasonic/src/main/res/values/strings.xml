@@ -15,7 +15,6 @@
     <string name="buttons.pause">Pause</string>
     <string name="buttons.repeat">Repeat</string>
     <string name="buttons.shuffle">Shuffle</string>
-    <string name="buttons.stop">Stop</string>
     <string name="buttons.next">Next</string>
     <string name="buttons.previous">Previous</string>
     <string name="podcasts.label">Podcast</string>

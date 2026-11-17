@@ -20,7 +20,6 @@ class PlayerViewModel(private val playback: PlaybackRepository) : ViewModel() {
         playback.play()
     }
     fun pause() = command { playback.pause() }
-    fun clearQueue() = command { playback.clearMediaItems() }
     fun clearQueueAndShuffle() = command {
         playback.setShuffleModeEnabled(false)
         playback.clearMediaItems()
