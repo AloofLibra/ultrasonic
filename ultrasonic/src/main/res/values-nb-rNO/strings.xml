@@ -392,10 +392,8 @@
     <string name="settings.show_artist_picture">Vis artistbilde i artistliste</string>
     <string name="settings.share_expiration_default">Forvalgt utløpstid</string>
     <string name="settings.use_id3_summary">Bruk ID3-etikettmetoder istedenfor filsystemsbaserte metoder</string>
-    <string name="settings.use_id3_offline">Bruk ID3-metode også når frakoblet</string>
     <string name="settings.sharing_title">Deling</string>
     <string name="menu_deleted_share">Slettet %s-deling</string>
-    <string name="settings.use_id3_offline_summary">Viser kun musikken som er lastet ned med Ultrasonic 4.0 eller senere. Tidligere nedlastinger har ikke nødvendig metadata nedlastet. Du kan veksle mellom festingsmodus og lagringsmodus for å utløse nedlasting av manglende metadata.</string>
     <string name="settings.show_artist_picture_summary">Viser artistbilde i artistlisten hvis tilgjengelig</string>
     <string name="settings.sharing_always_ask_for_details_summary">Alltid spør om beskrivelse og utløp ved opprettelse av deling på tjeneren</string>
     <string name="song_details.kbps">%d kbps</string>
@@ -422,7 +420,7 @@
     <string name="api.subsonic.upgrade_server">Ukompatible versjoner. Oppgrader Subsonic-tjeneren.</string>
     <string name="list_view">Liste</string>
     <string name="api.subsonic.not_authorized">Ikke identitetsbekreftet. Sjekk brukertilganger på Subsonic-tjeneren.</string>
-    <string name="settings.use_hw_offload_title">Bruk maskinvarebasert avspilling (eksperimentelt)</string>
+    <string name="settings.use_hw_offload_title">Bruk maskinvarebasert avspilling</string>
     <string name="grid_view">Omslag</string>
     <string name="supported_server_features">Støttede funksjoner</string>
     <string name="jukebox">Jukebox</string>

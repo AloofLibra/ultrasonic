@@ -292,7 +292,6 @@
     <string name="settings.show_now_playing_details">Mostrar detalhes em Tocando Agora</string>
     <string name="settings.use_id3">Navegar Usando Etiquetas ID3</string>
     <string name="settings.use_id3_summary">Usar as etiquetas ID3 ao invés do sistema de arquivos</string>
-    <string name="settings.use_id3_offline">Usar método ID3 quando offline</string>
     <string name="settings.show_artist_picture">Mostrar foto do artista na lista</string>
     <string name="settings.show_artist_picture_summary">Mostrar a imagem do artista na lista de artistas, se disponível</string>
     <string name="main.video" tools:ignore="UnusedResources">Vídeo</string>
@@ -415,12 +414,11 @@
     <string name="api.subsonic.upgrade_client">Versões incompativeis. Atualize o aplicativo Ultrasonic para Android.</string>
     <string name="api.subsonic.upgrade_server">Versões incompativeis. Atualize o servidor Ultrasonic.</string>
     <!-- Subsonic features  -->
-    <string name="settings.use_hw_offload_title">Usar Reprodução por Hardware (experimental)</string>
+    <string name="settings.use_hw_offload_title">Usar Reprodução por Hardware</string>
     <string name="settings.use_hw_offload_description">Tenta reproduzir a mídia usando o chip decodificador de mídia do telefone. Isso pode melhorar o uso da bateria. Alguns usuários relatam falhas na reprodução ao ativar esta opção!</string>
     <string name="jukebox">Jukebox</string>
     <string name="settings.preload_1000">1000 músicas</string>
     <string name="settings.share_options">Opções</string>
-    <string name="settings.use_id3_offline_summary">Se você ativar esta configuração, ela mostrará apenas as músicas que você baixou com o Ultrasonic 4.0 ou posterior. Os downloads anteriores não têm os metadados necessários baixados. Você pode alternar entre os modos Fixar e Salvar para acionar o download dos metadados ausentes.</string>
     <string name="albumArt">Arte do álbum</string>
     <string name="settings.preload_100">100 músicas</string>
     <string name="supported_server_features">Recursos suportados</string>

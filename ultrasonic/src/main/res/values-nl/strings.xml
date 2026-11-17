@@ -294,7 +294,6 @@
     <string name="settings.show_now_playing_details">Details tonen op ‘Nu aan het afspelen’</string>
     <string name="settings.use_id3">Navigeren met behulp van ID3-labels</string>
     <string name="settings.use_id3_summary">ID3-labels gebruiken in plaats van systeemlabels</string>
-    <string name="settings.use_id3_offline">ID3-methoe ook in offline-modus gebruiken</string>
     <string name="settings.show_artist_picture">Artiestfoto tonen op artiestenlijst</string>
     <string name="settings.show_artist_picture_summary">Toont de artiestfoto op de artiestenlijst (indien beschikbaar)</string>
     <string name="main.video" tools:ignore="UnusedResources">Video</string>
@@ -411,7 +410,7 @@
     <string name="api.subsonic.upgrade_client">Incompatibele versies. Werk de Ultrasonic Android-app bij.</string>
     <string name="api.subsonic.upgrade_server">Incompatibele versies. Werk je Subsonic-server bij.</string>
     <!-- Subsonic features  -->
-    <string name="settings.use_hw_offload_title">Hardwarematig afspelen (experimenteel)</string>
+    <string name="settings.use_hw_offload_title">Hardwarematig afspelen</string>
     <string name="settings.use_hw_offload_description">Probeer media af te spelen met behulp van de mediadecoder op je telefoon. Let op: hierdoor kan het accuverbruik toenemen.</string>
     <string name="list_view">Lijst</string>
     <string name="grid_view">Hoes</string>

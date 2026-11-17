@@ -147,7 +147,7 @@ open class RESTMusicService(
 
     @Throws(Exception::class)
     override fun search(criteria: SearchCriteria): SearchResult = try {
-        if (boundServer?.let { Settings.id3TagsEnabledOnline }
+        if (boundServer?.let { Settings.id3TagsEnabled }
             ?: activeServerProvider.shouldUseId3Tags()
         ) {
             search3(criteria)

@@ -378,7 +378,7 @@
     <string name="api.subsonic.requested_data_was_not_found">Non se atoparon os datos solicitados.</string>
     <string name="download.bookmark_delete">Eliminar Marcador</string>
     <string name="menu_deleted_share">Non estás a compartir %s</string>
-    <string name="settings.use_hw_offload_title">Usar reprodución por hardware (experimental)</string>
+    <string name="settings.use_hw_offload_title">Usar reprodución por hardware</string>
     <plurals name="n_songs">
         <item quantity="one">%d canción</item>
         <item quantity="other">%d cancións</item>
@@ -400,8 +400,6 @@
     <string name="settings.search_50">50</string>
     <string name="settings.search_500">500</string>
     <string name="settings.server_username">Identificador</string>
-    <string name="settings.use_id3_offline">Usar método ID3 tamén sen conexión</string>
-    <string name="settings.use_id3_offline_summary">Se activas este axuste só se mostrará a música que ti descargaches con Ultrasonic 4.0 ou superior. As descargas anteriores non teñen os metadatos necesarios descargados. Podes cambiar entre os modos Fixar e Gardar para activar a descarga dos metadatos que falten.</string>
     <string name="settings.show_artist_picture">Mostar foto do artista na lista de artistas</string>
     <string name="main.video" tools:ignore="UnusedResources">Vídeo</string>
     <string name="settings.wifi_required_title">Descargar só con Wi-Fi</string>

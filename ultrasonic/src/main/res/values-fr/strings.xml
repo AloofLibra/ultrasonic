@@ -391,15 +391,13 @@
         <item quantity="many">%d morceaux supprimés</item>
         <item quantity="other">%d morceaux supprimés</item>
     </plurals>
-    <string name="settings.use_id3_offline">Utiliser la méthode ID3 même hors ligne</string>
     <string name="settings.show_now_playing_details">Afficher les détails en cours de lecture</string>
     <string name="settings.summary.force_plain_text_password">Ceci force l\'application à toujours envoyer le mot de passe en clair. Utile si le serveur Subsonic ne prend pas en charge la nouvelle API d\'authentification pour les utilisateurs.</string>
-    <string name="settings.use_id3_offline_summary">Si vous activez ce paramètre, il n\'affichera que la musique que vous avez téléchargée avec Ultrasonic 4.0 ou une version ultérieure. Les téléchargements antérieurs n\'ont pas les métadonnées nécessaires téléchargées. Vous pouvez basculer entre le mode Épingler et le mode Enregistrer pour déclencher le téléchargement des métadonnées manquantes.</string>
     <string name="settings.show_confirmation_dialog">Afficher le dialogue de confirmation</string>
     <string name="notification.permission_required">Les notifications sont nécessaires pour la lecture des médias. Vous pouvez accorder cette autorisation à tout moment dans les paramètres Android.</string>
     <string name="settings.use_hw_offload_description">Essayez de lire le média à l\'aide de la puce de décodage média de votre téléphone. Ceci peut augmenter l\'utilisation de la batterie. Certains utilisateurs signalent des problèmes de lecture lorsqu\'ils activent cette option !</string>
     <string name="supported_server_features">Fonctionnalités prises en charge</string>
-    <string name="settings.use_hw_offload_title">Utiliser la lecture matérielle (expérimental)</string>
+    <string name="settings.use_hw_offload_title">Utiliser la lecture matérielle</string>
     <string name="jukebox">Jukebox</string>
     <string name="download.menu_shuffle_on">Mode aléatoire activé</string>
     <string name="download.menu_shuffle_off">Mode aléatoire désactivé</string>

@@ -190,14 +190,11 @@ object Settings {
     var scrobbleEnabled by BooleanSetting(getKey(R.string.setting_key_scrobble), false)
 
     // Normally you don't need to use these Settings directly,
-    // use ActiveServerProvider.isID3Enabled() instead
+    // use ActiveServerProvider.shouldUseId3Tags() instead
     @JvmStatic
-    var id3TagsEnabledOnline by BooleanSetting(getKey(R.string.setting_key_id3_tags), true)
+    var id3TagsEnabled by BooleanSetting(getKey(R.string.setting_key_id3_tags), true)
 
     // See comment above.
-    @JvmStatic
-    var id3TagsEnabledOffline by BooleanSetting(getKey(R.string.setting_key_id3_tags_offline), true)
-
     var activeServer by IntSetting(getKey(R.string.setting_key_server_instance), -1)
 
     // Kept outside the preference XML on purpose: this is application state, not a user-facing
@@ -272,7 +269,13 @@ object Settings {
     @JvmStatic
     val overrideLanguage by StringSetting(getKey(R.string.setting_key_override_language), "")
 
-    var useHwOffload by BooleanSetting(getKey(R.string.setting_key_hardware_offload), false)
+    var useHwOffload by BooleanSetting(getKey(R.string.setting_key_hardware_offload), true)
+
+    fun initializeHwOffloadDefault(isFirstRun: Boolean) {
+        if (!preferences.contains(getKey(R.string.setting_key_hardware_offload))) {
+            useHwOffload = isFirstRun
+        }
+    }
 
     @JvmStatic
     var replayGain by StringSetting(
