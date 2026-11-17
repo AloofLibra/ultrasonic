@@ -240,6 +240,41 @@ class DownloadManagerTest {
     }
 
     @Test
+    fun `download progress is remembered while the track is downloading`() {
+        val item = DownloadableTrack(track("7"), 1, false, 0, 0)
+
+        manager.downloadStateChangedCallback(item, DownloadState.DOWNLOADING, 40)
+        manager.downloadStateChangedCallback(item, DownloadState.DOWNLOADING, 41)
+
+        manager.getDownloadProgress(track("7")) shouldBeEqualTo 41
+    }
+
+    @Test
+    fun `state only updates do not clear the remembered download progress`() {
+        val item = DownloadableTrack(track("7"), 1, false, 0, 0)
+
+        manager.downloadStateChangedCallback(item, DownloadState.DOWNLOADING, 40)
+        manager.downloadStateChangedCallback(item, DownloadState.DOWNLOADING, null)
+
+        manager.getDownloadProgress(track("7")) shouldBeEqualTo 40
+    }
+
+    @Test
+    fun `reaching a final state clears the remembered download progress`() {
+        val item = DownloadableTrack(track("7"), 1, false, 0, 0)
+
+        manager.downloadStateChangedCallback(item, DownloadState.DOWNLOADING, 40)
+        manager.downloadStateChangedCallback(item, DownloadState.DONE, null)
+
+        manager.getDownloadProgress(track("7")) shouldBeEqualTo null
+    }
+
+    @Test
+    fun `download progress of unknown tracks is null`() {
+        manager.getDownloadProgress(track("unknown")) shouldBeEqualTo null
+    }
+
+    @Test
     fun `late task callbacks after detach do not restart the service`() {
         manager.attachService(host)
         manager.detachService()
