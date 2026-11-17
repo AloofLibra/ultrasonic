@@ -145,8 +145,10 @@ class CachedMusicService(
                     addAll(cached.sortedWith(EntryByDiscAndTrackComparator()))
                 }
             } else {
+                val tracksDao = cachedTracks
+                val serverId = activeServerProvider.getSelectedServerId()
                 musicService.getMusicDirectory(id, name, refresh).also {
-                    cachedTracks.upsert(it.getTracks())
+                    tracksDao.replaceParent(serverId, id, it.getTracks())
                 }
             }
             cache = TimeLimitedCache(
@@ -179,6 +181,18 @@ class CachedMusicService(
         return result
     }
 
+    /** Returns locally cached album tracks without making a network request. */
+    fun getCachedAlbumDirectory(id: String, useId3Tags: Boolean): MusicDirectory? {
+        checkSettingsChanged()
+        val memoryCache = if (useId3Tags) cachedAlbum else cachedMusicDirectories
+        memoryCache[id]?.get()?.let { return it }
+        val tracks = if (useId3Tags) cachedTracks.byAlbum(id) else cachedTracks.byParent(id)
+        if (tracks.isEmpty()) return null
+        return MusicDirectory().apply {
+            addAll(tracks.sortedWith(EntryByDiscAndTrackComparator()))
+        }
+    }
+
     @Throws(Exception::class)
     override fun getAlbumAsDir(id: String, name: String?, refresh: Boolean): MusicDirectory {
         checkSettingsChanged()
@@ -191,8 +205,10 @@ class CachedMusicService(
                     addAll(cached.sortedWith(EntryByDiscAndTrackComparator()))
                 }
             } else {
+                val tracksDao = cachedTracks
+                val serverId = activeServerProvider.getSelectedServerId()
                 musicService.getAlbumAsDir(id, name, refresh).also {
-                    cachedTracks.upsert(it.getTracks())
+                    tracksDao.replaceAlbum(serverId, id, it.getTracks())
                 }
             }
             cache = TimeLimitedCache(

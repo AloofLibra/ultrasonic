@@ -10,17 +10,21 @@ package org.moire.ultrasonic.model
 import android.content.Context
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.moire.ultrasonic.data.ActiveServerProvider
 import org.moire.ultrasonic.domain.MusicDirectory
 import org.moire.ultrasonic.domain.Track
+import org.moire.ultrasonic.service.CachedMusicService
 import org.moire.ultrasonic.service.DownloadManager
 import org.moire.ultrasonic.service.DownloadState
 import org.moire.ultrasonic.service.MusicServiceFactory
 import org.moire.ultrasonic.util.CommunicationError
 import org.moire.ultrasonic.util.Util
+import timber.log.Timber
 
 /*
 * Model for retrieving different collections of tracks from the API
@@ -40,11 +44,13 @@ class TrackCollectionModel(
 
     val currentList: MutableLiveData<List<MusicDirectory.Child>> = MutableLiveData()
     private var loadedUntil: Int = 0
+    private var albumRefreshJob: Job? = null
 
     /*
      * Especially when dealing with indexes, this method can return Albums, Entries or a mix of both!
      */
     suspend fun getMusicDirectory(refresh: Boolean, id: String, name: String?) {
+        albumRefreshJob?.cancel()
         withContext(Dispatchers.IO) {
             val service = musicServiceFactory.getMusicService()
             val musicDirectory = service.getMusicDirectory(id, name, refresh)
@@ -54,11 +60,44 @@ class TrackCollectionModel(
     }
 
     suspend fun getAlbum(refresh: Boolean, id: String, name: String?) {
+        albumRefreshJob?.cancel()
         withContext(Dispatchers.IO) {
             val service = musicServiceFactory.getMusicService()
             val musicDirectory: MusicDirectory = service.getAlbumAsDir(id, name, refresh)
             currentListIsSortable = true
             updateList(musicDirectory)
+        }
+    }
+
+    @Suppress("TooGenericExceptionCaught") // A failed refresh must leave cached content visible.
+    suspend fun getAlbumWithBackgroundRefresh(id: String, name: String?, useId3Tags: Boolean) {
+        albumRefreshJob?.cancel()
+        val service = musicServiceFactory.getMusicService()
+        val cached = withContext(Dispatchers.IO) {
+            (service as? CachedMusicService)?.getCachedAlbumDirectory(id, useId3Tags)
+        }
+        if (cached == null) {
+            if (useId3Tags) getAlbum(false, id, name) else getMusicDirectory(false, id, name)
+            return
+        }
+
+        currentListIsSortable = true
+        currentList.value = cached.getChildren()
+        albumRefreshJob = viewModelScope.launch {
+            try {
+                val fresh = withContext(Dispatchers.IO) {
+                    if (useId3Tags) {
+                        service.getAlbumAsDir(id, name, true)
+                    } else {
+                        service.getMusicDirectory(id, name, true)
+                    }
+                }
+                currentList.value = fresh.getChildren()
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (exception: Exception) {
+                Timber.w(exception, "Could not refresh cached album")
+            }
         }
     }
 

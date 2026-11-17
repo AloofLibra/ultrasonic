@@ -110,6 +110,9 @@ open class TrackCollectionFragment :
 
     private val navArgs: TrackCollectionFragmentArgs by navArgs()
 
+    override val refreshOnCreation: Boolean
+        get() = !navArgs.isAlbum || navArgs.autoPlay
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -603,7 +606,13 @@ open class TrackCollectionFragment :
                 } else {
                     setTitle(name)
 
-                    if (isAlbum && activeServerProvider.shouldUseId3Tags()) {
+                    if (isAlbum && !refresh && !navArgs.autoPlay) {
+                        listModel.getAlbumWithBackgroundRefresh(
+                            id,
+                            name,
+                            activeServerProvider.shouldUseId3Tags()
+                        )
+                    } else if (isAlbum && activeServerProvider.shouldUseId3Tags()) {
                         listModel.getAlbum(refresh2, id, name)
                     } else {
                         listModel.getMusicDirectory(refresh2, id, name)

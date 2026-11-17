@@ -3,6 +3,7 @@ package org.moire.ultrasonic.data
 import androidx.room.Dao
 import androidx.room.Entity
 import androidx.room.Query
+import androidx.room.Transaction
 import org.moire.ultrasonic.domain.Track
 
 @Dao
@@ -34,6 +35,24 @@ interface TrackDao : GenericDao<Track> {
      */
     @Query("SELECT * FROM tracks WHERE parent LIKE :id")
     fun byParent(id: String): List<Track>
+
+    @Query("DELETE FROM tracks WHERE albumId = :id AND serverId = :serverId")
+    fun clearAlbum(serverId: Int, id: String)
+
+    @Query("DELETE FROM tracks WHERE parent = :id AND serverId = :serverId")
+    fun clearParent(serverId: Int, id: String)
+
+    @Transaction
+    fun replaceAlbum(serverId: Int, id: String, tracks: List<Track>) {
+        clearAlbum(serverId, id)
+        upsert(tracks)
+    }
+
+    @Transaction
+    fun replaceParent(serverId: Int, id: String, tracks: List<Track>) {
+        clearParent(serverId, id)
+        upsert(tracks)
+    }
 
     /**
      * Get tracks by artist
