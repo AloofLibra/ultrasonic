@@ -33,7 +33,7 @@
             a:title="@string/settings.show_track_number"
             app:iconSpaceReserved="false"/>
         <CheckBoxPreference
-            a:defaultValue="false"
+            a:defaultValue="true"
             a:key="@string/setting_key.disc_sort"
             a:summary="@string/settings.disc_sort_summary"
             a:title="@string/settings.disc_sort"

@@ -221,7 +221,7 @@ object Settings {
     )
 
     var shouldSortByDisc
-        by BooleanSetting(getKey(R.string.setting_key_disc_sort), false)
+        by BooleanSetting(getKey(R.string.setting_key_disc_sort), true)
 
     var shouldClearBookmark
         by BooleanSetting(getKey(R.string.setting_key_clear_bookmark), false)
