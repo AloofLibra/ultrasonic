@@ -45,7 +45,7 @@
                 a:layout_width="match_parent"
                 a:layout_height="wrap_content"
                 a:inputType="textWebEmailAddress"
-                a:text="http://" />
+                a:text="https://" />
 
         </com.google.android.material.textfield.TextInputLayout>
 
