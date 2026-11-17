@@ -8,10 +8,13 @@
 package org.moire.ultrasonic.util
 
 import android.system.Os
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import org.moire.ultrasonic.data.ActiveServerProvider
 import org.moire.ultrasonic.data.TrackRef
 import org.moire.ultrasonic.domain.Playlist
@@ -47,29 +50,17 @@ class CacheCleaner(
             Timber.w(exception, "Exception in CacheCleaner.$tag")
         }
 
-    // Cache cleaning shouldn't run concurrently, as it is started after every completed download
-    // TODO serializing and throttling these is an ideal task for Rx
     fun clean() {
-        if (cleaning) return
-        synchronized(lock) {
-            if (cleaning) return
-            cleaning = true
-            launch(exceptionHandler("clean")) {
-                backgroundCleanup()
-                backgroundCleanWholeDatabase()
-            }
+        cleanupCoordinator.request(this, CleanupKind.FULL, exceptionHandler("clean")) {
+            backgroundCleanup()
+            backgroundCleanWholeDatabase()
         }
     }
 
     fun cleanSpace() {
-        if (spaceCleaning) return
-        synchronized(lock) {
-            if (spaceCleaning) return
-            spaceCleaning = true
-            launch(exceptionHandler("cleanSpace")) {
-                backgroundSpaceCleanup()
-                backgroundCleanWholeDatabase()
-            }
+        cleanupCoordinator.request(this, CleanupKind.SPACE, exceptionHandler("cleanSpace")) {
+            backgroundSpaceCleanup()
+            backgroundCleanWholeDatabase()
         }
     }
 
@@ -152,7 +143,11 @@ class CacheCleaner(
         albums -= orphanedAlbums
 
         // Check for orphaned Artists
-        val usedArtistsIds = tracks.mapNotNull { it.artistId } + albums.mapNotNull { it.artistId }
+        val usedArtistsIds = (
+            tracks.mapNotNull {
+                it.artistId
+            } + albums.mapNotNull { it.artistId }
+            ).toSet()
         val artists = offlineDB.artistDao().get().toSet()
         val orphanedArtists = artists.filterNot {
             usedArtistsIds.contains(it.id)
@@ -168,7 +163,7 @@ class CacheCleaner(
 
     fun cleanDatabaseSelective(trackToRemove: Track) {
         launch(exceptionHandler("cleanDatabase")) {
-            backgroundDatabaseSelective(trackToRemove)
+            cleanupCoordinator.runExclusive { backgroundDatabaseSelective(trackToRemove) }
         }
     }
 
@@ -217,8 +212,6 @@ class CacheCleaner(
             deleteEmptyDirs(dirs, filesToNotDelete)
         } catch (all: RuntimeException) {
             Timber.e(all, "Error in cache cleaning.")
-        } finally {
-            cleaning = false
         }
     }
 
@@ -238,8 +231,6 @@ class CacheCleaner(
             }
         } catch (all: RuntimeException) {
             Timber.e(all, "Error in cache cleaning.")
-        } finally {
-            spaceCleaning = false
         }
     }
 
@@ -296,8 +287,7 @@ class CacheCleaner(
 
     companion object {
         private val lock = Any()
-        private var cleaning = false
-        private var spaceCleaning = false
+        private val cleanupCoordinator = CleanupCoordinator()
         private var playlistCleaning = false
 
         private const val MIN_FREE_SPACE = 500 * 1024L * 1024L
@@ -444,6 +434,31 @@ class CacheCleaner(
             }
         }
     }
+}
+
+internal enum class CleanupKind { FULL, SPACE }
+
+/** Coalesces duplicate requests while serializing file and database cleanup. */
+internal class CleanupCoordinator {
+    private val mutex = Mutex()
+    private val fullPending = AtomicBoolean()
+    private val spacePending = AtomicBoolean()
+
+    fun request(
+        scope: CoroutineScope,
+        kind: CleanupKind,
+        handler: CoroutineExceptionHandler,
+        block: suspend () -> Unit
+    ) {
+        val pending = if (kind == CleanupKind.FULL) fullPending else spacePending
+        if (!pending.compareAndSet(false, true)) return
+        val job = scope.launch(handler) {
+            runExclusive(block)
+        }
+        job.invokeOnCompletion { pending.set(false) }
+    }
+
+    suspend fun runExclusive(block: suspend () -> Unit) = mutex.withLock { block() }
 }
 
 data class CacheCleanupPreview(
