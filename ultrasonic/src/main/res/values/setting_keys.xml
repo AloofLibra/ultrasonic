@@ -34,7 +34,6 @@
     <string name="setting_key.increment_time" translatable="false">incrementTime</string>
     <string name="setting_key.show_now_playing_details" translatable="false">showNowPlayingDetails</string>
     <string name="setting_key.id3_tags" translatable="false">useId3Tags</string>
-    <string name="setting_key.id3_tags_offline" translatable="false">useId3TagsOffline</string>
     <string name="setting_key.show_artist_picture" translatable="false">showArtistPicture</string>
     <string name="setting_key.chat_refresh_interval" translatable="false">chatRefreshInterval</string>
     <string name="setting_key.directory_cache_time" translatable="false">directoryCacheTime</string>

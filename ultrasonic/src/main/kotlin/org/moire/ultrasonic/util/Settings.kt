@@ -190,14 +190,11 @@ object Settings {
     var scrobbleEnabled by BooleanSetting(getKey(R.string.setting_key_scrobble), false)
 
     // Normally you don't need to use these Settings directly,
-    // use ActiveServerProvider.isID3Enabled() instead
+    // use ActiveServerProvider.shouldUseId3Tags() instead
     @JvmStatic
-    var id3TagsEnabledOnline by BooleanSetting(getKey(R.string.setting_key_id3_tags), true)
+    var id3TagsEnabled by BooleanSetting(getKey(R.string.setting_key_id3_tags), true)
 
     // See comment above.
-    @JvmStatic
-    var id3TagsEnabledOffline by BooleanSetting(getKey(R.string.setting_key_id3_tags_offline), true)
-
     var activeServer by IntSetting(getKey(R.string.setting_key_server_instance), -1)
 
     // Kept outside the preference XML on purpose: this is application state, not a user-facing

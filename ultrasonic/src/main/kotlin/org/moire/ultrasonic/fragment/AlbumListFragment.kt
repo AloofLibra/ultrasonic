@@ -152,13 +152,12 @@ class AlbumListFragment :
 
     @Suppress("ComplexMethod")
     private fun getListOfSortOrders(): List<SortOrder> {
-        val useId3 = Settings.id3TagsEnabledOnline
-        val useId3Offline = Settings.id3TagsEnabledOffline
+        val useId3 = Settings.id3TagsEnabled
         val isOnline = !activeServerProvider.isOffline()
 
         val supported = mutableListOf<SortOrder>()
 
-        if (isOnline || useId3Offline) {
+        if (isOnline || useId3) {
             supported.add(SortOrder.NEWEST)
         }
         if (isOnline) {
@@ -176,13 +175,13 @@ class AlbumListFragment :
         if (isOnline) {
             supported.add(SortOrder.STARRED)
         }
-        if (isOnline || useId3Offline) {
+        if (isOnline || useId3) {
             supported.add(SortOrder.BY_NAME)
         }
-        if (isOnline || useId3Offline) {
+        if (isOnline || useId3) {
             supported.add(SortOrder.BY_ARTIST)
         }
-        if (isOnline || useId3Offline) {
+        if (isOnline || useId3) {
             supported.add(SortOrder.BY_GENRE)
         }
 

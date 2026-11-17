@@ -309,7 +309,6 @@
     <string name="settings.show_confirmation_dialog_summary">Pokaż okno potwierdzające usunięcie lub odpięcie utworów</string>
     <string name="language.en">Angielski</string>
     <string name="settings.scrobble_summary">Pamiętaj o ustawieniu nazwy użytkownika i hasła do usługi Scrobble na serwerze</string>
-    <string name="settings.use_id3_offline">Użyj metody ID3 także kiedy nie masz połączenia</string>
     <string name="settings.debug.log_keep">Zatrzymaj pliki</string>
     <string name="download.menu_shuffle_off">Wyłączony tryb losowy</string>
     <string name="language.fr">Francuski</string>
@@ -412,7 +411,6 @@
     <string name="settings.parallel_downloads">Ilość równocześnie pobieranych piosenek</string>
     <string name="settings.preload_100">100 piosenek</string>
     <string name="settings.scrobble_title">Scrobbluj moje odtworzenia</string>
-    <string name="settings.use_id3_offline_summary">Jeśli włączysz to ustawienie, będzie ono wyświetlać tylko muzykę pobraną za pomocą Ultrasonic w wersji 4.0 lub nowszej. Wcześniejsze pobrane pliki nie zawierają wymaganych metadanych. Możesz przełączać się między trybami Przypinania i Zapisywania, aby wyzwolić pobieranie brakujących metadanych.</string>
     <string name="settings.show_artist_picture_summary">Wyświetla obraz wykonawcy na liście wykonawców, jeśli jest dostępny</string>
     <string name="settings.wifi_required_summary">Pobieraj tylko podczas połączeń niepłatnych</string>
     <string name="download.share_song">Udostępnij obecnie odtwarzaną piosenkę</string>

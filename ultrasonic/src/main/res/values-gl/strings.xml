@@ -400,8 +400,6 @@
     <string name="settings.search_50">50</string>
     <string name="settings.search_500">500</string>
     <string name="settings.server_username">Identificador</string>
-    <string name="settings.use_id3_offline">Usar método ID3 tamén sen conexión</string>
-    <string name="settings.use_id3_offline_summary">Se activas este axuste só se mostrará a música que ti descargaches con Ultrasonic 4.0 ou superior. As descargas anteriores non teñen os metadatos necesarios descargados. Podes cambiar entre os modos Fixar e Gardar para activar a descarga dos metadatos que falten.</string>
     <string name="settings.show_artist_picture">Mostar foto do artista na lista de artistas</string>
     <string name="main.video" tools:ignore="UnusedResources">Vídeo</string>
     <string name="settings.wifi_required_title">Descargar só con Wi-Fi</string>

@@ -360,10 +360,8 @@
     <string name="settings.summary.force_plain_text_password">Isso força a app a enviar a palavra-passe sem criptografia. É útil se o servidor Subsonic não suporta a nova API de autenticação de utilizadores.</string>
     <string name="settings.show_now_playing_details_summary">Mostrar mais detalhes da música no Tocando Agora (gênero, ano, bitrate)</string>
     <string name="settings.show_now_playing_details">Mostrar detalhes em Tocando Agora</string>
-    <string name="settings.use_id3_offline">Usar método ID3 quando offline também</string>
     <string name="settings.show_artist_picture">Mostrar Foto do Artista na Lista</string>
     <string name="settings.show_artist_picture_summary">Mostrar a imagem do artista na lista de artistas, se disponível</string>
-    <string name="settings.use_id3_offline_summary">Se ativar essa configuração, mostrará apenas a música que descarregou com o Ultrasonic 4.0 ou posterior. Descargas anteriores não têm os metadados necessários baixados. Pode alternar entre os modos Pin e Save para acionar a descarga dos metadados ausentes.</string>
     <string name="settings.sharing_always_ask_for_details_summary">Sempre pedir descrição e expiração ao criar um compartilhamento no servidor</string>
     <string name="share_on_server">Criar Compartilhamento no Servidor</string>
     <string name="albumArt">Capa do álbum</string>

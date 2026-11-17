@@ -45,7 +45,7 @@ import org.moire.ultrasonic.util.FormatUtil.formatBytes
 import org.moire.ultrasonic.util.InfoDialog
 import org.moire.ultrasonic.util.SelectCacheActivityContract
 import org.moire.ultrasonic.util.Settings
-import org.moire.ultrasonic.util.Settings.id3TagsEnabledOnline
+import org.moire.ultrasonic.util.Settings.id3TagsEnabled
 import org.moire.ultrasonic.util.Settings.preferences
 import org.moire.ultrasonic.util.Storage
 import org.moire.ultrasonic.util.TimeSpanPreference
@@ -64,7 +64,6 @@ class SettingsFragment :
     private var theme: ListPreference? = null
     private var cacheLocation: Preference? = null
     private var showArtistPicture: CheckBoxPreference? = null
-    private var useId3TagsOffline: CheckBoxPreference? = null
     private var resumeOnBluetoothDevice: Preference? = null
     private var pauseOnBluetoothDevice: Preference? = null
     private var debugLogToFile: CheckBoxPreference? = null
@@ -85,7 +84,6 @@ class SettingsFragment :
             findPreference(getString(R.string.setting_key_pause_on_bluetooth_device))
         debugLogToFile = findPreference(getString(R.string.setting_key_debug_log_to_file))
         showArtistPicture = findPreference(getString(R.string.setting_key_show_artist_picture))
-        useId3TagsOffline = findPreference(getString(R.string.setting_key_id3_tags_offline))
         customCacheLocation = findPreference(getString(R.string.setting_key_custom_cache_location))
         cacheLocation = findPreference(getString(R.string.setting_key_cache_location))
         clearImageCache = findPreference(getString(R.string.setting_key_clear_image_cache))
@@ -137,7 +135,6 @@ class SettingsFragment :
             getString(R.string.setting_key_id3_tags) -> {
                 val enabled = sharedPreferences.getBoolean(key, false)
                 showArtistPicture?.isEnabled = enabled
-                useId3TagsOffline?.isEnabled = enabled
             }
 
             getString(R.string.setting_key_theme) -> {
@@ -389,8 +386,7 @@ class SettingsFragment :
             debugLogToFile?.summary = ""
         }
 
-        showArtistPicture?.isEnabled = id3TagsEnabledOnline
-        useId3TagsOffline?.isEnabled = id3TagsEnabledOnline
+        showArtistPicture?.isEnabled = id3TagsEnabled
     }
 
     private fun setHideMedia(hide: Boolean) {

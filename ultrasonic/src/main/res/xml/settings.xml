@@ -56,12 +56,6 @@
             app:iconSpaceReserved="false"/>
         <CheckBoxPreference
             a:defaultValue="true"
-            a:key="@string/setting_key.id3_tags_offline"
-            a:summary="@string/settings.use_id3_offline_summary"
-            a:title="@string/settings.use_id3_offline"
-            app:iconSpaceReserved="false"/>
-        <CheckBoxPreference
-            a:defaultValue="true"
             a:key="@string/setting_key.show_artist_picture"
             a:summary="@string/settings.show_artist_picture_summary"
             a:title="@string/settings.show_artist_picture"

@@ -125,8 +125,7 @@ class ActiveServerProvider(private val repository: ServerSettingDao) :
     /**
      * Queries if ID3 tags should be used
      */
-    fun shouldUseId3Tags(): Boolean =
-        Settings.id3TagsEnabledOnline && (!isOffline() || Settings.id3TagsEnabledOffline)
+    fun shouldUseId3Tags(): Boolean = Settings.id3TagsEnabled
 
     // Selects manual offline mode without replacing the user's selected server.
     fun setExplicitOffline(enabled: Boolean) {
