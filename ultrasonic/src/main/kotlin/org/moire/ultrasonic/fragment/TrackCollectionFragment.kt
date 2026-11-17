@@ -646,7 +646,7 @@ open class TrackCollectionFragment :
 
     private fun playFromHere(track: Track): Boolean {
         val allTracks = getAllTracks()
-        val startIndex = allTracks.indexOfFirst { it === track }
+        val startIndex = allTracks.indexOfFirst { it.id == track.id }
         if (startIndex < 0) return false
 
         viewLifecycleOwner.lifecycleScope.launch {
