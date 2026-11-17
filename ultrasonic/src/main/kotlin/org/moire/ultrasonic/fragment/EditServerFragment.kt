@@ -375,7 +375,7 @@ class EditServerFragment : Fragment() {
     private fun areFieldsChanged(): Boolean {
         if (currentServerSetting == null || currentServerSetting!!.id == -1) {
             return serverNameEditText!!.editText?.text!!.isNotBlank() ||
-                serverAddressEditText!!.editText?.text.toString() != "http://" ||
+                serverAddressEditText!!.editText?.text.toString() != "https://" ||
                 userNameEditText!!.editText?.text!!.isNotBlank() ||
                 passwordEditText!!.editText?.text!!.isNotBlank()
         }
