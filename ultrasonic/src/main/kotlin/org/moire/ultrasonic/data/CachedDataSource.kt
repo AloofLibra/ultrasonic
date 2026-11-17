@@ -44,14 +44,12 @@ class CachedDataSource(private var upstreamDataSource: DataSource) : BaseDataSou
     private var responseByteStream: InputStream? = null
     private var openedFile = false
     private var cachePath: String? = null
+    private var firstReadLogged = false
+    private var sourceMediaId: String? = null
 
     override fun open(dataSpec: DataSpec): Long {
         if (this.dataSpec != null) close()
-        Timber.i(
-            "CachedDatasource: Open: %s",
-            dataSpec.toString()
-        )
-
+        firstReadLogged = false
         this.dataSpec = dataSpec
         bytesRead = 0
         bytesToRead = 0
@@ -60,7 +58,13 @@ class CachedDataSource(private var upstreamDataSource: DataSource) : BaseDataSou
         openedFile = false
 
         val components = dataSpec.uri.toString().split('|')
+        sourceMediaId = components[0]
         val path = components[2]
+        Timber.i(
+            "Playback source open: mediaId=%s positionBytes=%d",
+            sourceMediaId,
+            dataSpec.position
+        )
         val cacheLength = checkCache(path)
 
         // We have found an item in the cache, return early
@@ -69,19 +73,35 @@ class CachedDataSource(private var upstreamDataSource: DataSource) : BaseDataSou
             bytesToRead = cacheLength
             transferStarted(dataSpec)
             skipFully(dataSpec.position, dataSpec)
+            Timber.i("Playback source cache hit: mediaId=%s bytes=%d", sourceMediaId, cacheLength)
             return bytesToRead
         }
 
         // else forward the call to upstream
-        Timber.d("No cache hit, forwarding call")
-        return upstreamDataSource.open(dataSpec)
+        Timber.i("Playback source cache miss: mediaId=%s; opening stream", sourceMediaId)
+        return try {
+            upstreamDataSource.open(dataSpec).also {
+                Timber.i(
+                    "Playback stream opened: mediaId=%s bytes=%d",
+                    sourceMediaId,
+                    it
+                )
+            }
+        } catch (error: IOException) {
+            Timber.w(
+                "Playback stream open failed: mediaId=%s error=%s",
+                sourceMediaId,
+                error.javaClass.simpleName
+            )
+            throw error
+        }
     }
 
     @Suppress("MagicNumber")
     override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
         // if (offset > 0 || length > 4)
         //    Timber.d("CachedDatasource: Read: %s %s", offset, length)
-        return if (cachePath != null) {
+        val result = if (cachePath != null) {
             try {
                 readInternal(buffer, offset, length)
             } catch (e: IOException) {
@@ -94,6 +114,16 @@ class CachedDataSource(private var upstreamDataSource: DataSource) : BaseDataSou
         } else {
             upstreamDataSource.read(buffer, offset, length)
         }
+        if (result > 0 && !firstReadLogged) {
+            firstReadLogged = true
+            Timber.i(
+                "Playback source first bytes: mediaId=%s source=%s bytes=%d",
+                sourceMediaId,
+                if (cachePath != null) "cache" else "stream",
+                result
+            )
+        }
+        return result
     }
 
     private fun readInternal(buffer: ByteArray, offset: Int, readLength: Int): Int {
@@ -185,6 +215,7 @@ class CachedDataSource(private var upstreamDataSource: DataSource) : BaseDataSou
             responseByteStream = null
             cachePath = null
             dataSpec = null
+            sourceMediaId = null
             bytesRead = 0
             bytesToRead = 0
         }

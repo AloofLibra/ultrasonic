@@ -110,6 +110,7 @@ class PlaybackService :
     private val mainHandler = Handler(Looper.getMainLooper())
     private val failureTracker = PlaybackFailureTracker()
     private val playbackLoadErrorPolicy = PlaybackLoadErrorPolicy()
+    private val startupLogger = PlaybackStartupLogger()
     private val probeInFlight = AtomicBoolean(false)
     private var pendingRecovery: Runnable? = null
 
@@ -527,7 +528,9 @@ class PlaybackService :
             .build()
 
         // Enable audio offload
-        if (Settings.useHwOffload) {
+        val useHwOffload = Settings.useHwOffload
+        Timber.i("Playback local backend created: hardwareOffload=%s", useHwOffload)
+        if (useHwOffload) {
             player.enableOffload()
         }
 
@@ -719,10 +722,12 @@ class PlaybackService :
         }
 
         override fun onTracksChanged(tracks: Tracks) {
+            startupLogger.onTracksChanged(tracks, player.currentMediaItem?.mediaId)
             updateReplayGain(tracks)
         }
 
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            startupLogger.onMediaItemChanged(mediaItem, reason, player.playWhenReady)
             val previousTrack = previousMediaItem?.toTrack()
             if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) {
                 scrobbler.scrobble(previousTrack, submission = true)
@@ -755,6 +760,7 @@ class PlaybackService :
         }
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
+            startupLogger.onIsPlayingChanged(isPlaying, player)
             if (isPlaying) failureTracker.onPlaybackRecovered()
             updateWidgetPlayerState(isPlaying)
             cacheNextSongs()
@@ -774,10 +780,16 @@ class PlaybackService :
         }
 
         override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+            startupLogger.onPlayWhenReadyChanged(
+                playWhenReady,
+                reason,
+                player.currentMediaItem?.mediaId
+            )
             if (!playWhenReady) playbackStateStore.persist(player)
         }
 
         override fun onPlaybackStateChanged(playbackState: Int) {
+            startupLogger.onPlaybackStateChanged(playbackState, player)
             if (playbackState == Player.STATE_READY) failureTracker.onPlaybackRecovered()
             if (playbackState == Player.STATE_IDLE) playbackStateStore.persist(player)
             scrobblePlayerState()
