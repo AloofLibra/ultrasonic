@@ -12,7 +12,9 @@ import android.content.ContextWrapper
 import android.content.Intent
 import android.content.res.ColorStateList
 import android.content.res.Resources
+import android.graphics.Color
 import android.media.AudioManager
+import android.os.Build
 import android.os.Bundle
 import android.provider.MediaStore
 import android.provider.SearchRecentSuggestions
@@ -20,14 +22,23 @@ import android.view.Menu
 import android.view.MenuInflater
 import android.view.MenuItem
 import android.view.View
+import android.view.ViewGroup
 import android.widget.ImageView
+import android.widget.ScrollView
 import android.widget.TextView
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.widget.SearchView
 import androidx.appcompat.widget.Toolbar
 import androidx.core.content.ContextCompat
+import androidx.core.graphics.Insets
 import androidx.core.view.GravityCompat
 import androidx.core.view.MenuProvider
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.children
+import androidx.core.view.isVisible
+import androidx.core.widget.NestedScrollView
 import androidx.drawerlayout.widget.DrawerLayout
 import androidx.fragment.app.FragmentContainerView
 import androidx.lifecycle.Lifecycle
@@ -43,9 +54,14 @@ import androidx.navigation.ui.navigateUp
 import androidx.navigation.ui.onNavDestinationSelected
 import androidx.navigation.ui.setupActionBarWithNavController
 import androidx.navigation.ui.setupWithNavController
+import androidx.recyclerview.widget.RecyclerView
+import androidx.viewpager2.widget.ViewPager2
+import com.google.android.material.bottomnavigation.BottomNavigationView
 import com.google.android.material.button.MaterialButton
+import com.google.android.material.color.MaterialColors
 import com.google.android.material.navigation.NavigationView
 import java.io.IOException
+import java.util.WeakHashMap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import org.koin.android.ext.android.inject
@@ -73,10 +89,13 @@ import org.moire.ultrasonic.util.Settings
 import org.moire.ultrasonic.util.ShortcutUtil
 import org.moire.ultrasonic.util.Storage
 import org.moire.ultrasonic.util.UiUtil
+import org.moire.ultrasonic.util.UiUtil.themeColor
 import org.moire.ultrasonic.util.UncaughtExceptionHandler
 import org.moire.ultrasonic.util.Util
 import org.moire.ultrasonic.util.toMediaItem
 import timber.log.Timber
+
+private const val NOW_PLAYING_VERTICAL_SPACING_DP = 16
 
 /**
  * The main (and only) Activity of Ultrasonic which loads all other screens as Fragments.
@@ -90,11 +109,12 @@ class NavigationActivity : ScopeActivity() {
     private var bookmarksMenuItem: MenuItem? = null
     private var sharesMenuItem: MenuItem? = null
     private var podcastsMenuItem: MenuItem? = null
-    private var playlistsMenuItem: MenuItem? = null
     private var downloadsMenuItem: MenuItem? = null
 
     private var nowPlayingView: FragmentContainerView? = null
     private var nowPlayingHidden = false
+    private var bottomSystemInset = 0
+    private val scrollPadding = WeakHashMap<ViewGroup, Pair<Int, Boolean>>()
     private var navigationView: NavigationView? = null
     private var drawerLayout: DrawerLayout? = null
     private var host: NavHostFragment? = null
@@ -137,9 +157,39 @@ class NavigationActivity : ScopeActivity() {
 
         super.onCreate(savedInstanceState)
 
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+            @Suppress("DEPRECATION")
+            window.navigationBarColor = Color.TRANSPARENT
+        }
         volumeControlStream = AudioManager.STREAM_MUSIC
         setContentView(R.layout.navigation_activity)
+        updateSystemBarAppearance()
         nowPlayingView = findViewById(R.id.now_playing_fragment)
+        val content = findViewById<View>(R.id.navigation_content)
+        val hostView = findViewById<View>(R.id.nav_host_fragment)
+        ViewCompat.setOnApplyWindowInsetsListener(content) { view, insets ->
+            val bars = insets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
+            )
+            view.setPadding(bars.left, bars.top, bars.right, 0)
+            val params = hostView.layoutParams as ViewGroup.MarginLayoutParams
+            if (params.bottomMargin != bars.bottom) {
+                params.bottomMargin = bars.bottom
+                hostView.layoutParams = params
+            }
+            bottomSystemInset = bars.bottom
+            updateNowPlayingPosition()
+            WindowInsetsCompat.Builder(insets)
+                .setInsets(
+                    WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout(),
+                    Insets.NONE
+                )
+                .build()
+        }
+        findViewById<View>(R.id.drawer_layout).viewTreeObserver.addOnGlobalLayoutListener {
+            updateNowPlayingPosition()
+        }
         navigationView = findViewById(R.id.nav_view)
         drawerLayout = findViewById(R.id.drawer_layout)
         automaticOfflineBanner = findViewById(R.id.automatic_offline_banner)
@@ -442,7 +492,6 @@ class NavigationActivity : ScopeActivity() {
         bookmarksMenuItem = navigationView?.menu?.findItem(R.id.bookmarksFragment)
         sharesMenuItem = navigationView?.menu?.findItem(R.id.sharesFragment)
         podcastsMenuItem = navigationView?.menu?.findItem(R.id.podcastFragment)
-        playlistsMenuItem = navigationView?.menu?.findItem(R.id.playlistsFragment)
         downloadsMenuItem = navigationView?.menu?.findItem(R.id.downloadsFragment)
         videoMenuItem = navigationView?.menu?.findItem(R.id.trackCollectionFragment)
 
@@ -648,6 +697,61 @@ class NavigationActivity : ScopeActivity() {
         nowPlayingView?.visibility = View.GONE
     }
 
+    private fun updateSystemBarAppearance() {
+        val lightSystemBars = MaterialColors.isColorLight(
+            themeColor(com.google.android.material.R.attr.colorSurfaceContainer)
+        )
+        val controller = WindowCompat.getInsetsController(window, window.decorView)
+        controller.isAppearanceLightStatusBars = lightSystemBars
+        controller.isAppearanceLightNavigationBars = lightSystemBars
+    }
+
+    private fun updateNowPlayingPosition() {
+        val nowPlaying = nowPlayingView ?: return
+        val libraryVisible = currentFragmentId == R.id.mainFragment
+        val navigation = if (libraryVisible) {
+            findViewById<BottomNavigationView>(R.id.library_navigation)
+        } else {
+            null
+        }
+        val hasTrackToolbar = !libraryVisible || navigation?.selectedItemId == R.id.library_songs
+        val toolbar = if (hasTrackToolbar) findViewById<View>(R.id.menu_album) else null
+        nowPlaying.translationY =
+            -(bottomSystemInset + (navigation?.height ?: 0) + (toolbar?.height ?: 0)).toFloat()
+
+        val spacing = UiUtil.dpToPx(NOW_PLAYING_VERTICAL_SPACING_DP, this)
+        val reserved = if (nowPlaying.isVisible) nowPlaying.height + spacing else 0
+        val hostView = findViewById<ViewGroup>(R.id.nav_host_fragment)
+        updateScrollablePadding(hostView, reserved)
+    }
+
+    private fun updateScrollablePadding(view: ViewGroup, reserved: Int) {
+        if (view.id == R.id.track_collection_root) {
+            val toolbar = view.findViewById<View>(R.id.menu_album)
+            val listInset = reserved + toolbar.height
+            view.children.filterIsInstance<ViewGroup>().forEach {
+                updateScrollablePadding(it, listInset)
+            }
+            return
+        }
+        val isContentList = view is RecyclerView && view.parent !is ViewPager2
+        if (isContentList || view is ScrollView || view is NestedScrollView) {
+            val (originalPadding, originalClip) = scrollPadding.getOrPut(view) {
+                view.paddingBottom to view.clipToPadding
+            }
+            val bottomPadding = originalPadding + reserved
+            if (view.paddingBottom != bottomPadding) {
+                view.setPadding(view.paddingLeft, view.paddingTop, view.paddingRight, bottomPadding)
+            }
+            val clip = if (reserved > 0) false else originalClip
+            if (view.clipToPadding != clip) view.clipToPadding = clip
+            return
+        }
+        view.children.filterIsInstance<ViewGroup>().forEach {
+            updateScrollablePadding(it, reserved)
+        }
+    }
+
     private fun setMenuForServerCapabilities() {
         val isOnline = !activeServerProvider.isOffline()
         val activeServer = activeServerProvider.getActiveServer()
@@ -659,7 +763,6 @@ class NavigationActivity : ScopeActivity() {
         bookmarksMenuItem?.isVisible = activeServer.bookmarkSupport != false
         sharesMenuItem?.isVisible = activeServer.shareSupport != false
         podcastsMenuItem?.isVisible = activeServer.podcastSupport != false
-        playlistsMenuItem?.isVisible = isOnline
         downloadsMenuItem?.isVisible = isOnline
         videoMenuItem?.isVisible = activeServer.videoSupport != false
     }

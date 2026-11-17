@@ -123,7 +123,6 @@
     <string name="main.welcome_title">Welkom!</string>
     <string name="main.welcome_cancel">Open de instellingen</string>
     <string name="menu.about">Over</string>
-    <string name="menu.common">Algemeen</string>
     <string name="menu.deleted_playlist">Afspeellijst %s verwijderd</string>
     <string name="menu.deleted_playlist_error">Afspeellijst %s kan niet worden verwijderd</string>
     <string name="menu.downloads">Downloads</string>

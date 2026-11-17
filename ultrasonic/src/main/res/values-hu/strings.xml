@@ -92,7 +92,6 @@
     <string name="main.videos">Videók</string>
     <string name="main.welcome_title">Üdvözlet!</string>
     <string name="menu.about">Névjegy</string>
-    <string name="menu.common">Általános</string>
     <string name="menu.deleted_playlist">Törölt lejátszási lista %s</string>
     <string name="menu.deleted_playlist_error">Lejátszási lista törlése sikertelen %s</string>
     <string name="menu.exit">Kilépés</string>

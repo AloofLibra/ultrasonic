@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:id="@+id/library_artists" android:icon="@drawable/ic_artist" android:title="@string/main.artists_title" />
+    <item android:id="@+id/library_albums" android:icon="@drawable/ic_library_album" android:title="@string/main.albums_title" />
+    <item android:id="@+id/library_playlists" android:icon="@drawable/ic_menu_playlists" android:title="@string/playlist.label" />
+    <item android:id="@+id/library_songs" android:icon="@drawable/ic_library_song" android:title="@string/main.songs_title" />
+    <item android:id="@+id/library_genres" android:icon="@drawable/ic_library_genre" android:title="@string/main.genres_title" />
+</menu>

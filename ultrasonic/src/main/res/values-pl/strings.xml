@@ -87,7 +87,6 @@
     <string name="main.videos">Klipy wideo</string>
     <string name="main.welcome_title">Witaj!</string>
     <string name="menu.about">O aplikacji</string>
-    <string name="menu.common">Wspólne</string>
     <string name="menu.deleted_playlist">Usunięto playlistę %s</string>
     <string name="menu.deleted_playlist_error">Usunięcie playlisty %s nie powiodło się</string>
     <string name="menu.exit">Zakończ</string>

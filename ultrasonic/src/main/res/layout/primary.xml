@@ -5,12 +5,6 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     a:orientation="vertical">
 
-    <com.google.android.material.tabs.TabLayout
-        a:id="@+id/tab_layout"
-        app:tabMode="scrollable"
-        a:layout_width="match_parent"
-        a:layout_height="wrap_content" />
-
     <org.moire.ultrasonic.view.FilterButtonBar
         a:id="@+id/filter_button_bar"
         a:layout_width="match_parent"
@@ -19,6 +13,15 @@
     <androidx.viewpager2.widget.ViewPager2
         a:id="@+id/pager"
         a:layout_width="match_parent"
-        a:layout_height="match_parent" />
+        a:layout_height="0dp"
+        a:layout_weight="1" />
+
+    <com.google.android.material.bottomnavigation.BottomNavigationView
+        a:id="@+id/library_navigation"
+        a:layout_width="match_parent"
+        a:layout_height="wrap_content"
+        a:background="?attr/colorSurfaceContainer"
+        app:labelVisibilityMode="labeled"
+        app:menu="@menu/library_navigation" />
 
 </LinearLayout>

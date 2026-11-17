@@ -93,7 +93,6 @@
 \n➤ それ以外の場合、 <b>設定</b> でサーバーを設定できます。</string>
     <string name="main.welcome_title">ようこそ、Ultrasonicへ!</string>
     <string name="menu.about">アプリについて</string>
-    <string name="menu.common">一般</string>
     <string name="menu.deleted_playlist">プレイリスト %s を削除しました</string>
     <string name="menu.deleted_playlist_error">プレイリスト %s を削除できません</string>
     <string name="menu.downloads">ダウンロード</string>

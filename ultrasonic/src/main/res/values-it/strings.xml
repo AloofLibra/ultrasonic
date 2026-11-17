@@ -85,7 +85,6 @@
     <string name="main.videos">Video</string>
     <string name="main.welcome_title">Benvenuto!</string>
     <string name="menu.about">Informazioni</string>
-    <string name="menu.common">Comune</string>
     <string name="menu.deleted_playlist">Playlist %s eliminata</string>
     <string name="menu.deleted_playlist_error">Impossibile eliminare la playlist %s</string>
     <string name="menu.exit">Esci</string>

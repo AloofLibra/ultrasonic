@@ -87,7 +87,6 @@
     <string name="main.videos">Videa</string>
     <string name="main.welcome_title">Vítejte!</string>
     <string name="menu.about">O aplikaci</string>
-    <string name="menu.common">Další</string>
     <string name="menu.deleted_playlist">Smazaný playlist %s</string>
     <string name="menu.deleted_playlist_error">Chyba smazání playlistu %s</string>
     <string name="menu.exit">Ukončit</string>

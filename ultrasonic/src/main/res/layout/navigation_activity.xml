@@ -6,12 +6,14 @@
     a:id="@+id/drawer_layout"
     a:layout_width="match_parent"
     a:layout_height="match_parent"
-    tools:context="org.moire.ultrasonic.activity.NavigationActivity"
-    a:fitsSystemWindows="true">
+    tools:context="org.moire.ultrasonic.activity.NavigationActivity">
 
     <RelativeLayout
+        a:id="@+id/navigation_content"
         a:layout_width="match_parent"
         a:layout_height="match_parent"
+        a:clipChildren="false"
+        a:clipToPadding="false"
         a:orientation="vertical">
 
         <com.google.android.material.appbar.MaterialToolbar
@@ -54,7 +56,7 @@
             a:name="androidx.navigation.fragment.NavHostFragment"
             a:layout_width="match_parent"
             a:layout_height="match_parent"
-            a:layout_above="@+id/now_playing_fragment"
+            a:layout_alignParentBottom="true"
             a:layout_below="@+id/automatic_offline_banner"
             app:defaultNavHost="true"
             app:navGraph="@navigation/navigation_graph" />
@@ -65,8 +67,11 @@
             a:layout_width="match_parent"
             a:layout_height="wrap_content"
             a:layout_alignParentBottom="true"
-            app:defaultNavHost="true"
-            app:navGraph="@navigation/navigation_graph" />
+            a:clipChildren="false"
+            a:clipToPadding="false"
+            a:layout_marginStart="12dp"
+            a:layout_marginEnd="12dp"
+            a:layout_marginBottom="8dp" />
     </RelativeLayout>
 
     <com.google.android.material.navigation.NavigationView
