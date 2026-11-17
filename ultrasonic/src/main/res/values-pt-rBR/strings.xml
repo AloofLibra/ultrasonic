@@ -414,7 +414,7 @@
     <string name="api.subsonic.upgrade_client">Versões incompativeis. Atualize o aplicativo Ultrasonic para Android.</string>
     <string name="api.subsonic.upgrade_server">Versões incompativeis. Atualize o servidor Ultrasonic.</string>
     <!-- Subsonic features  -->
-    <string name="settings.use_hw_offload_title">Usar Reprodução por Hardware (experimental)</string>
+    <string name="settings.use_hw_offload_title">Usar Reprodução por Hardware</string>
     <string name="settings.use_hw_offload_description">Tenta reproduzir a mídia usando o chip decodificador de mídia do telefone. Isso pode melhorar o uso da bateria. Alguns usuários relatam falhas na reprodução ao ativar esta opção!</string>
     <string name="jukebox">Jukebox</string>
     <string name="settings.preload_1000">1000 músicas</string>

@@ -410,7 +410,7 @@
     <string name="api.subsonic.upgrade_client">Incompatibele versies. Werk de Ultrasonic Android-app bij.</string>
     <string name="api.subsonic.upgrade_server">Incompatibele versies. Werk je Subsonic-server bij.</string>
     <!-- Subsonic features  -->
-    <string name="settings.use_hw_offload_title">Hardwarematig afspelen (experimenteel)</string>
+    <string name="settings.use_hw_offload_title">Hardwarematig afspelen</string>
     <string name="settings.use_hw_offload_description">Probeer media af te spelen met behulp van de mediadecoder op je telefoon. Let op: hierdoor kan het accuverbruik toenemen.</string>
     <string name="list_view">Lijst</string>
     <string name="grid_view">Hoes</string>

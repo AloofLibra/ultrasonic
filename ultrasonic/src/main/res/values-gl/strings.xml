@@ -378,7 +378,7 @@
     <string name="api.subsonic.requested_data_was_not_found">Non se atoparon os datos solicitados.</string>
     <string name="download.bookmark_delete">Eliminar Marcador</string>
     <string name="menu_deleted_share">Non estás a compartir %s</string>
-    <string name="settings.use_hw_offload_title">Usar reprodución por hardware (experimental)</string>
+    <string name="settings.use_hw_offload_title">Usar reprodución por hardware</string>
     <plurals name="n_songs">
         <item quantity="one">%d canción</item>
         <item quantity="other">%d cancións</item>

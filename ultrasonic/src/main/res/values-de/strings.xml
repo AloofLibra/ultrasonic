@@ -420,7 +420,7 @@
     <string name="settings.theme_day_night">Tag &amp; Nacht</string>
     <string name="albumArt">Album-Artwork</string>
     <string name="notification.permission_required">Benachrichtigungen sind für die Medienwiedergabe erforderlich. Du kannst die Erlaubnis jederzeit in den Android-Einstellungen erteilen.</string>
-    <string name="settings.use_hw_offload_title">Hardware-Wiedergabe verwenden (experimentell)</string>
+    <string name="settings.use_hw_offload_title">Hardware-Wiedergabe verwenden</string>
     <string name="settings.use_hw_offload_description">Versuche, die Medien mit dem Mediendecoder-Chip auf Deinem Telefon abzuspielen. Dadurch kann der Akku besser genutzt werden. Einige Nutzer berichten über Stotterer beim Abspielen, wenn diese Option aktiv ist.</string>
     <string name="list_view">Liste</string>
     <string name="grid_view">Cover</string>

@@ -100,7 +100,7 @@
             a:title="@string/settings.playback.pause_on_bluetooth_device"
             app:iconSpaceReserved="false"/>
         <CheckBoxPreference
-            a:defaultValue="false"
+            a:defaultValue="true"
             a:key="@string/setting_key.hardware_offload"
             a:summary="@string/settings.use_hw_offload_description"
             a:title="@string/settings.use_hw_offload_title"

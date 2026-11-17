@@ -402,7 +402,7 @@
         <item quantity="many">Odpięto %d utworów</item>
         <item quantity="other">Odpięto %d utworów</item>
     </plurals>
-    <string name="settings.use_hw_offload_title">Użyj odtwarzania sprzętowego (eksperymentalne)</string>
+    <string name="settings.use_hw_offload_title">Użyj odtwarzania sprzętowego</string>
     <string name="jukebox">Jukebox</string>
     <string name="select_album.no_network">Uwaga: Brak dostępnych sieci do użycia.
 \n Jeżeli używasz danych mobilnych, potrzebne może być włączenie płatnych połączeń w ustawieniach.</string>

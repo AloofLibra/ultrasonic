@@ -269,7 +269,13 @@ object Settings {
     @JvmStatic
     val overrideLanguage by StringSetting(getKey(R.string.setting_key_override_language), "")
 
-    var useHwOffload by BooleanSetting(getKey(R.string.setting_key_hardware_offload), false)
+    var useHwOffload by BooleanSetting(getKey(R.string.setting_key_hardware_offload), true)
+
+    fun initializeHwOffloadDefault(isFirstRun: Boolean) {
+        if (!preferences.contains(getKey(R.string.setting_key_hardware_offload))) {
+            useHwOffload = isFirstRun
+        }
+    }
 
     @JvmStatic
     var replayGain by StringSetting(

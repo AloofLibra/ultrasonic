@@ -417,7 +417,7 @@
     <string name="api.subsonic.upgrade_client">Versiones incompatibles. Por favor actualiza la aplicación Ultrasonic para Android.</string>
     <string name="api.subsonic.upgrade_server">Versiones incompatibles. Por favor actualiza el servidor Subsonic.</string>
     <!-- Subsonic features  -->
-    <string name="settings.use_hw_offload_title">Utilizar la reproducción por hardware (experimental)</string>
+    <string name="settings.use_hw_offload_title">Utilizar la reproducción por hardware</string>
     <string name="settings.use_hw_offload_description">Intenta reproducir el contenido multimedia utilizando el chip decodificador de medios de tu teléfono. Esto puede mejorar el uso de la batería. ¡Algunos usuarios informan de fallos en la reproducción cuando activan esta opción!</string>
     <string name="list_view">Lista</string>
     <string name="grid_view">Portada</string>
