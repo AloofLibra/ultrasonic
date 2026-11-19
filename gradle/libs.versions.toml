@@ -19,7 +19,7 @@ room                   = "2.8.5"
 kotlin                 = "2.4.21"
 ksp                    = "2.3.14"
 kotlinxCoroutines      = "1.11.0"
-viewModelKtx           = "2.11.0"
+viewModelKtx           = "2.11.1"
 swipeRefresh           = "1.2.0"
 documentfile           = "1.1.0"
 
