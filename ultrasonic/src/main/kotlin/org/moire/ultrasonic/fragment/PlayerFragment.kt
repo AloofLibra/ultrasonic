@@ -37,6 +37,8 @@ import androidx.constraintlayout.widget.ConstraintLayout
 import androidx.core.content.res.ResourcesCompat
 import androidx.core.view.MenuHost
 import androidx.core.view.MenuProvider
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isVisible
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
@@ -261,6 +263,22 @@ class PlayerFragment :
     @SuppressLint("ClickableViewAccessibility")
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         setTitle(this, R.string.common_appname)
+        val originalBottomPadding = view.paddingBottom
+        ViewCompat.setOnApplyWindowInsetsListener(view) { playerView, insets ->
+            val bottomInset = insets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
+            ).bottom
+            val bottomPadding = originalBottomPadding + bottomInset
+            if (playerView.paddingBottom != bottomPadding) {
+                playerView.setPadding(
+                    playerView.paddingLeft,
+                    playerView.paddingTop,
+                    playerView.paddingRight,
+                    bottomPadding
+                )
+            }
+            insets
+        }
 
         val windowManager = requireActivity().windowManager
         val width: Int
