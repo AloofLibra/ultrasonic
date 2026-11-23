@@ -71,7 +71,7 @@
             a:clipToPadding="false"
             a:layout_marginStart="12dp"
             a:layout_marginEnd="12dp"
-            a:layout_marginBottom="8dp" />
+            a:layout_marginBottom="0dp" />
     </RelativeLayout>
 
     <com.google.android.material.navigation.NavigationView

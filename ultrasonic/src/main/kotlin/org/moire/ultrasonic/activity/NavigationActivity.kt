@@ -115,6 +115,7 @@ class NavigationActivity : ScopeActivity() {
     private var nowPlayingHidden = false
     private var bottomSystemInset = 0
     private val scrollPadding = WeakHashMap<ViewGroup, Pair<Int, Boolean>>()
+    private val toolbarPadding = WeakHashMap<View, Int>()
     private var navigationView: NavigationView? = null
     private var drawerLayout: DrawerLayout? = null
     private var host: NavHostFragment? = null
@@ -167,23 +168,17 @@ class NavigationActivity : ScopeActivity() {
         updateSystemBarAppearance()
         nowPlayingView = findViewById(R.id.now_playing_fragment)
         val content = findViewById<View>(R.id.navigation_content)
-        val hostView = findViewById<View>(R.id.nav_host_fragment)
         ViewCompat.setOnApplyWindowInsetsListener(content) { view, insets ->
             val bars = insets.getInsets(
                 WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
             )
             view.setPadding(bars.left, bars.top, bars.right, 0)
-            val params = hostView.layoutParams as ViewGroup.MarginLayoutParams
-            if (params.bottomMargin != bars.bottom) {
-                params.bottomMargin = bars.bottom
-                hostView.layoutParams = params
-            }
             bottomSystemInset = bars.bottom
             updateNowPlayingPosition()
             WindowInsetsCompat.Builder(insets)
                 .setInsets(
                     WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout(),
-                    Insets.NONE
+                    Insets.of(0, 0, 0, bars.bottom)
                 )
                 .build()
         }
@@ -239,12 +234,15 @@ class NavigationActivity : ScopeActivity() {
             Timber.d("Navigated to $dest")
 
             currentFragmentId = destination.id
+            updateSystemBarAppearance()
+
             // Handle the hiding of the NowPlaying fragment when the Player is active
             if (currentFragmentId == R.id.playerFragment) {
                 hideNowPlaying()
             } else {
                 if (!nowPlayingHidden) showNowPlaying()
             }
+            updateNowPlayingPosition()
         }
 
         // Determine if this is a first run
@@ -698,12 +696,17 @@ class NavigationActivity : ScopeActivity() {
     }
 
     private fun updateSystemBarAppearance() {
-        val lightSystemBars = MaterialColors.isColorLight(
+        val lightStatusBar = MaterialColors.isColorLight(
             themeColor(com.google.android.material.R.attr.colorSurfaceContainer)
         )
+        val navigationBarColor = if (currentFragmentId == R.id.playerFragment) {
+            themeColor(android.R.attr.colorBackground)
+        } else {
+            themeColor(com.google.android.material.R.attr.colorSurfaceContainer)
+        }
         val controller = WindowCompat.getInsetsController(window, window.decorView)
-        controller.isAppearanceLightStatusBars = lightSystemBars
-        controller.isAppearanceLightNavigationBars = lightSystemBars
+        controller.isAppearanceLightStatusBars = lightStatusBar
+        controller.isAppearanceLightNavigationBars = MaterialColors.isColorLight(navigationBarColor)
     }
 
     private fun updateNowPlayingPosition() {
@@ -716,13 +719,37 @@ class NavigationActivity : ScopeActivity() {
         }
         val hasTrackToolbar = !libraryVisible || navigation?.selectedItemId == R.id.library_songs
         val toolbar = if (hasTrackToolbar) findViewById<View>(R.id.menu_album) else null
+        updateToolbarInset(toolbar, libraryVisible)
+        val standaloneToolbar = toolbar != null && !libraryVisible
         nowPlaying.translationY =
-            -(bottomSystemInset + (navigation?.height ?: 0) + (toolbar?.height ?: 0)).toFloat()
+            -(
+                bottomSystemInset +
+                    (navigation?.height ?: 0) + (toolbar?.height ?: 0)
+                ).toFloat()
 
         val spacing = UiUtil.dpToPx(NOW_PLAYING_VERTICAL_SPACING_DP, this)
-        val reserved = if (nowPlaying.isVisible) nowPlaying.height + spacing else 0
+        val reserved = if (nowPlaying.isVisible) {
+            nowPlaying.height + spacing + if (standaloneToolbar) bottomSystemInset else 0
+        } else {
+            0
+        }
         val hostView = findViewById<ViewGroup>(R.id.nav_host_fragment)
-        updateScrollablePadding(hostView, reserved)
+        val scrollSystemInset = if (libraryVisible || standaloneToolbar) 0 else bottomSystemInset
+        updateScrollablePadding(hostView, reserved + scrollSystemInset)
+    }
+
+    private fun updateToolbarInset(toolbar: View?, libraryVisible: Boolean) {
+        if (toolbar == null) return
+        val originalPadding = toolbarPadding.getOrPut(toolbar) { toolbar.paddingBottom }
+        val bottomPadding = originalPadding + if (libraryVisible) 0 else bottomSystemInset
+        if (toolbar.paddingBottom != bottomPadding) {
+            toolbar.setPadding(
+                toolbar.paddingLeft,
+                toolbar.paddingTop,
+                toolbar.paddingRight,
+                bottomPadding
+            )
+        }
     }
 
     private fun updateScrollablePadding(view: ViewGroup, reserved: Int) {

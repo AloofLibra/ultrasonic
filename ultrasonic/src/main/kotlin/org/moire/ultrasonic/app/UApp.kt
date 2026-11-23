@@ -76,7 +76,6 @@ class UApp :
         // its UI, which can happen before the background initialization below completes.
         // Reading it only on the main thread avoids serving a stale "false" on first run.
         isFirstRun = Util.isFirstRun()
-        Settings.initializeHwOffloadDefault(isFirstRun)
 
         // In general we should not access the settings from the main thread to avoid blocking...
         ioScope.launch {

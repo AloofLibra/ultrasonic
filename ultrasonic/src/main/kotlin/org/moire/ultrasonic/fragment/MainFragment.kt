@@ -11,6 +11,8 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.FragmentManager
 import androidx.lifecycle.lifecycleScope
@@ -89,6 +91,22 @@ class MainFragment : ScopeFragment() {
 
         // Listen to changes in the current page (=fragment)
         val navigation = view.findViewById<BottomNavigationView>(R.id.library_navigation)
+        val originalNavigationPaddingBottom = navigation.paddingBottom
+        ViewCompat.setOnApplyWindowInsetsListener(navigation) { navView, insets ->
+            val bottomInset = insets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
+            ).bottom
+            val bottomPadding = originalNavigationPaddingBottom + bottomInset
+            if (navView.paddingBottom != bottomPadding) {
+                navView.setPadding(
+                    navView.paddingLeft,
+                    navView.paddingTop,
+                    navView.paddingRight,
+                    bottomPadding
+                )
+            }
+            insets
+        }
         val navigationItems = listOf(
             R.id.library_artists,
             R.id.library_albums,
