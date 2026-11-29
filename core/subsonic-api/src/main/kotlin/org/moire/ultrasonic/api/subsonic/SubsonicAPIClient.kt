@@ -9,6 +9,7 @@ import java.util.concurrent.TimeUnit.MILLISECONDS
 import javax.net.ssl.SSLContext
 import javax.net.ssl.X509TrustManager
 import okhttp3.Credentials
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.ResponseBody
 import okhttp3.logging.HttpLoggingInterceptor
@@ -38,6 +39,7 @@ class SubsonicAPIClient(
     private val okLogger: HttpLoggingInterceptor.Logger = HttpLoggingInterceptor.Logger.DEFAULT,
     baseOkClient: OkHttpClient = OkHttpClient.Builder().build()
 ) {
+    val allowsSelfSignedCertificate = config.allowSelfSignedCertificate
     private val versionInterceptor = VersionInterceptor(config.minimalProtocolVersion)
 
     private val proxyPasswordInterceptor = ProxyPasswordInterceptor(
@@ -124,7 +126,16 @@ class SubsonicAPIClient(
     val api: SubsonicAPIDefinition get() = wrappedApi
 
     private fun OkHttpClient.Builder.addLogging() {
-        val loggingInterceptor = HttpLoggingInterceptor(okLogger)
+        val loggingInterceptor = HttpLoggingInterceptor { message ->
+            // Subsonic credentials travel in the query; URLs must be sanitized even in debug.
+            val safe = Regex("https?://\\S+", RegexOption.IGNORE_CASE).replace(message) { match ->
+                match.value.toHttpUrlOrNull()?.newBuilder()?.username("")?.password("")
+                    ?.query(null)?.fragment(null)?.build()?.toString() ?: "<URL>"
+            }
+            okLogger.log(safe)
+        }
+        listOf("Authorization", "Proxy-Authorization", "X-Nd-Authorization", "Cookie", "Set-Cookie")
+            .forEach(loggingInterceptor::redactHeader)
         loggingInterceptor.level = HttpLoggingInterceptor.Level.HEADERS
         this.addInterceptor(loggingInterceptor)
     }

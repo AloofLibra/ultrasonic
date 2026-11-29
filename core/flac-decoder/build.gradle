@@ -1,0 +1,35 @@
+apply plugin: 'com.android.library'
+
+android {
+    namespace 'androidx.media3.decoder.flac'
+    compileSdk versions.compileSdk
+    ndkVersion '21.4.7075529'
+    useLibrary 'android.test.runner', false
+    useLibrary 'android.test.base', false
+
+    defaultConfig {
+        minSdk versions.minSdk
+        testInstrumentationRunner 'android.test.InstrumentationTestRunner'
+        ndk {
+            abiFilters 'armeabi-v7a', 'arm64-v8a', 'x86', 'x86_64'
+        }
+    }
+
+    externalNativeBuild {
+        ndkBuild {
+            path file('src/main/jni/Android.mk')
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation 'androidx.annotation:annotation:1.6.0'
+    implementation libs.media3decoder
+    implementation libs.media3exoplayer
+    compileOnly 'org.checkerframework:checker-qual:3.13.0'
+}

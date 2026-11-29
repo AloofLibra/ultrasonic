@@ -29,6 +29,19 @@ object Storage {
 
     var rootNotFoundError: Boolean = false
 
+    fun isMediaRootWritable(): Boolean = try {
+        when (val root = mediaRoot.value) {
+            is JavaFile -> FileUtil.ensureDirectoryExistsAndIsReadWritable(root.file).let {
+                it.first && it.second
+            }
+            is StorageFile -> DocumentFile.fromTreeUri(UApp.applicationContext(), root.uri)
+                ?.let { it.exists() && it.canRead() && it.canWrite() } == true
+            else -> false
+        }
+    } catch (_: SecurityException) {
+        false
+    }
+
     fun reset() {
         StorageFile.storageFilePathDictionary.clear()
         StorageFile.notExistingPathDictionary.clear()

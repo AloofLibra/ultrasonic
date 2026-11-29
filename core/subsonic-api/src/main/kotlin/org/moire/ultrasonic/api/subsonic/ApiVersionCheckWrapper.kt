@@ -228,7 +228,7 @@ internal class ApiVersionCheckWrapper(
         checkParamVersion(estimateContentLength, V1_8_0)
         checkParamVersion(converted, V1_14_0)
         return api.stream(
-            id, maxBitRate, format, timeOffset, videoSize, estimateContentLength, converted
+            id, maxBitRate, format, timeOffset, videoSize, estimateContentLength, converted, offset
         )
     }
 

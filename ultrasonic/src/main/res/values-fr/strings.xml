@@ -8,7 +8,6 @@
     <string name="background_task.ssl_cert_error">Erreur de certificat HTTPS : %1$s.</string>
     <string name="background_task.ssl_error">Erreur de connexion SSL. Veuillez vérifier le certificat du serveur.</string>
     <string name="button_bar.bookmarks">Signets</string>
-    <string name="button_bar.browse">Bibliothèque musicale</string>
     <string name="button_bar.chat">Salon de discussion</string>
     <string name="button_bar.now_playing">Lecture en cours</string>
     <string name="buttons.play">Lecture</string>
@@ -25,7 +24,7 @@
     <string name="chat.send_a_message">Envoyer un message</string>
     <string name="chat.send_button">Envoyer</string>
     <string name="common.album">Album</string>
-    <string name="common.appname">Ultrasonic</string>
+    <string name="common.appname">MyWave Player</string>
     <string name="common.artist">Artiste</string>
     <string name="common.cancel">Annuler</string>
     <string name="common.comment">Commenter</string>
@@ -116,15 +115,11 @@
     <string name="main.songs_starred">Favoris</string>
     <string name="main.songs_title">Titres</string>
     <string name="main.videos">Vidéos</string>
-    <string name="main.welcome_text_demo">Pour utiliser Ultrasonic avec votre propre musique vous allez avoir besoin de <b>votre propre serveur</b>. \n\n➤ Si vous souhaitez essayer l’application d’abord, il est possible d’ajouter un serveur de démo dès maintenant. \n\n➤ Autrement, vous pouvez configurer votre serveur dans les <b>paramètres</b>.</string>
-    <string name="main.welcome_title">Bienvenue sur Ultrasonic !</string>
-    <string name="main.welcome_cancel">Aller aux paramètres</string>
     <string name="menu.about">À propos</string>
     <string name="menu.common">Général</string>
     <string name="menu.deleted_playlist">Liste de lecture supprimée %s</string>
     <string name="menu.deleted_playlist_error">Échec de la suppression de la liste de lecture %s</string>
     <string name="menu.downloads">Téléchargements</string>
-    <string name="menu.exit">Quitter</string>
     <string name="menu.settings">Paramètres</string>
     <string name="menu.refresh">Rafraichir</string>
     <string name="music_library.label">Bibliothèque musicale</string>
@@ -142,7 +137,6 @@
     <string name="select_album.empty">Aucun titre trouvé</string>
     <string name="select_album.n_selected">%d pistes sélectionnées.</string>
     <string name="select_album.no_network">Avertissement : Aucun réseau disponible.\n Si vous êtes en train d\'utiliser une connexion mobile, il se peut que vous deviez autoriser dans les préférences les téléchargements depuis une connexion limitée.</string>
-    <string name="select_album.no_sdcard">Erreur : Aucune carte SD disponible.</string>
     <string name="select_album.play_all">Tout jouer</string>
     <string name="select_artist.all_folders">Tous les dossiers</string>
     <string name="select_artist.folder">Sélectionner le dossier</string>
@@ -247,11 +241,8 @@
     <string name="settings.playback.resume_play_on_headphones_plug.summary">L\'application reprendra la lecture lors de l\'insertion du casque dans l\'appareil.</string>
     <string name="settings.preload">Titres à pré-charger</string>
     <string name="settings.preload_1">1 morceau</string>
-    <string name="settings.preload_10">10 morceaux</string>
     <string name="settings.preload_2">2 morceaux</string>
     <string name="settings.preload_3">3 morceaux</string>
-    <string name="settings.preload_5">5 morceaux</string>
-    <string name="settings.preload_unlimited">Illimité</string>
     <string name="settings.scrobble_summary">Pensez à configurer votre nom d’utilisateur et votre mot de passe dans le(s) service(s) Scrobble sur le serveur.</string>
     <string name="settings.scrobble_title">Scrobbler mes lectures</string>
     <string name="settings.search_1">1</string>
@@ -388,12 +379,8 @@
     <string name="settings.five_star_rating_title">Utiliser les étoiles pour noter les morceaux</string>
     <string name="main.albums_by_year">Chronologique</string>
     <string name="grid_view">Couverture</string>
-    <string name="settings.preload_1000">1000 morceaux</string>
-    <string name="settings.preload_100">100 morceaux</string>
-    <string name="settings.preload_500">500 morceaux</string>
     <string name="albumArt">Pochette d\'album</string>
     <string name="settings.show_confirmation_dialog_summary">Affiche une boîte de dialogue de confirmation avant de supprimer ou de déprogrammer des chansons</string>
-    <string name="settings.preload_50">50 morceaux</string>
     <string name="chat.user_avatar">Image d\'avatar</string>
     <string name="settings.theme_day_night">Jour et nuit</string>
     <plurals name="n_songs_added_to_end">

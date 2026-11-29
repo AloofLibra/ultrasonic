@@ -1,0 +1,5 @@
+<resources>
+    <dimen name="mywave_playlist_action_height">52dp</dimen>
+    <dimen name="mywave_playlist_action_corner">18dp</dimen>
+    <color name="mywave_playlist_action_surface">#282333</color>
+</resources>

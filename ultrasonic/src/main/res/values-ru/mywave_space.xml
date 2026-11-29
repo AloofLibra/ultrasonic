@@ -1,0 +1,11 @@
+<resources>
+    <string name="mywave_space">Ваше пространство</string>
+    <string name="mywave_space_server">Сервер и аккаунт</string>
+    <string name="mywave_space_settings">Настройки</string>
+    <string name="mywave_exit_car">Выйти из режима магнитолы</string>
+    <string name="mywave_space_more">Другие возможности</string>
+    <string name="mywave_space_close">Закрыть</string>
+    <string name="mywave_downloaded">Скачанное</string>
+    <string name="mywave_unlike">Убрать из любимого</string>
+    <string name="mywave_dislike_wave_only">Не нравится — доступно во время Моей волны</string>
+</resources>

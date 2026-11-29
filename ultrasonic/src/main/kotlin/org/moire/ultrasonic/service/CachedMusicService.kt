@@ -46,7 +46,49 @@ class CachedMusicService(private val musicService: MusicService) : MusicService,
     private val cachedAlbum: LRUCache<String, TimeLimitedCache<MusicDirectory?>>
     private val cachedUserInfo: LRUCache<String, TimeLimitedCache<UserInfo?>>
     private val cachedLicenseValid = TimeLimitedCache<Boolean>(120, TimeUnit.SECONDS)
-    private val cachedPlaylists = TimeLimitedCache<List<Playlist>?>(3600, TimeUnit.SECONDS)
+    private val playlistStore: PlaylistStore by inject()
+    private val playlistScope = PlaylistStore.scope(activeServerProvider.getActiveServer())
+    private val syncingPlaylists = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    @Synchronized
+    private fun syncPlaylists(): List<Playlist> {
+        val playlists = musicService.getPlaylists(true)
+        playlistStore.update(playlistScope) { old ->
+            old.copy(playlists = playlists, tracks = old.tracks.filterKeys { id ->
+                playlists.any { it.id == id }
+            })
+        }
+        for (playlist in playlists) {
+            try {
+                syncPlaylist(playlist.id, playlist.name)
+            } catch (error: Exception) {
+                timber.log.Timber.w(error, "Could not synchronize playlist")
+            }
+        }
+        return playlists
+    }
+
+    @Synchronized
+    private fun syncPlaylist(id: String, name: String): MusicDirectory {
+        val directory = musicService.getPlaylist(id, name)
+        playlistStore.update(playlistScope) { old ->
+            old.copy(tracks = old.tracks + (id to directory.getTracks()))
+        }
+        return directory
+    }
+
+    private fun refreshPlaylistsInBackground() {
+        if (!syncingPlaylists.compareAndSet(false, true)) return
+        playlistSync.execute {
+            try {
+                syncPlaylists()
+            } catch (error: Exception) {
+                timber.log.Timber.w(error, "Could not synchronize playlists")
+            } finally {
+                syncingPlaylists.set(false)
+            }
+        }
+    }
     private val cachedPodcastsChannels =
         TimeLimitedCache<List<PodcastsChannel>?>(3600, TimeUnit.SECONDS)
     private val cachedGenres = TimeLimitedCache<List<Genre>>(10 * 3600, TimeUnit.SECONDS)
@@ -213,7 +255,12 @@ class CachedMusicService(private val musicService: MusicService) : MusicService,
 
     @Throws(Exception::class)
     override fun getPlaylist(id: String, name: String): MusicDirectory {
-        return musicService.getPlaylist(id, name)
+        val tracks = playlistStore.load(playlistScope)?.tracks?.get(id)
+        if (tracks != null) {
+            refreshPlaylistsInBackground()
+            return MusicDirectory().apply { this.name = name; addAll(tracks) }
+        }
+        return syncPlaylist(id, name)
     }
 
     @Throws(Exception::class)
@@ -234,29 +281,47 @@ class CachedMusicService(private val musicService: MusicService) : MusicService,
 
     @Throws(Exception::class)
     override fun getPlaylists(refresh: Boolean): List<Playlist> {
-        checkSettingsChanged()
-        var result = if (refresh) null else cachedPlaylists.get()
-        if (result == null) {
-            result = musicService.getPlaylists(refresh)
-            cachedPlaylists.set(result)
+        val local = playlistStore.load(playlistScope)
+        if (!refresh && local != null) {
+            refreshPlaylistsInBackground()
+            return local.playlists
         }
-        return result
+        return try {
+            syncPlaylists()
+        } catch (error: Exception) {
+            local?.playlists ?: throw error
+        }
     }
 
     @Throws(Exception::class)
+    @Synchronized
     override fun createPlaylist(id: String?, name: String?, tracks: List<Track>) {
-        cachedPlaylists.clear()
         musicService.createPlaylist(id, name, tracks)
+        if (id != null) playlistStore.update(playlistScope) { old ->
+            old.copy(tracks = old.tracks + (id to tracks.toList()))
+        }
+        refreshPlaylistsInBackground()
     }
 
     @Throws(Exception::class)
+    @Synchronized
     override fun deletePlaylist(id: String) {
         musicService.deletePlaylist(id)
+        playlistStore.update(playlistScope) { old ->
+            old.copy(playlists = old.playlists.filterNot { it.id == id }, tracks = old.tracks - id)
+        }
     }
 
     @Throws(Exception::class)
+    @Synchronized
     override fun updatePlaylist(id: String, name: String?, comment: String?, pub: Boolean) {
         musicService.updatePlaylist(id, name, comment, pub)
+        playlistStore.update(playlistScope) { old ->
+            old.copy(playlists = old.playlists.map {
+                if (it.id == id) it.copy(name = name ?: it.name,
+                    comment = comment ?: it.comment, public = pub) else it
+            })
+        }
     }
 
     @Throws(Exception::class)
@@ -361,7 +426,6 @@ class CachedMusicService(private val musicService: MusicService) : MusicService,
             // Clear in memory caches
             cachedMusicDirectories.clear()
             cachedLicenseValid.clear()
-            cachedPlaylists.clear()
             cachedGenres.clear()
             cachedAlbum.clear()
             cachedUserInfo.clear()
@@ -495,6 +559,7 @@ class CachedMusicService(private val musicService: MusicService) : MusicService,
     }
 
     companion object {
+        private val playlistSync = java.util.concurrent.Executors.newSingleThreadExecutor()
         private const val MUSIC_DIR_CACHE_SIZE = 100
         const val CACHE_KEY_VIDEOS = "VIDEOS"
     }

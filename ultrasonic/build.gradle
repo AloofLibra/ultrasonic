@@ -11,9 +11,9 @@ android {
     compileSdkVersion versions.compileSdk
 
     defaultConfig {
-        applicationId "org.moire.ultrasonic"
-        versionCode 130
-        versionName "4.8.0"
+        applicationId "org.mywave.player"
+        versionCode 144
+        versionName "0.1.14-alpha"
 
         minSdkVersion versions.minSdk
         targetSdkVersion versions.targetSdk
@@ -22,8 +22,20 @@ android {
 
     bundle.language.enableSplit = false
 
+    signingConfigs {
+        if (System.getenv('MYWAVE_KEYSTORE')) {
+            mywave {
+                storeFile file(System.getenv('MYWAVE_KEYSTORE'))
+                storePassword System.getenv('MYWAVE_STORE_PASSWORD')
+                keyAlias System.getenv('MYWAVE_KEY_ALIAS')
+                keyPassword System.getenv('MYWAVE_KEY_PASSWORD')
+            }
+        }
+    }
+
     buildTypes {
         release {
+            if (System.getenv('MYWAVE_KEYSTORE')) signingConfig signingConfigs.mywave
             minifyEnabled true
             proguardFiles getDefaultProguardFile('proguard-android.txt'),
                     'minify/proguard-main.pro',
@@ -39,6 +51,10 @@ android {
             testCoverageEnabled true
             applicationIdSuffix '.debug'
         }
+    }
+
+    testOptions {
+        unitTests.includeAndroidResources = true
     }
 
     sourceSets {
@@ -96,6 +112,7 @@ tasks.withType(Test).configureEach {
 dependencies {
     implementation project(':core:domain')
     implementation project(':core:subsonic-api')
+    implementation project(':core:flac-decoder')
 
     api(libs.picasso) {
         exclude group: "com.android.support"

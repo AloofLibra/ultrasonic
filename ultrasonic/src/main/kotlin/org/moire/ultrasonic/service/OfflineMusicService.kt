@@ -54,6 +54,7 @@ import timber.log.Timber
 @Suppress("TooManyFunctions")
 class OfflineMusicService : MusicService, KoinComponent {
     private val activeServerProvider: ActiveServerProvider by inject()
+    private val playlistStore: PlaylistStore by inject()
 
     private var metaDatabase: MetaDatabase = activeServerProvider.getActiveMetaDatabase()
 
@@ -208,11 +209,14 @@ class OfflineMusicService : MusicService, KoinComponent {
                 playlist.name = playlist.name.substring(playlist.id.length + 2)
             }
         }
-        return playlists
+        return playlistStore.offlinePlaylists() + playlists
     }
 
     @Throws(Exception::class)
     override fun getPlaylist(id: String, name: String): MusicDirectory {
+        playlistStore.offlineTracks(id)?.let { tracks ->
+            return MusicDirectory().apply { this.name = name; addAll(tracks) }
+        }
         var playlistName = name
         var reader: Reader? = null
         var buffer: BufferedReader? = null

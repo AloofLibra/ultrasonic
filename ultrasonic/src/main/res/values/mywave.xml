@@ -1,0 +1,92 @@
+<resources>
+    <color name="mywave_background">#101018</color>
+    <color name="mywave_surface">#1A1925</color>
+    <color name="mywave_accent">#B6A0FF</color>
+    <color name="mywave_cyan">#87E0D4</color>
+    <color name="mywave_text">#F6F3FF</color>
+    <color name="mywave_muted">#A4A0B5</color>
+    <string name="mywave_home">Home</string>
+    <string name="mywave_library">Collection</string>
+    <string name="mywave_wave">My Wave</string>
+    <string name="mywave_start">Start My Wave</string>
+    <string name="mywave_pause_wave">Pause My Wave</string>
+    <string name="mywave_resume_wave">Resume My Wave</string>
+    <string name="mywave_wave_playing">Your personal mix is playing</string>
+    <string name="mywave_wave_paused">Paused · Continue your mix</string>
+    <string name="mywave_wave_buffering">Waiting for playback…</string>
+    <string name="mywave_continue">Continue listening</string>
+    <string name="mywave_favorites">Liked songs</string>
+    <string name="mywave_upload">Upload music</string>
+    <string name="mywave_connect">Connect to your server</string>
+    <string name="mywave_car">Car mode</string>
+    <string name="mywave_car_summary">Landscape layout with large controls. Playback continues when changing modes.</string>
+    <string name="mywave_queue">Queue</string>
+    <string name="mywave_like">Like</string>
+    <string name="mywave_dislike">Dislike</string>
+    <string name="mywave_source">Library</string>
+    <string name="mywave_loading">Finding your next songs…</string>
+    <string name="mywave_ready">An endless mix of individual songs</string>
+    <string name="mywave_welcome">Welcome to MyWave Player</string>
+    <string name="mywave_welcome_message">Connect your Octo or Subsonic server to listen to your collection. My Wave and uploads are available when your server supports them.</string>
+    <style name="MyWaveTheme" parent="Theme.Material3.Dark">
+        <item name="colorPrimary">@color/mywave_accent</item>
+        <item name="colorPrimaryDark">@color/mywave_background</item>
+        <item name="colorSecondary">@color/mywave_cyan</item>
+        <item name="colorOnPrimary">@color/mywave_background</item>
+        <item name="colorSurface">@color/mywave_background</item>
+        <item name="colorSurfaceVariant">@color/mywave_surface</item>
+        <item name="colorSecondaryContainer">@color/mywave_surface</item>
+        <item name="colorOnSurface">@color/mywave_text</item>
+        <item name="colorOnSurfaceVariant">@color/mywave_muted</item>
+        <item name="colorOnSecondaryContainer">@color/mywave_text</item>
+        <item name="android:colorBackground">@color/mywave_background</item>
+        <item name="android:navigationBarColor">@color/mywave_background</item>
+        <item name="android:statusBarColor">@color/mywave_background</item>
+        <item name="colorControlNormal">@color/mywave_text</item>
+        <item name="colorControlHighlight">@color/mywave_accent</item>
+    </style>
+    <style name="MyWaveNav" parent="Widget.Material3.Button.TextButton">
+        <item name="backgroundTint">@color/mywave_nav_background</item>
+        <item name="android:textColor">@color/mywave_nav_foreground</item>
+        <item name="iconTint">@color/mywave_nav_foreground</item>
+        <item name="cornerRadius">20dp</item>
+        <item name="android:textSize">11sp</item>
+        <item name="android:minWidth">0dp</item>
+        <item name="android:paddingLeft">4dp</item>
+        <item name="android:paddingRight">4dp</item>
+        <item name="iconSize">24dp</item>
+        <item name="iconPadding">4dp</item>
+    </style>
+    <style name="MyWaveQuickLink" parent="Widget.Material3.Button.TonalButton">
+        <item name="android:textSize">16sp</item>
+        <item name="android:gravity">start|center_vertical</item>
+        <item name="android:minHeight">56dp</item>
+        <item name="cornerRadius">20dp</item>
+        <item name="backgroundTint">@color/mywave_surface</item>
+        <item name="android:textColor">@color/mywave_text</item>
+        <item name="iconTint">@color/mywave_cyan</item>
+    </style>
+    <style name="MyWaveMiniArt">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">12dp</item>
+    </style>
+    <string name="mywave_playback_error">Cannot play this track (%1$s). Try the next track.</string>
+    <style name="MyWaveProfileButton" parent="Widget.Material3.Button.IconButton">
+        <item name="android:minWidth">0dp</item>
+        <item name="android:minHeight">0dp</item>
+        <item name="android:padding">0dp</item>
+        <item name="android:insetLeft">0dp</item>
+        <item name="android:insetRight">0dp</item>
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetBottom">0dp</item>
+        <item name="icon">@drawable/mywave_home_profile</item>
+        <item name="iconSize">23dp</item>
+        <item name="iconPadding">0dp</item>
+        <item name="iconGravity">textStart</item>
+        <item name="iconTint">@color/mywave_accent</item>
+        <item name="backgroundTint">#282333</item>
+        <item name="strokeColor">#24FFFFFF</item>
+        <item name="strokeWidth">1dp</item>
+        <item name="cornerRadius">24dp</item>
+    </style>
+</resources>

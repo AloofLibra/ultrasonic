@@ -1,0 +1,16 @@
+<LinearLayout xmlns:a="http://schemas.android.com/apk/res/android"
+    a:id="@+id/mywave_player_details" a:layout_width="match_parent" a:layout_height="wrap_content"
+    a:visibility="gone"  a:orientation="vertical">
+    <TextView a:id="@+id/current_playing_album" a:layout_width="match_parent" a:layout_height="wrap_content" a:textSize="13sp" />
+    <TextView a:id="@+id/current_playing_genre" a:layout_width="match_parent" a:layout_height="wrap_content" a:textSize="12sp" />
+    <TextView a:id="@+id/current_playing_bitrate_format" a:layout_width="match_parent" a:layout_height="wrap_content" a:textSize="12sp" />
+    <LinearLayout a:layout_width="match_parent" a:layout_height="wrap_content" a:orientation="horizontal">
+        <TextView a:id="@+id/current_playing_track" a:layout_width="0dp" a:layout_weight="1" a:layout_height="wrap_content" a:textSize="12sp" />
+        <TextView a:id="@+id/current_total_duration" a:layout_width="wrap_content" a:layout_height="wrap_content" a:textSize="12sp" />
+    </LinearLayout>
+    <LinearLayout a:id="@+id/song_rating" a:layout_width="match_parent" a:layout_height="48dp" a:orientation="horizontal"><ImageView a:id="@+id/song_five_star_1" a:layout_width="0dp" a:layout_height="48dp" a:layout_weight="1" a:padding="10dp" a:scaleType="fitCenter" a:src="@drawable/star_hollow_outline" a:contentDescription="@string/mywave_player_rate_1" />
+<ImageView a:id="@+id/song_five_star_2" a:layout_width="0dp" a:layout_height="48dp" a:layout_weight="1" a:padding="10dp" a:scaleType="fitCenter" a:src="@drawable/star_hollow_outline" a:contentDescription="@string/mywave_player_rate_2" />
+<ImageView a:id="@+id/song_five_star_3" a:layout_width="0dp" a:layout_height="48dp" a:layout_weight="1" a:padding="10dp" a:scaleType="fitCenter" a:src="@drawable/star_hollow_outline" a:contentDescription="@string/mywave_player_rate_3" />
+<ImageView a:id="@+id/song_five_star_4" a:layout_width="0dp" a:layout_height="48dp" a:layout_weight="1" a:padding="10dp" a:scaleType="fitCenter" a:src="@drawable/star_hollow_outline" a:contentDescription="@string/mywave_player_rate_4" />
+<ImageView a:id="@+id/song_five_star_5" a:layout_width="0dp" a:layout_height="48dp" a:layout_weight="1" a:padding="10dp" a:scaleType="fitCenter" a:src="@drawable/star_hollow_outline" a:contentDescription="@string/mywave_player_rate_5" /></LinearLayout>
+</LinearLayout>

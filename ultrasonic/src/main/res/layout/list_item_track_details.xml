@@ -4,9 +4,11 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     a:layout_width="0dp"
-    a:layout_height="?android:attr/listPreferredItemHeight"
+    a:layout_height="72dp"
     a:layout_gravity="center_vertical"
     a:layout_marginStart="4dp"
+    a:paddingTop="10dp"
+    a:paddingBottom="10dp"
     a:layout_weight="1"
     a:orientation="vertical"
     tools:layout_height="?android:attr/listPreferredItemHeight"
@@ -25,6 +27,8 @@
             a:layout_gravity="left|center_vertical"
             a:paddingEnd="6dip"
             a:textAppearance="?android:attr/textAppearanceMedium"
+            a:textColor="@color/mywave_text"
+            a:textSize="15sp"
             a:visibility="gone"
             tools:text="0/1" />
 
@@ -39,6 +43,8 @@
             a:paddingEnd="4dip"
             a:singleLine="true"
             a:textAppearance="?android:attr/textAppearanceMedium"
+            a:textColor="@color/mywave_text"
+            a:textSize="15sp"
             tools:text="Title"
             tools:ignore="NestedWeights" />
 
@@ -60,7 +66,7 @@
             a:layout_marginEnd="10dip"
             a:indeterminate="true"
             a:visibility="gone"
-            app:indicatorColor="?attr/colorOnSurface"
+            app:indicatorColor="@color/mywave_cyan"
             app:indicatorSize="20dp"
             app:trackColor="?attr/colorSurfaceVariant"
             tools:visibility="visible" />
@@ -79,11 +85,13 @@
             a:layout_height="wrap_content"
             a:layout_gravity="top|left"
             a:layout_weight="1"
-            a:ellipsize="middle"
+            a:ellipsize="end"
             a:paddingStart="1dip"
             a:paddingEnd="4dip"
             a:singleLine="true"
             a:textAppearance="?android:attr/textAppearanceSmall"
+            a:textColor="@color/mywave_muted"
+            a:textSize="12sp"
             tools:text="Artist"
             tools:ignore="NestedWeights" />
 
@@ -96,6 +104,8 @@
             a:paddingEnd="9dip"
             a:singleLine="true"
             a:textAppearance="?android:attr/textAppearanceSmall"
+            a:textColor="@color/mywave_muted"
+            a:textSize="12sp"
             tools:text="00:00" />
     </LinearLayout>
 

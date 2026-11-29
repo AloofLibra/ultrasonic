@@ -7,6 +7,7 @@
 
 package org.moire.ultrasonic.fragment
 
+import android.content.Context
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.MenuItem
@@ -30,6 +31,7 @@ import org.moire.ultrasonic.data.ActiveServerProvider
 import org.moire.ultrasonic.domain.Identifiable
 import org.moire.ultrasonic.model.GenericListModel
 import org.moire.ultrasonic.model.ServerSettingsModel
+import org.moire.ultrasonic.mywave.UploadService
 import org.moire.ultrasonic.subsonic.ImageLoaderProvider
 import org.moire.ultrasonic.util.RefreshableFragment
 import org.moire.ultrasonic.util.Util
@@ -47,6 +49,7 @@ abstract class MultiListFragment<T : Identifiable> : ScopeFragment(), Refreshabl
     internal lateinit var viewManager: LinearLayoutManager
     internal lateinit var emptyView: ConstraintLayout
     internal lateinit var emptyTextView: TextView
+    private val handledUploadRevisions = mutableMapOf<Int, Long>()
 
     /**
      * The Adapter for the RecyclerView
@@ -155,6 +158,20 @@ abstract class MultiListFragment<T : Identifiable> : ScopeFragment(), Refreshabl
         savedInstanceState: Bundle?
     ): View? {
         return inflater.inflate(mainLayout, container, false)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        val serverId = ActiveServerProvider.getActiveServerId()
+        val prefs = requireContext().getSharedPreferences(UploadService.PREFS, Context.MODE_PRIVATE)
+        refreshAfterUpload(serverId, UploadService.completionRevision(prefs, serverId))
+    }
+
+    internal fun refreshAfterUpload(serverId: Int, revision: Long) {
+        val swipe = swipeRefresh ?: return
+        if (revision == 0L || handledUploadRevisions[serverId] == revision) return
+        handledUploadRevisions[serverId] = revision
+        listModel.backgroundLoadFromServer(true, swipe)
     }
 
     abstract fun onContextMenuItemSelected(menuItem: MenuItem, item: T): Boolean

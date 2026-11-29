@@ -52,6 +52,7 @@ class FilterButtonBar : ConstraintLayout {
      * @param caps
      */
     fun configureWithCapabilities(caps: ViewCapabilities) {
+        isVisible = caps.supportsGrid || caps.supportedSortOrders.isNotEmpty()
         viewTypeToggle!!.isVisible = caps.supportsGrid
         sortOrderMenu!!.isVisible = caps.supportedSortOrders.isNotEmpty()
 

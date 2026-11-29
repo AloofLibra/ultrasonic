@@ -8,7 +8,6 @@
     <string name="background_task.ssl_cert_error">HTTPS 证书错误：%1$s.</string>
     <string name="background_task.ssl_error">SSL 连接异常。请检查服务器证书。</string>
     <string name="button_bar.bookmarks">书签</string>
-    <string name="button_bar.browse">媒体库</string>
     <string name="button_bar.chat">聊天</string>
     <string name="button_bar.now_playing">正在播放</string>
     <string name="buttons.play">播放</string>
@@ -25,7 +24,7 @@
     <string name="chat.send_a_message">发送消息</string>
     <string name="chat.send_button">发送</string>
     <string name="common.album">专辑</string>
-    <string name="common.appname">Ultrasonic</string>
+    <string name="common.appname">MyWave Player</string>
     <string name="common.artist">艺术家</string>
     <string name="common.cancel">取消</string>
     <string name="common.comment">评论</string>
@@ -103,19 +102,11 @@
     <string name="main.songs_starred">收藏夹</string>
     <string name="main.songs_title">歌曲</string>
     <string name="main.videos">视频</string>
-    <string name="main.welcome_text_demo">使用 Ultrasonic 来播放您的音乐，需要您自己的 <b>服务器</b>。
-\n
-\n➤ 如果您想试试此应用， 可以添加试用服务器。
-\n
-\n➤ 可在 <b>设置</b> 中编辑服务器配置信息。</string>
-    <string name="main.welcome_title">欢迎！</string>
-    <string name="main.welcome_cancel">点击前往设置</string>
     <string name="menu.about">关于</string>
     <string name="menu.common">公共</string>
     <string name="menu.deleted_playlist">已删除播放列表 %s</string>
     <string name="menu.deleted_playlist_error">播放列表删除失败 %s</string>
     <string name="menu.downloads">下载</string>
-    <string name="menu.exit">退出</string>
     <string name="menu.settings">设置</string>
     <string name="menu.refresh">刷新</string>
     <string name="music_library.label">媒体库</string>
@@ -134,7 +125,6 @@
     <string name="select_album.n_selected">已选择 %d 首曲目</string>
     <string name="select_album.no_network">警告：当前没有可用的网络。
 \n 如果您要使用移动数据，您需要在设置中允许使用流量进行下载。</string>
-    <string name="select_album.no_sdcard">错误：没有SD卡。</string>
     <string name="select_album.play_all">播放全部</string>
     <string name="select_artist.all_folders">所有文件夹</string>
     <string name="select_artist.folder">选择文件夹</string>
@@ -238,11 +228,8 @@
     <string name="settings.playback.resume_play_on_headphones_plug.summary">应用将在有线耳机插入设备时恢复已暂停的播放。</string>
     <string name="settings.preload">预加载歌曲数量</string>
     <string name="settings.preload_1">1 首歌</string>
-    <string name="settings.preload_10">10 首歌</string>
     <string name="settings.preload_2">2 首歌</string>
     <string name="settings.preload_3">3 首歌</string>
-    <string name="settings.preload_5">5 首歌</string>
-    <string name="settings.preload_unlimited">不限制</string>
     <string name="settings.scrobble_summary">请记得在服务器上的 Scrobble 服务中设置您的用户名和密码</string>
     <string name="settings.scrobble_title">Scrobble 我的播放列表</string>
     <string name="settings.search_1">1</string>
@@ -398,7 +385,6 @@
     <string name="api.subsonic.upgrade_server">版本不兼容，请升级 Subsonic 服务器。</string>
     <!-- Subsonic features  -->
     <string name="settings.five_star_rating_title">为歌曲使用五星评分</string>
-    <string name="settings.preload_500">500 首歌</string>
     <string name="settings.use_id3_offline_summary">如果您启用此设置，它将只显示您使用 Ultrasonic 4.0 或更高版本下载的音乐。较早的下载没有下载必要的元数据。您可以在固定和保存模式之间切换，以触发缺失元数据的下载。</string>
     <string name="foreground_exception_text">如果媒体通知仍然存在，请按媒体通知中的播放按钮；否则请打开应用程序开始播放，并重新连接会话到控制器</string>
     <string name="foreground_exception_title">无法恢复播放</string>
@@ -413,9 +399,6 @@
     <string name="settings.override_language">覆盖当前语言</string>
     <string name="settings.override_language_summary">更改 App 语言后需要重启</string>
     <string name="settings.parallel_downloads">并行下载歌曲的数量</string>
-    <string name="settings.preload_50">50 首歌</string>
-    <string name="settings.preload_100">100 首歌</string>
-    <string name="settings.preload_1000">1000 首歌</string>
     <string name="settings.summary.force_plain_text_password">这会强制应用程序始终以未加密的方式发送密码。如果此 Subsonic 服务器不支持新的用户身份验证 API，则该选项非常有用。</string>
     <string name="settings.show_now_playing_details_summary">在正在播放中展示更多歌曲细节（流派，年份，比特率）</string>
     <string name="settings.show_now_playing_details">在正在播放中展示更多歌曲细节</string>

@@ -7,7 +7,6 @@
     <string name="background_task.ssl_cert_error">Errore certificato HTTPS. %1$s.</string>
     <string name="background_task.ssl_error">Anomalia connessione SSL. Si prega di controllare il certificato del server.</string>
     <string name="button_bar.bookmarks">Segnalibri</string>
-    <string name="button_bar.browse">Libreria multimediale</string>
     <string name="button_bar.chat">Chat</string>
     <string name="button_bar.now_playing">In riproduzione</string>
     <string name="buttons.shuffle">Casuale</string>
@@ -83,12 +82,10 @@
     <string name="main.songs_starred">Preferiti</string>
     <string name="main.songs_title">Canzoni</string>
     <string name="main.videos">Video</string>
-    <string name="main.welcome_title">Benvenuto!</string>
     <string name="menu.about">Informazioni</string>
     <string name="menu.common">Comune</string>
     <string name="menu.deleted_playlist">Playlist %s eliminata</string>
     <string name="menu.deleted_playlist_error">Impossibile eliminare la playlist %s</string>
-    <string name="menu.exit">Esci</string>
     <string name="menu.settings">Impostazioni</string>
     <string name="music_library.label">Libreria</string>
     <string name="music_library.label_offline">Media Offline</string>
@@ -103,7 +100,6 @@
     <string name="search.songs">Canzoni</string>
     <string name="search.title">Cerca</string>
     <string name="select_album.empty">Nessun media trovato</string>
-    <string name="select_album.no_sdcard">Errore: Nessuna memoria SD disponibile.</string>
     <string name="select_album.play_all">Riproduci tutto</string>
     <string name="select_artist.all_folders">Tutte le cartelle</string>
     <string name="select_artist.folder">Seleziona cartella</string>
@@ -199,11 +195,8 @@
     <string name="settings.playback.resume_play_on_headphones_plug.title">Riprendi all\'inserimento delle cuffie</string>
     <string name="settings.preload">Canzoni Da Precaricare</string>
     <string name="settings.preload_1">1 canzone</string>
-    <string name="settings.preload_10">10 canzoni</string>
     <string name="settings.preload_2">2 canzoni</string>
     <string name="settings.preload_3">3 canzoni</string>
-    <string name="settings.preload_5">5 canzoni</string>
-    <string name="settings.preload_unlimited">Illimitato</string>
     <string name="settings.search_1">1</string>
     <string name="settings.search_10">10</string>
     <string name="settings.search_100">100</string>

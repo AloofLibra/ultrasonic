@@ -24,6 +24,12 @@ class ApiVersionCheckWrapperTest {
     }
 
     @Test
+    fun `Stream resume preserves byte offset`() {
+        wrapper.stream("song", offset = 1234L)
+        verify(apiMock).stream("song", offset = 1234L)
+    }
+
+    @Test
     fun `Should throw ApiNotSupportedException when current api level is too low for call`() {
         val throwCall = { wrapper.getBookmarks() }
 

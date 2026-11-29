@@ -1,0 +1,10 @@
+<resources>
+    <color name="mywave_player_bg">#101018</color>
+    <color name="mywave_player_muted">#a4a0b5</color>
+    <color name="mywave_player_purple">#b6a0ff</color>
+    <color name="mywave_player_mint">#87e0d4</color>
+    <color name="mywave_player_text">#f6f3ff</color>
+    <style name="MyWavePlayerArt"><item name="cornerFamily">rounded</item><item name="cornerSize">24dp</item></style>
+<string name="mywave_player_add">Playlist</string>
+<dimen name="mywave_player_playlist_list_height">288dp</dimen>
+<string name="mywave_player_now">Now playing</string><string name="mywave_player_collapse">Collapse player</string><string name="mywave_player_more">More track actions</string><string name="mywave_player_seek">Playback position</string><string name="mywave_player_details">Track details</string><item name="mywave_player_shuffle" type="id"/><item name="mywave_player_repeat" type="id"/><item name="mywave_player_details_action" type="id"/><string name="mywave_player_rate_1">Rate 1 out of 5</string><string name="mywave_player_rate_2">Rate 2 out of 5</string><string name="mywave_player_rate_3">Rate 3 out of 5</string><string name="mywave_player_rate_4">Rate 4 out of 5</string><string name="mywave_player_rate_5">Rate 5 out of 5</string></resources>

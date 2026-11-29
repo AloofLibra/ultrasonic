@@ -2,15 +2,18 @@
 <!-- DON'T CONVERT TO ConstraintLayout! We have been there and it was slower than LinearLayout :) -->
 <LinearLayout xmlns:a="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     a:id="@+id/song_layout"
     a:layout_width="fill_parent"
-    a:layout_height="?android:attr/listPreferredItemHeight"
-    a:minHeight="?android:attr/listPreferredItemHeight"
+    a:layout_height="wrap_content"
+    a:minHeight="72dp"
+    a:paddingStart="12dp"
+    a:paddingEnd="4dp"
     a:orientation="horizontal">
 
     <ImageView
         a:id="@+id/song_drag"
-        a:layout_width="38dp"
+        a:layout_width="48dp"
         a:layout_height="fill_parent"
         a:background="@android:color/transparent"
         a:focusable="false"
@@ -23,7 +26,7 @@
 
     <CheckedTextView
         a:id="@+id/song_check"
-        a:layout_width="38dp"
+        a:layout_width="48dp"
         a:layout_height="fill_parent"
         a:checkMark="@drawable/btn_check_custom"
         a:gravity="center_vertical"
@@ -101,13 +104,14 @@
 
     <ImageView
         a:id="@+id/song_star"
-        a:layout_width="38dp"
+        a:layout_width="48dp"
         a:layout_height="fill_parent"
         a:background="@android:color/transparent"
         a:contentDescription="@string/download.menu_star"
         a:focusable="false"
         a:gravity="center_vertical"
-        a:paddingEnd="8dip"
+        a:padding="12dp"
+        app:tint="@color/mywave_accent"
         a:src="@drawable/ic_star_hollow"
         a:visibility="gone" />
 

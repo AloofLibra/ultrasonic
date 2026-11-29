@@ -10,6 +10,7 @@ import android.app.SearchManager
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.content.res.ColorStateList
 import android.content.res.Resources
 import android.media.AudioManager
@@ -22,6 +23,11 @@ import android.view.MenuInflater
 import android.view.MenuItem
 import android.view.View
 import android.widget.ImageView
+import android.widget.TextView
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.graphics.drawable.GradientDrawable
+import com.google.android.material.bottomsheet.BottomSheetDialog
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.widget.SearchView
 import androidx.appcompat.widget.Toolbar
@@ -36,6 +42,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.Player.STATE_BUFFERING
 import androidx.media3.common.Player.STATE_READY
 import androidx.navigation.NavController
+import androidx.navigation.NavOptions
 import androidx.navigation.findNavController
 import androidx.navigation.fragment.NavHostFragment
 import androidx.navigation.fragment.findNavController
@@ -98,8 +105,6 @@ class NavigationActivity : ScopeActivity() {
     private var selectServerButton: MaterialButton? = null
     private var headerBackgroundImage: ImageView? = null
 
-    // We store the last search string in this variable.
-    // Seems a bit like a hack, is there a better way?
     var searchQuery: String? = null
 
     private lateinit var appBarConfiguration: AppBarConfiguration
@@ -117,6 +122,7 @@ class NavigationActivity : ScopeActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         Timber.d("onCreate called")
+        searchQuery = savedInstanceState?.getString("search_query")
 
         // First check if Koin has been started
         if (UApp.instance != null && !UApp.instance!!.initiated) {
@@ -131,6 +137,12 @@ class NavigationActivity : ScopeActivity() {
 
         super.onCreate(savedInstanceState)
 
+        requestedOrientation = if (Settings.preferences.getBoolean("mywaveCarMode", false)) {
+            ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        } else {
+            ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        }
+
         volumeControlStream = AudioManager.STREAM_MUSIC
         setContentView(R.layout.navigation_activity)
         nowPlayingView = findViewById(R.id.now_playing_fragment)
@@ -141,6 +153,7 @@ class NavigationActivity : ScopeActivity() {
 
         val toolbar = findViewById<Toolbar>(R.id.toolbar)
         setSupportActionBar(toolbar)
+        findViewById<View>(R.id.toolbar_profile).setOnClickListener { showMyWaveSpace() }
 
         host = supportFragmentManager
             .findFragmentById(R.id.nav_host_fragment) as NavHostFragment? ?: return
@@ -149,6 +162,7 @@ class NavigationActivity : ScopeActivity() {
 
         appBarConfiguration = AppBarConfiguration(
             setOf(
+                R.id.homeFragment,
                 R.id.mainFragment,
                 R.id.mediaLibraryFragment,
                 R.id.searchFragment,
@@ -169,6 +183,19 @@ class NavigationActivity : ScopeActivity() {
 
         setupNavigationMenu(navController)
 
+        mapOf(
+            R.id.nav_home to R.id.homeFragment,
+            R.id.nav_library to R.id.mainFragment,
+            R.id.nav_search to R.id.searchFragment,
+            R.id.nav_downloads to R.id.downloadsFragment
+        ).forEach { (buttonId, destinationId) ->
+            findViewById<View>(buttonId).setOnClickListener {
+                if (navController.currentDestination?.id != destinationId &&
+                    !navController.popBackStack(destinationId, false)
+                ) navController.navigate(destinationId)
+            }
+        }
+
         navController.addOnDestinationChangedListener { _, destination, _ ->
             val dest: String = try {
                 resources.getResourceName(destination.id)
@@ -178,6 +205,18 @@ class NavigationActivity : ScopeActivity() {
             Timber.d("Navigated to $dest")
 
             currentFragmentId = destination.id
+            val playerOpen = currentFragmentId == R.id.playerFragment
+            toolbar.visibility = if (currentFragmentId == R.id.homeFragment || playerOpen) View.GONE else View.VISIBLE
+            findViewById<View>(R.id.toolbar_profile).visibility = toolbar.visibility
+            findViewById<View>(R.id.primary_navigation).visibility = if (playerOpen) View.GONE else View.VISIBLE
+            mapOf(
+                R.id.nav_home to R.id.homeFragment,
+                R.id.nav_library to R.id.mainFragment,
+                R.id.nav_search to R.id.searchFragment,
+                R.id.nav_downloads to R.id.downloadsFragment
+            ).forEach { (buttonId, destinationId) ->
+                findViewById<View>(buttonId).isSelected = destinationId == currentFragmentId
+            }
             // Handle the hiding of the NowPlaying fragment when the Player is active
             if (currentFragmentId == R.id.playerFragment) {
                 hideNowPlaying()
@@ -204,7 +243,7 @@ class NavigationActivity : ScopeActivity() {
         }
 
         rxBusSubscription += RxBus.playerStateObservable.subscribe {
-            if (it.state == STATE_READY)
+            if (it.state == STATE_READY || it.state == STATE_BUFFERING)
                 showNowPlaying()
             else
                 hideNowPlaying()
@@ -238,6 +277,81 @@ class NavigationActivity : ScopeActivity() {
         )
     }
 
+    fun applyCarMode() {
+        requestedOrientation = if (Settings.preferences.getBoolean("mywaveCarMode", false)) {
+            ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        } else {
+            ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        }
+    }
+
+    fun showMyWaveSpace() {
+        val dialog = BottomSheetDialog(this)
+        val density = resources.displayMetrics.density
+        fun dp(value: Int) = (value * density).toInt()
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(24), dp(12), dp(24), dp(24))
+            setBackgroundColor(ContextCompat.getColor(context, R.color.mywave_surface))
+        }
+        content.addView(View(this).apply {
+            background = GradientDrawable().apply {
+                cornerRadius = dp(3).toFloat()
+                setColor(ContextCompat.getColor(this@NavigationActivity, R.color.mywave_muted))
+            }
+        }, LinearLayout.LayoutParams(dp(40), dp(4)).apply {
+            gravity = android.view.Gravity.CENTER_HORIZONTAL
+            bottomMargin = dp(20)
+        })
+        content.addView(TextView(this).apply {
+            text = getString(R.string.mywave_space)
+            textSize = 26f
+            setTextColor(ContextCompat.getColor(context, R.color.mywave_text))
+        })
+        val server = activeServerProvider.getActiveServer()
+        content.addView(TextView(this).apply {
+            text = listOf(server.userName, server.name).filter { it.isNotBlank() }.joinToString(" · ")
+            textSize = 15f
+            setPadding(0, dp(12), 0, dp(16))
+            setTextColor(ContextCompat.getColor(context, R.color.mywave_muted))
+        })
+        fun action(label: Int, block: () -> Unit) {
+            content.addView(MaterialButton(this).apply {
+                text = getString(label)
+                minHeight = dp(52)
+                cornerRadius = dp(18)
+                backgroundTintList = ColorStateList.valueOf(0xFF282333.toInt())
+                setTextColor(ContextCompat.getColor(context, R.color.mywave_text))
+                gravity = android.view.Gravity.START or android.view.Gravity.CENTER_VERTICAL
+                setOnClickListener { dialog.dismiss(); block() }
+            }, LinearLayout.LayoutParams(-1, -2))
+        }
+        fun navigate(id: Int) {
+            val controller = host?.navController ?: return
+            if (controller.currentDestination?.id != id) controller.navigate(id)
+        }
+        action(R.string.mywave_space_server) { navigate(R.id.serverSelectorFragment) }
+        action(R.string.mywave_space_settings) { navigate(R.id.settingsFragment) }
+        action(R.string.mywave_upload) {
+            startActivity(Intent(this, org.moire.ultrasonic.mywave.UploadActivity::class.java))
+        }
+        val carMode = Settings.preferences.getBoolean("mywaveCarMode", false)
+        action(if (carMode) R.string.mywave_exit_car else R.string.mywave_car) {
+            Settings.preferences.edit().putBoolean("mywaveCarMode", !carMode).apply()
+            applyCarMode()
+        }
+        action(R.string.mywave_space_more) { drawerLayout?.openDrawer(GravityCompat.START) }
+        action(R.string.mywave_space_close) { }
+        dialog.setContentView(ScrollView(this).apply {
+            isVerticalScrollBarEnabled = false
+            addView(content)
+        })
+        dialog.show()
+        dialog.behavior.isHideable = true
+        dialog.behavior.skipCollapsed = true
+        dialog.behavior.state = com.google.android.material.bottomsheet.BottomSheetBehavior.STATE_EXPANDED
+    }
+
     private val searchMenuProvider: MenuProvider = object : MenuProvider {
         override fun onPrepareMenu(menu: Menu) {
             setupSearchField(menu)
@@ -260,16 +374,37 @@ class NavigationActivity : ScopeActivity() {
         val searchableInfo = searchManager.getSearchableInfo(this.componentName)
         searchView.setSearchableInfo(searchableInfo)
         searchView.setIconifiedByDefault(false)
+        searchView.background = GradientDrawable().apply {
+            cornerRadius = 20 * resources.displayMetrics.density
+            setColor(ContextCompat.getColor(this@NavigationActivity, R.color.mywave_surface))
+        }
+        searchView.findViewById<TextView>(androidx.appcompat.R.id.search_src_text)?.apply {
+            setTextColor(ContextCompat.getColor(context, R.color.mywave_text))
+            setHintTextColor(ContextCompat.getColor(context, R.color.mywave_muted))
+        }
 
-        if (searchQuery != null) {
-            Timber.e("Found existing search query")
+        searchView.setOnQueryTextListener(null)
+        if (!searchQuery.isNullOrEmpty()) {
             searchItem.expandActionView()
             searchView.isIconified = false
-            searchView.setQuery(searchQuery, false)
-            searchView.clearFocus()
-            // Restore search text only once!
-            searchQuery = null
+            if (searchView.query.toString() != searchQuery) {
+                searchView.setQuery(searchQuery, false)
+                searchView.clearFocus()
+            }
         }
+        searchView.setOnQueryTextListener(object : SearchView.OnQueryTextListener {
+            override fun onQueryTextChange(newText: String): Boolean {
+                searchQuery = newText
+                return false
+            }
+
+            override fun onQueryTextSubmit(query: String): Boolean = false
+        })
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putString("search_query", searchQuery)
+        super.onSaveInstanceState(outState)
     }
 
     private fun setupDrawerLayout(drawerLayout: DrawerLayout) {
@@ -367,6 +502,7 @@ class NavigationActivity : ScopeActivity() {
         // they are empty)!
         navigationView?.setNavigationItemSelectedListener {
             when (it.itemId) {
+                R.id.playerFragment -> openPlayer()
                 R.id.mediaLibraryFragment -> {
                     navController.navigate(NavigationGraphDirections.toMediaLibrary())
                 }
@@ -456,7 +592,7 @@ class NavigationActivity : ScopeActivity() {
             }
             Intent.ACTION_MAIN -> {
                 if (intent.getBooleanExtra(Constants.INTENT_SHOW_PLAYER, false)) {
-                    findNavController(R.id.nav_host_fragment).navigate(R.id.playerFragment)
+                    openPlayer()
                 }
             }
             Intent.ACTION_SEARCH -> {
@@ -495,7 +631,7 @@ class NavigationActivity : ScopeActivity() {
 
         if (Settings.shouldTransitionOnPlayback) {
             currentFragment.findNavController().popBackStack(R.id.playerFragment, true)
-            currentFragment.findNavController().navigate(R.id.playerFragment)
+            openPlayer()
         }
 
         return
@@ -532,22 +668,13 @@ class NavigationActivity : ScopeActivity() {
             Settings.firstInstalledVersion = Util.getVersionCode(UApp.applicationContext())
 
             InfoDialog.Builder(this)
-                .setTitle(R.string.main_welcome_title)
-                .setMessage(R.string.main_welcome_text_demo)
-                .setNegativeButton(R.string.main_welcome_cancel) { dialog, _ ->
+                .setTitle(R.string.mywave_welcome)
+                .setMessage(R.string.mywave_welcome_message)
+                .setPositiveButton(R.string.mywave_connect) { dialog, _ ->
                     UApp.instance!!.setupDialogDisplayed = true
                     // Go to the settings screen
                     dialog.dismiss()
                     findNavController(R.id.nav_host_fragment).navigate(R.id.serverSelectorFragment)
-                }
-                .setPositiveButton(R.string.common_ok) { dialog, _ ->
-                    UApp.instance!!.setupDialogDisplayed = true
-                    // Add the demo server
-                    val activeServerProvider: ActiveServerProvider by inject()
-                    val demoIndex = serverSettingsModel.addDemoServer()
-                    activeServerProvider.setActiveServerByIndex(demoIndex)
-                    findNavController(R.id.nav_host_fragment).navigate(R.id.mainFragment)
-                    dialog.dismiss()
                 }.show()
         }
     }
@@ -556,6 +683,30 @@ class NavigationActivity : ScopeActivity() {
         val handler = Thread.getDefaultUncaughtExceptionHandler()
         if (handler !is UncaughtExceptionHandler) {
             Thread.setDefaultUncaughtExceptionHandler(UncaughtExceptionHandler(this))
+        }
+    }
+
+    fun openPlayer() {
+        val controller = host?.navController ?: return
+        if (controller.currentDestination?.id == R.id.playerFragment) return
+        val animationsEnabled = android.provider.Settings.Global.getFloat(
+            contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f
+        ) > 0f && android.provider.Settings.Global.getFloat(
+            contentResolver, android.provider.Settings.Global.TRANSITION_ANIMATION_SCALE, 1f
+        ) > 0f
+        val options = if (animationsEnabled) NavOptions.Builder()
+            .setEnterAnim(R.anim.mywave_player_enter)
+            .setExitAnim(R.anim.mywave_player_stay)
+            .setPopEnterAnim(R.anim.mywave_player_stay)
+            .setPopExitAnim(R.anim.mywave_player_exit)
+            .build() else null
+        controller.navigate(R.id.playerFragment, null, options)
+    }
+
+    fun closePlayer() {
+        val controller = host?.navController ?: return
+        if (controller.currentDestination?.id == R.id.playerFragment && !controller.popBackStack()) {
+            controller.navigate(R.id.homeFragment)
         }
     }
 

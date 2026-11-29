@@ -23,6 +23,7 @@ import androidx.media3.common.Player
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
+import androidx.media3.decoder.flac.FlacLibrary
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
@@ -52,6 +53,7 @@ import org.moire.ultrasonic.util.Settings
 import org.moire.ultrasonic.util.Util
 import org.moire.ultrasonic.util.Util.stopForegroundRemoveNotification
 import org.moire.ultrasonic.util.toTrack
+import org.moire.ultrasonic.util.applyConfirmedRating
 import timber.log.Timber
 
 @SuppressLint("UnsafeOptInUsageError")
@@ -63,16 +65,27 @@ class PlaybackService :
     private lateinit var mediaLibrarySession: MediaLibrarySession
     private var equalizer: EqualizerController? = null
     private val activeServerProvider: ActiveServerProvider by inject()
+    private val waveController: WaveController by inject()
+    private val playbackStateSerializer: PlaybackStateSerializer by inject()
 
     private lateinit var librarySessionCallback: MediaLibrarySessionCallback
 
     private var rxBusSubscription = CompositeDisposable()
 
     private var isStarted = false
+    private val persistenceHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val persistenceCheckpoint = object : Runnable {
+        override fun run() {
+            if (!isStarted) return
+            savePlaybackState()
+            persistenceHandler.postDelayed(this, 10_000)
+        }
+    }
 
     override fun onCreate() {
         Timber.i("onCreate called")
         super.onCreate()
+        DownloadService.setTemporaryTracks(emptyList())
         initializeSessionAndPlayer()
         setListener(MediaSessionServiceListener())
         instance = this
@@ -93,19 +106,26 @@ class PlaybackService :
     }
 
     override fun onTaskRemoved(rootIntent: Intent?) {
+        savePlaybackState()
+        if (player.playWhenReady && player.mediaItemCount > 0) return
         Timber.i("Stopping the playback because we were swiped away")
         releasePlayerAndSession()
         super.onTaskRemoved(rootIntent)
     }
 
     private fun releasePlayerAndSession() {
+        if (!isStarted) return
         Timber.i("Releasing player and session")
+        savePlaybackState()
+        waveController.detach()
+        persistenceHandler.removeCallbacks(persistenceCheckpoint)
         // Broadcast that the service is being shutdown
         RxBus.stopServiceCommandPublisher.onNext(Unit)
 
-        // TODO Save the player state before shutdown
         player.removeListener(listener)
         player.release()
+        MemoryAudioCache.instance.clear()
+        DownloadService.setTemporaryTracks(emptyList())
         mediaLibrarySession.release()
         rxBusSubscription.dispose()
         isStarted = false
@@ -156,6 +176,21 @@ class PlaybackService :
             (player as? ExoPlayer)?.setWakeMode(getWakeModeFlag())
         }
 
+        rxBusSubscription += RxBus.ratingPublishedObservable.subscribe { update ->
+            if (update.success != true) return@subscribe
+            val target = player
+            android.os.Handler(target.applicationLooper).post {
+                if (!isStarted || player !== target ||
+                    update.serverId != ActiveServerProvider.getActiveServerId()) return@post
+                for (index in 0 until target.mediaItemCount) {
+                    val item = target.getMediaItemAt(index)
+                    if (item.mediaId == update.id && item.toTrack().serverId == update.serverId)
+                        item.applyConfirmedRating(update.rating)
+                }
+                target.currentMediaItem?.toTrack()?.let { updateCustomHeartButton(it.starred) }
+            }
+        }
+
         // Set a listener to reset the ShuffleOrder
         rxBusSubscription += RxBus.shufflePlayObservable.subscribe { shuffle ->
             // This only applies for local playback
@@ -193,11 +228,20 @@ class PlaybackService :
 
         player.addListener(listener)
         isStarted = true
+        waveController.attach(player)
+        persistenceHandler.postDelayed(persistenceCheckpoint, 10_000)
+        rxBusSubscription += RxBus.activeServerChangingObservable.subscribe {
+            waveController.detach()
+        }
+        rxBusSubscription += RxBus.activeServerChangedObservable.subscribe {
+            waveController.attach(player)
+        }
     }
 
     private fun updateBackend(newBackend: MediaPlayerManager.PlayerBackend) {
         Timber.i("Switching player backends")
         // Remove old listeners
+        waveController.detach()
         player.removeListener(listener)
         player.release()
 
@@ -209,6 +253,16 @@ class PlaybackService :
         mediaLibrarySession.player = player
 
         actualBackend = newBackend
+        if (newBackend == MediaPlayerManager.PlayerBackend.LOCAL) waveController.attach(player)
+    }
+
+    private fun savePlaybackState() {
+        if (!isStarted || waveController.state.value.active || waveController.restoring) return
+        playbackStateSerializer.serializeAsync(
+            Util.getPlayListFromTimeline(player.currentTimeline, false).map { it.toTrack() },
+            player.currentMediaItemIndex, player.currentPosition.toInt(),
+            player.shuffleModeEnabled, player.repeatMode
+        )
     }
 
     private fun createNewBackend(newBackend: MediaPlayerManager.PlayerBackend): Player {
@@ -224,6 +278,7 @@ class PlaybackService :
     }
 
     private fun getLocalPlayer(): Player {
+        Timber.i("FLAC software decoder available: %s", FlacLibrary.isAvailable())
         // Create a new plain OkHttpClient
         val builder = OkHttpClient.Builder()
         val client = builder.build()
@@ -239,6 +294,7 @@ class PlaybackService :
 
         // Create a renderer with HW rendering support
         val renderer = DefaultRenderersFactory(this)
+            .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
 
         if (Settings.useHwOffload)
             renderer.setEnableAudioOffload(true)
@@ -288,6 +344,7 @@ class PlaybackService :
         }
 
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            savePlaybackState()
             // Since we cannot update the metadata of the media item after creation,
             // we cannot set change the rating on it
             // Therefore the track must be our source of truth
@@ -300,6 +357,7 @@ class PlaybackService :
         }
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
+            savePlaybackState()
             updateWidgetPlayerState(isPlaying)
             cacheNextSongs()
         }
@@ -319,8 +377,19 @@ class PlaybackService :
             Settings.preloadCount
         ).map { it.toTrack() }
 
-        launch {
-            DownloadService.download(nextSongs, isHighPriority = true)
+        val cache = MemoryAudioCache.instance
+        val bitrate = Settings.maxBitRate
+        cache.retain(nextSongs.map { MemoryAudioCache.key(it, bitrate) })
+        if (!ActiveServerProvider.isOffline() && Util.hasUsableNetwork()) {
+            val service = getMusicService()
+            cache.prefetch(nextSongs, bitrate) { track, rate ->
+                if (org.moire.ultrasonic.util.Storage.isPathExists(
+                    org.moire.ultrasonic.util.FileUtil.getSongFile(track))) {
+                    null
+                } else {
+                    service.getDownloadInputStream(track, 0, rate, false).first
+                }
+            }
         }
     }
 

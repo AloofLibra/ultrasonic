@@ -9,6 +9,8 @@ import org.amshove.kluent.`should not be`
 import org.amshove.kluent.`should throw`
 import org.amshove.kluent.shouldBeEqualTo
 import org.junit.Test
+import org.junit.Before
+import org.junit.After
 import org.junit.runner.RunWith
 import org.mockito.Answers
 import org.mockito.kotlin.any
@@ -17,11 +19,30 @@ import org.mockito.kotlin.whenever
 import org.moire.ultrasonic.api.subsonic.SubsonicAPIClient
 import org.moire.ultrasonic.api.subsonic.response.StreamResponse
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.moire.ultrasonic.app.UApp
+import org.moire.ultrasonic.util.FileUtil
 
 @RunWith(RobolectricTestRunner::class)
 class CoverArtRequestHandlerTest {
     private val mockApiClient: SubsonicAPIClient = mock(defaultAnswer = Answers.RETURNS_DEEP_STUBS)
     private val handler = CoverArtRequestHandler(mockApiClient)
+    private val previousApp = UApp.instance
+    private val previousDirectory = FileUtil.cachedUltrasonicDirectory
+
+    @Before
+    fun setUpApplicationStorage() {
+        val app: UApp = mock()
+        whenever(app.applicationContext).thenReturn(RuntimeEnvironment.getApplication())
+        UApp.instance = app
+        FileUtil.cachedUltrasonicDirectory = null
+    }
+
+    @After
+    fun restoreApplicationStorage() {
+        UApp.instance = previousApp
+        FileUtil.cachedUltrasonicDirectory = previousDirectory
+    }
 
     @Test
     fun `Should accept only cover art request`() {

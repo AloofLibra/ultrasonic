@@ -9,7 +9,6 @@
     <string name="background_task.ssl_cert_error">Erro de certificado HTTPS: %1$s.</string>
     <string name="background_task.ssl_error">Exceção de conexão SSL. Verifique o certificado do servidor.</string>
     <string name="button_bar.bookmarks">Favoritos</string>
-    <string name="button_bar.browse">Biblioteca de Mídia</string>
     <string name="button_bar.chat">Chat</string>
     <string name="button_bar.now_playing">Tocando Agora</string>
     <string name="buttons.play">Tocar</string>
@@ -26,7 +25,7 @@
     <string name="chat.send_a_message">Enviar uma mensagem</string>
     <string name="chat.send_button">Enviar</string>
     <string name="common.album">Álbum</string>
-    <string name="common.appname">Ultrasonic</string>
+    <string name="common.appname">MyWave Player</string>
     <string name="common.artist">Artista</string>
     <string name="common.cancel">Cancelar</string>
     <string name="common.comment">Comentar</string>
@@ -119,15 +118,11 @@
     <string name="main.songs_starred">Favoritas</string>
     <string name="main.songs_title">Músicas</string>
     <string name="main.videos">Vídeos</string>
-    <string name="main.welcome_text_demo">Para usar o Ultrasonic com sua própria música, você precisará de um <b>servidor próprio</b>.\n\n➤ Caso queira experimentar o aplicativo primeiro, você pode adicionar um servidor de demonstração agora.\n\n➤ Caso contrário, configure seu servidor nas <b>configurações</b>.</string>
-    <string name="main.welcome_title">Bem-vindo ao Ultrasonic!</string>
-    <string name="main.welcome_cancel">Vá para as configurações</string>
     <string name="menu.about">Sobre</string>
     <string name="menu.common">Comum</string>
     <string name="menu.deleted_playlist">Playlist excluída %s</string>
     <string name="menu.deleted_playlist_error">Falha ao excluir a playlist %s</string>
     <string name="menu.downloads">Downloads</string>
-    <string name="menu.exit">Sair</string>
     <string name="menu.settings">Configurações</string>
     <string name="menu.refresh">Atualizar</string>
     <string name="music_library.label">Biblioteca de Mídia</string>
@@ -145,7 +140,6 @@
     <string name="select_album.empty">Nenhuma mídia encontrada</string>
     <string name="select_album.n_selected">%d trilhas selecionadas</string>
     <string name="select_album.no_network">Atenção: Nenhuma rede encontrada.\nSe você está usando dados móveis, deve permitir downloads em conexões deste tipo, nas configurações.</string>
-    <string name="select_album.no_sdcard">Erro: Nenhum cartão SD disponível.</string>
     <string name="select_album.play_all">Tocar Tudo</string>
     <string name="select_artist.all_folders">Todas as Pastas</string>
     <string name="select_artist.folder">Selecionar Pasta</string>
@@ -254,11 +248,8 @@
     <string name="settings.preload">Músicas a Pré-carregar</string>
     <string name="settings.parallel_downloads">Quantas músicas baixar em paralelo</string>
     <string name="settings.preload_1">1 música</string>
-    <string name="settings.preload_10">10 músicas</string>
     <string name="settings.preload_2">2 músicas</string>
     <string name="settings.preload_3">3 músicas</string>
-    <string name="settings.preload_5">5 músicas</string>
-    <string name="settings.preload_unlimited">Ilimitado</string>
     <string name="settings.scrobble_summary">Lembre-se de configurar usuário e senha nos serviços Scrobble do servidor</string>
     <string name="settings.scrobble_title">Registrar Minhas Músicas</string>
     <string name="settings.search_1">1</string>

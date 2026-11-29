@@ -18,7 +18,6 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.Player.MEDIA_ITEM_TRANSITION_REASON_AUTO
 import androidx.media3.common.Player.REPEAT_MODE_OFF
-import androidx.media3.common.Rating
 import androidx.media3.common.StarRating
 import androidx.media3.common.Timeline
 import androidx.media3.session.MediaController
@@ -30,7 +29,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.guava.await
 import org.koin.core.component.KoinComponent
+import org.koin.core.component.inject
 import org.moire.ultrasonic.R
 import org.moire.ultrasonic.app.UApp
 import org.moire.ultrasonic.data.ActiveServerProvider.Companion.OFFLINE_DB_ID
@@ -45,6 +46,8 @@ import org.moire.ultrasonic.util.Util.toast
 import org.moire.ultrasonic.util.launchWithToast
 import org.moire.ultrasonic.util.toMediaItem
 import org.moire.ultrasonic.util.toTrack
+import org.moire.ultrasonic.util.applyConfirmedRating
+import org.moire.ultrasonic.data.ActiveServerProvider
 import timber.log.Timber
 
 private const val CONTROLLER_SWITCH_DELAY = 500L
@@ -63,6 +66,7 @@ class MediaPlayerManager(
 ) : KoinComponent {
 
     private var created = false
+    private val waveController: WaveController by inject()
     var suggestedPlaylistName: String? = null
     var keepScreenOn = false
     private var autoPlayStart = false
@@ -119,6 +123,10 @@ class MediaPlayerManager(
             publishPlaybackState()
         }
 
+        override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+            publishPlaybackState()
+        }
+
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
             clearBookmark()
             // TRANSITION_REASON_AUTO means that the previous track finished playing and a new one has started.
@@ -145,7 +153,13 @@ class MediaPlayerManager(
 
         override fun onPlayerError(error: PlaybackException) {
             Timber.w(error.toString())
-            if (!isJukeboxEnabled) return
+            if (!isJukeboxEnabled) {
+                mainScope.launch {
+                    val context = UApp.applicationContext()
+                    toast(context.getString(R.string.mywave_playback_error, error.errorCodeName), true, context)
+                }
+                return
+            }
 
             mainScope.launch {
                 toast(
@@ -232,12 +246,17 @@ class MediaPlayerManager(
             onDestroy()
         }
 
-        rxBusSubscription += RxBus.ratingSubmitterObservable.subscribe {
+        rxBusSubscription += RxBus.ratingPublishedObservable.subscribe {
             // Ensure correct thread
             mainScope.launch {
-                // This deals only with the current track!
-                if (it.id != currentMediaItem?.toTrack()?.id) return@launch
-                setRating(it.rating)
+                if (it.success != true || it.serverId !=
+                    ActiveServerProvider.getActiveServerId()) return@launch
+                for (index in 0 until mediaItemCount) {
+                    val item = controller?.getMediaItemAt(index) ?: continue
+                    if (item.mediaId == it.id && item.toTrack().serverId ==
+                        ActiveServerProvider.getActiveServerId()) item.applyConfirmedRating(it.rating)
+                }
+                publishPlaybackState()
             }
         }
 
@@ -329,6 +348,7 @@ class MediaPlayerManager(
         state: PlaybackState,
         autoPlay: Boolean
     ) {
+        if (waveController.restoring || waveController.state.value.active || mediaItemCount > 0) return
         val insertionMode = InsertionMode.APPEND
 
         addToPlaylist(
@@ -355,6 +375,7 @@ class MediaPlayerManager(
 
     @Synchronized
     fun play(index: Int) {
+        deferredPlay = null
         controller?.seekTo(index, 0L)
         controller?.prepare()
         controller?.play()
@@ -364,6 +385,17 @@ class MediaPlayerManager(
     fun play() {
         controller?.prepare()
         controller?.play()
+    }
+
+    suspend fun startWave(discoveryPercent: Int = 60, seed: String? = null) {
+        withContext(Dispatchers.Main) {
+            if (controller == null) {
+                onCreate { }
+                mediaControllerFuture?.await()
+            }
+            check(!isJukeboxEnabled) { "My Wave requires playback on this device" }
+            waveController.start(discoveryPercent, seed)
+        }
     }
 
     @Synchronized
@@ -432,7 +464,10 @@ class MediaPlayerManager(
         var insertAt = 0
 
         when (insertionMode) {
-            InsertionMode.CLEAR -> clear()
+            InsertionMode.CLEAR -> {
+                waveController.leaveWave()
+                clear()
+            }
             InsertionMode.APPEND -> insertAt = mediaItemCount
             InsertionMode.AFTER_CURRENT -> {
                 // Must never be larger than the count of items (especially when empty)
@@ -585,7 +620,7 @@ class MediaPlayerManager(
     @Synchronized
     @JvmOverloads
     fun clear(serialize: Boolean = true) {
-
+        deferredPlay = null
         controller?.clearMediaItems()
 
         if (controller != null && serialize) {
@@ -617,6 +652,7 @@ class MediaPlayerManager(
 
     @Synchronized
     private fun serializeCurrentSession() {
+        if (waveController.restoring || waveController.state.value.active) return
         // Don't serialize invalid sessions
         if (currentMediaItemIndex == -1) return
 
@@ -676,6 +712,9 @@ class MediaPlayerManager(
     val isPlaying: Boolean
         get() = controller?.isPlaying ?: false
 
+    val isPlaybackRequested: Boolean
+        get() = controller?.playWhenReady == true && playbackState != Player.STATE_ENDED
+
     @set:Synchronized
     var isJukeboxEnabled: Boolean
         get() = PlaybackService.actualBackend == PlayerBackend.JUKEBOX
@@ -731,28 +770,19 @@ class MediaPlayerManager(
     }
 
     /*
-    * Sets the rating of the current track
-    */
-    private fun setRating(rating: Rating) {
-        if (controller is MediaController) {
-            (controller as MediaController).setRating(rating)
-        }
-    }
-
-    /*
     * This legacy function simply emits a rating update,
     * which will then be processed by both the RatingManager as well as the controller
     */
     fun legacyToggleStar() {
         if (currentMediaItem == null) return
         val track = currentMediaItem!!.toTrack()
-        track.starred = !track.starred
-        val rating = HeartRating(track.starred)
+        val rating = HeartRating(!track.starred)
 
         RxBus.ratingSubmitter.onNext(
             RatingUpdate(
                 track.id,
-                rating
+                rating,
+                serverId = track.serverId
             )
         )
     }
@@ -764,13 +794,13 @@ class MediaPlayerManager(
     fun legacySetRating(num: Int) {
         if (currentMediaItem == null) return
         val track = currentMediaItem!!.toTrack()
-        track.userRating = num
         val rating = StarRating(5, num.toFloat())
 
         RxBus.ratingSubmitter.onNext(
             RatingUpdate(
                 track.id,
-                rating
+                rating,
+                serverId = track.serverId
             )
         )
     }

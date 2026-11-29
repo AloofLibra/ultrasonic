@@ -12,7 +12,7 @@ import android.view.MenuItem
 import android.view.View
 import androidx.core.view.isVisible
 import androidx.fragment.app.viewModels
-import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.lifecycleScope
 import androidx.navigation.fragment.findNavController
 import androidx.navigation.fragment.navArgs
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
@@ -43,7 +43,6 @@ import org.moire.ultrasonic.util.ContextMenuUtil.handleContextMenuTracks
 import org.moire.ultrasonic.util.RefreshableFragment
 import org.moire.ultrasonic.util.Settings
 import org.moire.ultrasonic.util.Util
-import org.moire.ultrasonic.util.Util.toast
 import org.moire.ultrasonic.util.toastingExceptionHandler
 
 /**
@@ -61,6 +60,8 @@ class SearchFragment : MultiListFragment<Identifiable>(), KoinScopeComponent, Re
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         setTitle(this, R.string.search_title)
+        emptyTextView.setText(R.string.mywave_search_prompt)
+        emptyView.isVisible = listModel.searchResult.value == null
 
         listModel.searchResult.observe(
             viewLifecycleOwner
@@ -97,7 +98,10 @@ class SearchFragment : MultiListFragment<Identifiable>(), KoinScopeComponent, Re
 
         viewAdapter.register(
             TrackViewBinder(
-                onItemClick = { file, _ -> onItemClick(file) },
+                onItemClick = { file, position ->
+                    if (file.isVideo) onVideoSelected(file)
+                    else mediaPlayerManager.playTrackList(viewAdapter.getCurrentList(), position)
+                },
                 onContextMenuClick = ::onContextMenuItemSelected,
                 checkable = false,
                 draggable = false,
@@ -126,20 +130,30 @@ class SearchFragment : MultiListFragment<Identifiable>(), KoinScopeComponent, Re
     }
 
     private fun search(query: String, autoplay: Boolean) {
-        listModel.viewModelScope.launch(
+        viewLifecycleOwner.lifecycleScope.launch(
             toastingExceptionHandler()
         ) {
             swipeRefresh?.isRefreshing = true
-            val result = listModel.search(query)
-            swipeRefresh?.isRefreshing = false
-            if (result != null && autoplay) {
-                autoplay()
+            try {
+                val result = listModel.search(query)
+                if (result != null && autoplay) autoplay()
+            } finally {
+                swipeRefresh?.isRefreshing = false
             }
         }
     }
 
     private fun populateList(result: SearchResult) {
         val list = mutableListOf<Identifiable>()
+
+        val songs = result.songs
+        if (songs.isNotEmpty()) {
+            list.add(DividerBinder.Divider(R.string.search_songs))
+            list.addAll(songs)
+            if (searchResult!!.songs.size > songs.size) {
+                list.add(MoreButton(2, ::expandSongs))
+            }
+        }
 
         val artists = result.artists
         if (artists.isNotEmpty()) {
@@ -158,17 +172,9 @@ class SearchFragment : MultiListFragment<Identifiable>(), KoinScopeComponent, Re
                 list.add(MoreButton(1, ::expandAlbums))
             }
         }
-        val songs = result.songs
-        if (songs.isNotEmpty()) {
-            list.add(DividerBinder.Divider(R.string.search_songs))
-            list.addAll(songs)
-            if (searchResult!!.songs.size > songs.size) {
-                list.add(MoreButton(2, ::expandSongs))
-            }
-        }
-
         // Show/hide the empty text view
         emptyView.isVisible = list.isEmpty()
+        emptyTextView.setText(R.string.search_no_match)
 
         viewAdapter.submitList(list)
     }
@@ -219,18 +225,8 @@ class SearchFragment : MultiListFragment<Identifiable>(), KoinScopeComponent, Re
         findNavController().navigate(action)
     }
 
-    private fun onSongSelected(song: Track, append: Boolean) {
-        if (!append) {
-            mediaPlayerManager.clear()
-        }
-        mediaPlayerManager.addToPlaylist(
-            listOf(song),
-            autoPlay = false,
-            shuffle = false,
-            insertionMode = MediaPlayerManager.InsertionMode.APPEND
-        )
-        mediaPlayerManager.play(mediaPlayerManager.mediaItemCount - 1)
-        toast(resources.getQuantityString(R.plurals.n_songs_added_to_end, 1, 1))
+    private fun onSongSelected(song: Track) {
+        mediaPlayerManager.playTrackList(listOf(song), 0)
     }
 
     private fun onVideoSelected(track: Track) {
@@ -239,7 +235,7 @@ class SearchFragment : MultiListFragment<Identifiable>(), KoinScopeComponent, Re
 
     private fun autoplay() {
         if (searchResult!!.songs.isNotEmpty()) {
-            onSongSelected(searchResult!!.songs[0], false)
+            onSongSelected(searchResult!!.songs[0])
         } else if (searchResult!!.albums.isNotEmpty()) {
             onAlbumSelected(searchResult!!.albums[0], true)
         }
@@ -254,7 +250,7 @@ class SearchFragment : MultiListFragment<Identifiable>(), KoinScopeComponent, Re
                 if (item.isVideo) {
                     onVideoSelected(item)
                 } else {
-                    onSongSelected(item, true)
+                    onSongSelected(item)
                 }
             }
             is Album -> {

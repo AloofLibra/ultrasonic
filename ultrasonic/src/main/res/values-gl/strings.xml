@@ -7,7 +7,6 @@
     <string name="background_task.parse_error">Non se entende a resposta. Por favor comproba a dirección do servidor.</string>
     <string name="background_task.ssl_cert_error">Erro do certificado HTTPS: %1$s.</string>
     <string name="background_task.ssl_error">Excepción de conexión SSL. Comprobe o certificado do servidor.</string>
-    <string name="button_bar.browse">Biblioteca</string>
     <string name="button_bar.chat">Chat</string>
     <string name="button_bar.now_playing">Reproducindo agora</string>
     <string name="buttons.play">Reproducir</string>
@@ -42,7 +41,7 @@
     <string name="common.select_all">Seleccionar todo</string>
     <string name="common.unpin">Desancorar</string>
     <string name="common.unpin_selection_confirmation">¿Realmente queres desancorar a selección actual\?</string>
-    <string name="common.appname">Ultrasonic</string>
+    <string name="common.appname">MyWave Player</string>
     <string name="common.title">Título</string>
     <string name="common.artist">Artista</string>
     <string name="common.cancel">Cancelar</string>

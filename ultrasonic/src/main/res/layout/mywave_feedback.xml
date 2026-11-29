@@ -1,0 +1,22 @@
+<LinearLayout xmlns:a="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto"
+    a:layout_width="match_parent" a:layout_height="76dp" a:orientation="horizontal"
+    a:paddingStart="20dp" a:paddingEnd="20dp" a:gravity="center_vertical">
+    <com.google.android.material.button.MaterialButton a:id="@+id/mywave_dislike"
+        style="@style/Widget.Material3.Button.TextButton" a:layout_width="0dp" a:layout_weight="1"
+        a:layout_height="68dp" a:minWidth="0dp" a:paddingStart="2dp" a:paddingEnd="2dp"
+        a:text="@string/mywave_dislike" a:textSize="11sp" a:textColor="@color/mywave_player_muted"
+        app:icon="@drawable/mywave_player_dislike" app:iconTint="@color/mywave_player_muted"
+        app:iconGravity="textTop" app:iconSize="20dp" app:iconPadding="8dp" />
+    <com.google.android.material.button.MaterialButton a:id="@+id/mywave_add_to_playlist"
+        style="@style/Widget.Material3.Button.TextButton" a:layout_width="0dp" a:layout_weight="1"
+        a:layout_height="68dp" a:minWidth="0dp" a:paddingStart="2dp" a:paddingEnd="2dp"
+        a:text="@string/mywave_player_add" a:textSize="11sp" a:textColor="@color/mywave_player_muted"
+        app:icon="@drawable/ic_add_white" app:iconTint="@color/mywave_player_muted"
+        app:iconGravity="textTop" app:iconSize="20dp" app:iconPadding="8dp" />
+    <com.google.android.material.button.MaterialButton a:id="@+id/mywave_queue"
+        style="@style/Widget.Material3.Button.TextButton" a:layout_width="0dp" a:layout_weight="1"
+        a:layout_height="68dp" a:minWidth="0dp" a:paddingStart="2dp" a:paddingEnd="2dp"
+        a:text="@string/mywave_queue" a:textSize="11sp" a:textColor="@color/mywave_player_muted"
+        app:icon="@drawable/ic_menu_playlists" app:iconTint="@color/mywave_player_muted"
+        app:iconGravity="textTop" app:iconSize="20dp" app:iconPadding="8dp" />
+</LinearLayout>

@@ -27,7 +27,6 @@ import android.net.Uri
 import android.net.wifi.WifiManager
 import android.net.wifi.WifiManager.WifiLock
 import android.os.Build
-import android.os.Environment
 import android.text.TextUtils
 import android.util.DisplayMetrics
 import android.view.inputmethod.InputMethodManager
@@ -104,6 +103,7 @@ object Util {
 
     private fun getStyleFromSettings(context: Context): Int {
         return when (Settings.theme.lowercase()) {
+            "mywave" -> R.style.MyWaveTheme
             context.getString(R.string.setting_key_theme_dark) -> {
                 R.style.UltrasonicTheme_Dark
             }
@@ -386,10 +386,6 @@ object Util {
             info.type == ConnectivityManager.TYPE_MOBILE
         }
     }
-
-    @JvmStatic
-    fun isExternalStoragePresent(): Boolean =
-        Environment.MEDIA_MOUNTED == Environment.getExternalStorageState()
 
     @JvmStatic
     fun sleepQuietly(millis: Long) {
@@ -865,7 +861,7 @@ object Util {
     fun Fragment.navigateToCurrent() {
         if (Settings.shouldTransitionOnPlayback) {
             findNavController().popBackStack(R.id.playerFragment, true)
-            findNavController().navigate(R.id.playerFragment)
+            (requireActivity() as NavigationActivity).openPlayer()
         }
     }
 }

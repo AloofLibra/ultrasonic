@@ -1,0 +1,6 @@
+<ScrollView xmlns:a="http://schemas.android.com/apk/res/android" a:layout_width="match_parent" a:layout_height="wrap_content" a:scrollbars="none" a:background="@drawable/mywave_player_sheet">
+<LinearLayout a:layout_width="match_parent" a:layout_height="wrap_content" a:orientation="vertical" a:padding="24dp">
+<View a:layout_width="36dp" a:layout_height="4dp" a:layout_gravity="center_horizontal" a:layout_marginBottom="24dp" a:background="@drawable/mywave_player_handle" />
+<TextView a:layout_width="match_parent" a:layout_height="wrap_content" a:layout_marginBottom="16dp" a:text="@string/mywave_player_details" a:textAppearance="@style/TextAppearance.Material3.HeadlineSmall" />
+<FrameLayout a:id="@+id/mywave_player_details_container" a:layout_width="match_parent" a:layout_height="wrap_content" />
+</LinearLayout></ScrollView>

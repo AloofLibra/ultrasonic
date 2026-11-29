@@ -12,6 +12,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import org.moire.ultrasonic.app.UApp.Companion.applicationContext
+import org.moire.ultrasonic.util.Storage
 import timber.log.Timber
 
 /**
@@ -19,16 +20,13 @@ import timber.log.Timber
  */
 class ExternalStorageMonitor {
     private var ejectEventReceiver: BroadcastReceiver? = null
-    var isExternalStorageAvailable = true
-        private set
 
     fun onCreate(ejectedCallback: Runnable) {
-        // Stop when SD card is ejected.
+        // Only a loss of the selected media storage affects playback.
         ejectEventReceiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
-                isExternalStorageAvailable = Intent.ACTION_MEDIA_MOUNTED == intent.action
-                if (!isExternalStorageAvailable) {
-                    Timber.i("External media is ejecting. Stopping playback.")
+                if (!Storage.isMediaRootWritable()) {
+                    Timber.i("Media storage is unavailable. Stopping playback.")
                     ejectedCallback.run()
                 } else {
                     Timber.i("External media is available.")

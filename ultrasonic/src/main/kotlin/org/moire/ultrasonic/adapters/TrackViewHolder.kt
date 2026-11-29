@@ -74,6 +74,7 @@ class TrackViewHolder(val view: View) :
 
     private var isMaximized = false
     private var cachedStatus = DownloadState.UNKNOWN
+    internal val downloadState: DownloadState get() = cachedStatus
     private var isPlayingCached = false
 
     private var rxBusSubscription: CompositeDisposable? = null
@@ -146,7 +147,8 @@ class TrackViewHolder(val view: View) :
         rxBusSubscription!! += RxBus.ratingPublishedObservable.subscribe {
             launch(Dispatchers.Main) {
                 // Ignore updates which are not for the current song
-                if (it.id != song.id) return@launch
+                if (it.success != true || it.id != song.id ||
+                    (it.serverId != null && it.serverId != song.serverId)) return@launch
 
                 if (it.rating is HeartRating) {
                     updateSingleStar(it.rating.isHeart)
@@ -201,10 +203,8 @@ class TrackViewHolder(val view: View) :
             rating.isGone = true
             updateSingleStar(track.starred)
             star.setOnClickListener {
-                track.starred = !track.starred
-                updateSingleStar(track.starred)
                 RxBus.ratingSubmitter.onNext(
-                    RatingUpdate(track.id, HeartRating(track.starred))
+                    RatingUpdate(track.id, HeartRating(!track.starred), serverId = track.serverId)
                 )
             }
         }

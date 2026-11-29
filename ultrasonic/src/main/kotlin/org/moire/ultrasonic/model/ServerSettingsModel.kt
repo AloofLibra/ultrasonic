@@ -118,7 +118,7 @@ class ServerSettingsModel(
         appScope.launch {
             repository.update(serverSetting)
             activeServerProvider.invalidateCache()
-            Timber.d("updateItem updated server setting: $serverSetting")
+            Timber.d("updateItem updated server id: %s", serverSetting.id)
         }
     }
 
@@ -131,7 +131,7 @@ class ServerSettingsModel(
         appScope.launch {
             serverSetting.index = (repository.count() ?: 0) + 1
             repository.insert(serverSetting)
-            Timber.d("saveNewItem saved server setting: $serverSetting")
+            Timber.d("saveNewItem saved server id: %s", serverSetting.id)
         }
     }
 

@@ -1,0 +1,11 @@
+<resources>
+    <string name="mywave_space">Your space</string>
+    <string name="mywave_space_server">Server and account</string>
+    <string name="mywave_space_settings">Settings</string>
+    <string name="mywave_exit_car">Exit car mode</string>
+    <string name="mywave_space_more">More features</string>
+    <string name="mywave_space_close">Close</string>
+    <string name="mywave_downloaded">Downloaded</string>
+    <string name="mywave_unlike">Unlike</string>
+    <string name="mywave_dislike_wave_only">Dislike — available while My Wave is active</string>
+</resources>

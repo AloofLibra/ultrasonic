@@ -62,20 +62,35 @@ class CachedDataSource(
             dataSpec.toString()
         )
 
+        cachePath = null
+        cacheFile = null
+        openedFile = false
         this.dataSpec = dataSpec
         bytesRead = 0
         bytesToRead = 0
 
         val components = dataSpec.uri.toString().split('|')
         val path = components[2]
-        val cacheLength = checkCache(path)
+        var cacheLength = checkCache(path)
+        if (cacheLength <= 0) {
+            org.moire.ultrasonic.service.MemoryAudioCache.instance.open(dataSpec.uri.toString())
+                ?.let { (stream, length) ->
+                    responseByteStream = stream
+                    cachePath = dataSpec.uri.toString()
+                    openedFile = true
+                    cacheLength = length
+                }
+        }
 
         // We have found an item in the cache, return early
         if (cacheLength > 0) {
             transferInitializing(dataSpec)
-            bytesToRead = cacheLength
             transferStarted(dataSpec)
             skipFully(dataSpec.position, dataSpec)
+            bytesToRead = cacheLength - dataSpec.position
+            if (dataSpec.length != C.LENGTH_UNSET.toLong()) {
+                bytesToRead = bytesToRead.coerceAtMost(dataSpec.length)
+            }
             return bytesToRead
         }
 
@@ -204,16 +219,13 @@ class CachedDataSource(
 
         if (!found) return -1
 
+        val file = Storage.getFromPath(filePath) ?: return -1
+        val length = file.length
+        if (length <= 0) return -1
+        responseByteStream = file.getFileInputStream()
+        cacheFile = file
         cachePath = filePath
         openedFile = true
-
-        cacheFile = Storage.getFromPath(filePath)!!
-        responseByteStream = cacheFile!!.getFileInputStream()
-
-        val descriptor = cacheFile!!.getDocumentFileDescriptor("r")
-        val length = descriptor!!.length
-        descriptor.close()
-
         return length
     }
 }

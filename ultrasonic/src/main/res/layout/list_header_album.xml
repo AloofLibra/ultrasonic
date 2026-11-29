@@ -1,17 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
 <RelativeLayout xmlns:a="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     a:layout_width="fill_parent"
-    a:layout_height="wrap_content">
+    a:layout_height="wrap_content"
+    a:padding="16dp"
+    a:background="@color/mywave_background">
 
-    <ImageView
+    <com.google.android.material.imageview.ShapeableImageView
         a:id="@+id/select_album_art"
-        a:layout_width="160dip"
-        a:layout_height="160dip"
+        a:layout_width="128dp"
+        a:layout_height="128dp"
         a:layout_alignParentStart="true"
         a:layout_alignParentTop="true"
         a:layout_marginEnd="10dip"
         a:contentDescription="@null"
-        a:scaleType="fitCenter"
+        a:scaleType="centerCrop"
+        app:shapeAppearanceOverlay="@style/MyWaveCollectionArt"
         a:src="@drawable/unknown_album" />
 
     <TextView
@@ -23,7 +27,10 @@
         a:paddingTop="10dip"
         a:paddingEnd="4dip"
         a:singleLine="true"
-        a:textAppearance="?android:attr/textAppearanceMedium" />
+        a:textAppearance="?android:attr/textAppearanceMedium"
+        a:textColor="@color/mywave_text"
+        a:textStyle="bold"
+        a:textSize="20sp" />
 
     <TextView
         a:id="@+id/select_album_artist"
@@ -34,7 +41,9 @@
         a:ellipsize="end"
         a:paddingEnd="4dip"
         a:singleLine="true"
-        a:textAppearance="?android:attr/textAppearanceSmall" />
+        a:textAppearance="?android:attr/textAppearanceSmall"
+        a:textColor="@color/mywave_muted"
+        a:textSize="12sp" />
 
     <TextView
         a:id="@+id/select_album_genre"
@@ -45,7 +54,9 @@
         a:ellipsize="end"
         a:paddingEnd="4dip"
         a:singleLine="true"
-        a:textAppearance="?android:attr/textAppearanceSmall" />
+        a:textAppearance="?android:attr/textAppearanceSmall"
+        a:textColor="@color/mywave_muted"
+        a:textSize="12sp" />
 
     <TextView
         a:id="@+id/select_album_year"
@@ -56,7 +67,9 @@
         a:ellipsize="end"
         a:paddingEnd="4dip"
         a:singleLine="true"
-        a:textAppearance="?android:attr/textAppearanceSmall" />
+        a:textAppearance="?android:attr/textAppearanceSmall"
+        a:textColor="@color/mywave_muted"
+        a:textSize="12sp" />
 
     <TextView
         a:id="@+id/select_album_song_count"
@@ -67,7 +80,9 @@
         a:ellipsize="none"
         a:paddingEnd="4dip"
         a:singleLine="true"
-        a:textAppearance="?android:attr/textAppearanceSmall" />
+        a:textAppearance="?android:attr/textAppearanceSmall"
+        a:textColor="@color/mywave_muted"
+        a:textSize="12sp" />
 
     <TextView
         a:id="@+id/select_album_duration"
@@ -78,6 +93,8 @@
         a:ellipsize="none"
         a:paddingEnd="4dip"
         a:singleLine="true"
-        a:textAppearance="?android:attr/textAppearanceSmall" />
+        a:textAppearance="?android:attr/textAppearanceSmall"
+        a:textColor="@color/mywave_muted"
+        a:textSize="12sp" />
 
 </RelativeLayout>

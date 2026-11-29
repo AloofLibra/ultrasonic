@@ -9,7 +9,6 @@
     <string name="background_task.ssl_cert_error">HTTPS certificate error: %1$s.</string>
     <string name="background_task.ssl_error">SSL connection exception. Please check server certificate.</string>
     <string name="button_bar.bookmarks">Bookmarks</string>
-    <string name="button_bar.browse">Media Library</string>
     <string name="button_bar.chat">Chat</string>
     <string name="button_bar.now_playing">Now Playing</string>
     <string name="buttons.play">Play</string>
@@ -27,18 +26,18 @@
     <string name="chat.send_button">Send</string>
     <string name="chat.user_avatar">Avatar image</string>
     <string name="common.album">Album</string>
-    <string name="common.appname">Ultrasonic</string>
+    <string name="common.appname">MyWave Player</string>
     <string name="common.artist">Artist</string>
     <string name="common.cancel">Cancel</string>
     <string name="common.comment">Comment</string>
     <string name="common.confirm">Confirm</string>
     <string name="common.delete">Delete</string>
-    <string name="common.download">Download</string>
+    <string name="common.download">Download for offline</string>
     <string name="common.info">Details</string>
     <string name="common.multiple_genres">Multiple Genres</string>
     <string name="common.name">Name</string>
     <string name="common.ok">OK</string>
-    <string name="common.pin">Pin</string>
+    <string name="common.pin">Keep offline</string>
     <string name="common.play_last">Play Last</string>
     <string name="common.play_next">Play Next</string>
     <string name="common.play_now">Play Now</string>
@@ -47,14 +46,14 @@
     <string name="common.save">Save</string>
     <string name="common.select_all">Select all</string>
     <string name="common.title">Title</string>
-    <string name="common.unpin">Unpin</string>
+    <string name="common.unpin">Stop keeping offline</string>
     <string name="common.delete_selection_confirmation">Do you really want to delete the current selection?</string>
     <string name="common.unpin_selection_confirmation">Do you really want to unpin the current selection?</string>
     <string name="common.various_artists">Various Artists</string>
     <string name="delete_playlist">Do you want to delete %1$s</string>
     <string name="download.bookmark_removed" formatted="false">Bookmark removed.</string>
     <string name="download.bookmark_set_at_position" formatted="false">Bookmark set at %s.</string>
-    <string name="download.empty">Nothing is downloading</string>
+    <string name="download.empty">No offline tracks yet. Long-press a track and choose Download.</string>
     <string name="playlist.empty">Playlist is empty</string>
     <string name="download.jukebox_not_authorized">Remote control is not allowed. Please enable jukebox mode in <b>Users &gt; Settings</b> on your Subsonic server.</string>
     <string name="download.jukebox_off">Turned off remote control. Music is played on phone.</string>
@@ -121,15 +120,11 @@
     <string name="main.songs_starred">Starred</string>
     <string name="main.songs_title">Songs</string>
     <string name="main.videos">Videos</string>
-    <string name="main.welcome_text_demo">To use Ultrasonic with your own music you will need your <b>own server</b>. \n\n➤ In case you want to try out the app first, it can add a demo server now. \n\n➤ Otherwise you can configure your server in the <b>settings</b>.</string>
-    <string name="main.welcome_title">Welcome to Ultrasonic!</string>
-    <string name="main.welcome_cancel">Take me to the settings</string>
     <string name="menu.about">About</string>
     <string name="menu.common">Common</string>
     <string name="menu.deleted_playlist">Deleted playlist %s</string>
     <string name="menu.deleted_playlist_error">Failed to delete playlist %s</string>
     <string name="menu.downloads">Downloads</string>
-    <string name="menu.exit">Exit</string>
     <string name="menu.settings">Settings</string>
     <string name="menu.refresh">Refresh</string>
     <string name="music_library.label">Media Library</string>
@@ -147,7 +142,6 @@
     <string name="select_album.empty">No media found</string>
     <string name="select_album.n_selected">%d tracks selected</string>
     <string name="select_album.no_network">Warning: No usable network available.\n If you are using mobile data, you may need to allow downloads on metered connections in the settings.</string>
-    <string name="select_album.no_sdcard">Error: No SD card available.</string>
     <string name="select_album.play_all">Play All</string>
     <string name="select_artist.all_folders">All Folders</string>
     <string name="select_artist.folder">Select Folder</string>
@@ -257,15 +251,8 @@
     <string name="settings.preload">Songs To Preload</string>
     <string name="settings.parallel_downloads">How many song to download in parallel</string>
     <string name="settings.preload_1">1 song</string>
-    <string name="settings.preload_10">10 songs</string>
     <string name="settings.preload_2">2 songs</string>
     <string name="settings.preload_3">3 songs</string>
-    <string name="settings.preload_5">5 songs</string>
-    <string name="settings.preload_50">50 songs</string>
-    <string name="settings.preload_100">100 songs</string>
-    <string name="settings.preload_500">500 songs</string>
-    <string name="settings.preload_1000">1000 songs</string>
-    <string name="settings.preload_unlimited">Unlimited</string>
     <string name="settings.scrobble_summary">Remember to set up your user and password in the Scrobble service(s) on the server</string>
     <string name="settings.scrobble_title">Scrobble my plays</string>
     <string name="settings.search_1">1</string>
@@ -342,7 +329,6 @@
     <string name="download.bookmark_set">Set Bookmark</string>
     <string name="download.bookmark_delete">Delete Bookmark</string>
     <string name="download.menu_star">Star</string>
-    <string name="download.menu_unstar">Unstar</string>
     <string name="download.menu_clear_playlist">Clear Playlist</string>
     <string name="button_bar.shares">Shares</string>
     <string name="select_share.empty">No shares available on server</string>

@@ -242,21 +242,7 @@ open class RESTMusicService(
         val response = API.getPlaylist(id).execute().throwOnFailure()
 
         val playlist = response.body()!!.playlist.toMusicDirectoryDomainEntity(activeServerId)
-        savePlaylist(name, playlist)
-
         return playlist
-    }
-
-    @Throws(IOException::class)
-    private fun savePlaylist(
-        name: String,
-        playlist: MusicDirectory
-    ) {
-        val playlistFile = FileUtil.getPlaylistFile(
-            activeServerProvider.getActiveServer().name, name
-        )
-
-        FileUtil.savePlaylist(playlistFile, playlist, name)
     }
 
     @Throws(Exception::class)
@@ -439,11 +425,19 @@ open class RESTMusicService(
         val songOffset = if (offset < 0) 0 else offset
 
         // Use semantically correct call
-        val response = if (save) {
+        var response = if (save) {
             API.download(song.id, maxBitrate, offset = songOffset)
                 .execute().toStreamResponse()
         } else {
             API.stream(song.id, maxBitrate, offset = songOffset)
+                .execute().toStreamResponse()
+        }
+
+        // Octo may acknowledge an external download without returning audio.
+        if (save && response.responseHttpCode in 200..299 &&
+            response.apiError == null && response.stream == null
+        ) {
+            response = API.stream(song.id, maxBitrate, offset = songOffset)
                 .execute().toStreamResponse()
         }
 
@@ -472,13 +466,12 @@ open class RESTMusicService(
         Timber.i("Start")
 
         // Get the request from Retrofit, but don't execute it!
-        val request = API.stream(id).request()
+        val request = API.stream(id, maxBitRate, format).request()
 
         // Create a new call with the request, and execute ist on our custom client
-        val response = streamClient.newCall(request).execute()
+        val url = streamClient.newCall(request).execute().use { it.request.url }
 
         // The complete url :)
-        val url = response.request.url
 
         Timber.i("Done")
 

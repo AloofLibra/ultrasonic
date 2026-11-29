@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="playlist_add_title">Add to playlist</string>
+    <string name="playlist_add_loading">Choose a playlist · Loading…</string>
+    <string name="playlist_add_saving">Adding tracks…</string>
+    <string name="playlist_add_empty">No writable playlists. Create a playlist on your server first.</string>
+    <string name="playlist_add_failed">Could not add tracks. Check the connection and playlist permissions.</string>
+    <string name="playlist_add_success">Added to playlist</string>
+</resources>

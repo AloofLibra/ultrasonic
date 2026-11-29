@@ -72,6 +72,15 @@ class UApp : MultiDexApplication() {
         startKoin()
     }
 
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level == android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW ||
+            level == android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL ||
+            level >= android.content.ComponentCallbacks2.TRIM_MEMORY_BACKGROUND) {
+            org.moire.ultrasonic.service.MemoryAudioCache.instance.clear()
+        }
+    }
+
     internal fun startKoin() {
         initiated = true
         startKoin {

@@ -1,0 +1,49 @@
+<?xml version="1.0" ?>
+<androidx.core.widget.NestedScrollView xmlns:a="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" a:layout_width="match_parent" a:layout_height="match_parent" a:fillViewport="true" a:scrollbars="none" a:clipToPadding="false">
+    <LinearLayout a:layout_width="match_parent" a:layout_height="wrap_content" a:orientation="vertical" a:paddingTop="22dp" a:paddingBottom="22dp">
+        <LinearLayout a:layout_width="match_parent" a:layout_height="wrap_content" a:orientation="horizontal" a:gravity="center_vertical" a:paddingStart="22dp" a:paddingEnd="22dp">
+            <LinearLayout a:layout_width="0dp" a:layout_height="wrap_content" a:layout_weight="1" a:orientation="vertical">
+                <TextView a:layout_width="match_parent" a:layout_height="wrap_content" a:text="@string/mywave_home_frequency" a:textSize="11sp" a:textColor="@color/mywave_muted" a:letterSpacing="0.16" a:textAllCaps="true"/>
+                <TextView a:layout_width="match_parent" a:layout_height="wrap_content" a:text="@string/mywave_home_greeting" a:textSize="27sp" a:layout_marginTop="7dp" a:fontFamily="sans-serif-medium" a:textColor="@color/mywave_text"/>
+            </LinearLayout>
+            <com.google.android.material.button.MaterialButton a:id="@+id/home_profile" style="@style/MyWaveProfileButton" a:layout_width="48dp" a:layout_height="48dp" a:contentDescription="@string/mywave_home_space"/>
+        </LinearLayout>
+        <LinearLayout a:layout_width="match_parent" a:layout_height="wrap_content" a:orientation="vertical">
+            <FrameLayout a:layout_width="match_parent" a:layout_height="248dp" a:clipChildren="true">
+                <org.moire.ultrasonic.view.WaveOrbitView a:id="@+id/wave_orbit" a:layout_width="match_parent" a:layout_height="match_parent" a:importantForAccessibility="no"/>
+                <LinearLayout a:layout_width="wrap_content" a:layout_height="wrap_content" a:layout_gravity="center" a:gravity="center_vertical" a:orientation="horizontal" a:padding="8dp">
+                    <com.google.android.material.button.MaterialButton a:id="@+id/start_wave" a:layout_width="60dp" a:layout_height="60dp" a:minWidth="0dp" a:minHeight="0dp" a:padding="0dp" a:contentDescription="@string/mywave_start" app:icon="@drawable/media_start" app:iconSize="27dp" app:iconPadding="0dp" app:iconGravity="textStart" app:iconTint="#162D30" app:backgroundTint="@color/mywave_cyan" app:cornerRadius="30dp" a:insetTop="0dp" a:insetBottom="0dp"/>
+                    <LinearLayout a:layout_width="wrap_content" a:layout_height="wrap_content" a:layout_marginStart="15dp" a:orientation="vertical">
+                        <TextView a:layout_width="match_parent" a:layout_height="wrap_content" a:text="@string/mywave_wave" a:textSize="32sp" a:fontFamily="sans-serif-medium" a:letterSpacing="-0.035" a:textColor="@color/mywave_text"/>
+                        <TextView a:layout_width="match_parent" a:layout_height="wrap_content" a:text="@string/mywave_home_tagline" a:textSize="11sp" a:textColor="@color/mywave_muted" a:layout_marginTop="4dp"/>
+                    </LinearLayout>
+                </LinearLayout>
+                <ProgressBar a:id="@+id/wave_loading" style="?android:attr/progressBarStyleSmall" a:layout_width="24dp" a:layout_height="24dp" a:layout_gravity="bottom|center_horizontal" a:layout_marginBottom="16dp" a:visibility="gone" a:importantForAccessibility="no"/>
+            </FrameLayout>
+            <LinearLayout a:layout_width="match_parent" a:layout_height="wrap_content" a:orientation="vertical" a:background="@drawable/mywave_home_balance" a:padding="16dp" a:layout_marginStart="22dp" a:layout_marginEnd="22dp">
+                <TextView a:layout_width="match_parent" a:layout_height="wrap_content" a:text="@string/mywave_home_balance" a:textSize="12sp" a:textColor="@color/mywave_text"/>
+                <SeekBar a:id="@+id/wave_discovery" a:layout_width="match_parent" a:layout_height="48dp" a:max="100" a:progress="60" a:progressTint="@color/mywave_accent" a:thumbTint="@color/mywave_accent" a:contentDescription="@string/mywave_home_balance"/>
+                <LinearLayout a:layout_width="match_parent" a:layout_height="wrap_content" a:orientation="horizontal">
+                    <TextView a:layout_width="0dp" a:layout_height="wrap_content" a:text="@string/mywave_home_familiar" a:textSize="11sp" a:textColor="@color/mywave_muted" a:layout_weight="1"/>
+                    <TextView a:layout_width="0dp" a:layout_height="wrap_content" a:text="@string/mywave_home_discovery" a:textSize="11sp" a:textColor="@color/mywave_muted" a:layout_weight="1" a:gravity="end"/>
+                </LinearLayout>
+            </LinearLayout>
+            <TextView a:layout_width="match_parent" a:layout_height="wrap_content" a:text="@string/mywave_ready" a:textSize="11sp" a:textColor="@color/mywave_muted" a:id="@+id/wave_status" a:layout_marginTop="10dp" a:gravity="center" a:accessibilityLiveRegion="polite" a:paddingStart="22dp" a:paddingEnd="22dp"/>
+        </LinearLayout>
+        <Space a:layout_width="1dp" a:layout_height="24dp"/>
+        <LinearLayout a:layout_width="match_parent" a:layout_height="wrap_content" a:orientation="vertical" a:paddingStart="22dp" a:paddingEnd="22dp">
+            <TextView a:layout_width="match_parent" a:layout_height="wrap_content" a:text="@string/mywave_home_your_music" a:textSize="21sp" a:layout_marginBottom="14dp" a:fontFamily="sans-serif-medium" a:textColor="@color/mywave_text"/>
+            <LinearLayout a:layout_width="match_parent" a:layout_height="wrap_content" a:layout_marginBottom="9dp" a:orientation="horizontal" a:baselineAligned="false">
+                <com.google.android.material.button.MaterialButton a:id="@+id/home_discover" style="@style/MyWaveHomeQuick" a:layout_width="0dp" a:layout_height="wrap_content" a:layout_weight="1" a:text="@string/mywave_library" app:icon="@drawable/ic_menu_browse"/>
+                <com.google.android.material.button.MaterialButton a:id="@+id/home_favorites" style="@style/MyWaveHomeQuick" a:layout_width="0dp" a:layout_height="wrap_content" a:layout_weight="1" a:text="@string/mywave_favorites" app:icon="@drawable/star_full_outline" a:layout_marginStart="9dp" app:iconTint="@color/mywave_cyan"/>
+            </LinearLayout>
+            <LinearLayout a:layout_width="match_parent" a:layout_height="wrap_content" a:layout_marginBottom="9dp" a:orientation="horizontal" a:baselineAligned="false">
+                <com.google.android.material.button.MaterialButton a:id="@+id/home_playlists" style="@style/MyWaveHomeQuick" a:layout_width="0dp" a:layout_height="wrap_content" a:layout_weight="1" a:text="@string/playlist.label" app:icon="@drawable/ic_menu_playlists"/>
+                <com.google.android.material.button.MaterialButton a:id="@+id/home_downloads" style="@style/MyWaveHomeQuick" a:layout_width="0dp" a:layout_height="wrap_content" a:layout_weight="1" a:text="@string/mywave_home_offline_music" app:icon="@drawable/ic_menu_download" a:layout_marginStart="9dp" app:iconTint="@color/mywave_cyan"/>
+            </LinearLayout>
+            <com.google.android.material.button.MaterialButton a:id="@+id/home_continue" style="@style/MyWaveHomeUtility" a:layout_width="match_parent" a:layout_height="wrap_content" a:text="@string/mywave_continue" app:icon="@drawable/media_start" a:layout_marginTop="6dp"/>
+            <com.google.android.material.button.MaterialButton a:id="@+id/home_upload" style="@style/MyWaveHomeUtility" a:layout_width="match_parent" a:layout_height="wrap_content" a:text="@string/mywave_upload" app:icon="@drawable/ic_add_white" a:layout_marginTop="6dp"/>
+            <com.google.android.material.button.MaterialButton a:id="@+id/home_server" style="@style/MyWaveHomeUtility" a:layout_width="match_parent" a:layout_height="wrap_content" a:text="@string/mywave_connect" app:icon="@drawable/ic_menu_select_server" a:layout_marginTop="6dp"/>
+        </LinearLayout>
+    </LinearLayout>
+</androidx.core.widget.NestedScrollView>

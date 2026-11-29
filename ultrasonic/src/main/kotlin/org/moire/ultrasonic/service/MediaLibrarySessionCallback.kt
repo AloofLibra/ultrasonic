@@ -20,7 +20,6 @@ import androidx.media3.common.MediaMetadata.MEDIA_TYPE_MIXED
 import androidx.media3.common.MediaMetadata.MEDIA_TYPE_PLAYLIST
 import androidx.media3.common.Player
 import androidx.media3.common.Rating
-import androidx.media3.common.StarRating
 import androidx.media3.session.CommandButton
 import androidx.media3.session.LibraryResult
 import androidx.media3.session.MediaLibraryService
@@ -104,6 +103,7 @@ class MediaLibrarySessionCallback :
 
     private val activeServerProvider: ActiveServerProvider by inject()
     private val playbackStateSerializer: PlaybackStateSerializer by inject()
+    private val waveController: WaveController by inject()
 
     private val serviceJob = SupervisorJob()
     private val serviceScope = CoroutineScope(Dispatchers.IO + serviceJob)
@@ -252,6 +252,11 @@ class MediaLibrarySessionCallback :
     ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> {
         val result = SettableFuture.create<MediaSession.MediaItemsWithStartPosition>()
         serviceScope.launch {
+            val wave = withContext(Dispatchers.Main) { waveController.restoredQueue() }
+            if (wave != null) {
+                result.set(wave)
+                return@launch
+            }
             val state = playbackStateSerializer.deserializeNow()
             if (state != null) {
                 result.set(state.toMediaItemsWithStartPosition())
@@ -259,6 +264,8 @@ class MediaLibrarySessionCallback :
                     mediaSession.player.shuffleModeEnabled = state.shufflePlay
                     mediaSession.player.repeatMode = state.repeatMode
                 }
+            } else {
+                result.set(MediaSession.MediaItemsWithStartPosition(emptyList(), 0, 0))
             }
         }
         return result
@@ -463,11 +470,6 @@ class MediaLibrarySessionCallback :
         val mediaItem = session.player.currentMediaItem
 
         if (mediaItem != null) {
-            if (rating is HeartRating) {
-                mediaItem.toTrack().starred = rating.isHeart
-            } else if (rating is StarRating) {
-                mediaItem.toTrack().userRating = rating.starRating.toInt()
-            }
             return onSetRating(
                 session,
                 controller,
@@ -485,22 +487,13 @@ class MediaLibrarySessionCallback :
         mediaId: String,
         rating: Rating
     ): ListenableFuture<SessionResult> {
-        // TODO: Through this methods it is possible to set a rating on an arbitrary MediaItem.
-        // Right now the ratings are submitted, yet the underlying track is only updated when
-        // coming from the other onSetRating(session, controller, rating)
+        val source = (0 until session.player.mediaItemCount)
+            .map { session.player.getMediaItemAt(it) }
+            .firstOrNull { it.mediaId == mediaId }?.toTrack()?.serverId
+            ?: ActiveServerProvider.getActiveServerId()
         return serviceScope.future {
-            Timber.i(controller.packageName)
-            // This function even though its declared in AutoMediaBrowserCallback.kt is
-            // actually called every time we set the rating on an MediaItem.
-            // To avoid an event loop it does not emit a RatingUpdate event,
-            // but calls the Manager directly
-            RatingManager.instance.submitRating(
-                RatingUpdate(
-                    id = mediaId,
-                    rating = rating
-                )
-            )
-            return@future SessionResult(RESULT_SUCCESS)
+            RatingManager.instance.submitRating(RatingUpdate(mediaId, rating, serverId = source))
+            SessionResult(RESULT_SUCCESS)
         }
     }
 
@@ -1030,7 +1023,7 @@ class MediaLibrarySessionCallback :
 
         return mainScope.future {
             val playlists = serviceScope.future {
-                callWithErrorHandling { musicService.getPlaylists(true) }
+                callWithErrorHandling { musicService.getPlaylists(false) }
             }.await()
 
             playlists?.map { playlist ->

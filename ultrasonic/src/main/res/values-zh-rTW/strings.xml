@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources xmlns:tools="http://schemas.android.com/tools">
     <string name="button_bar.bookmarks">書籤</string>
-    <string name="button_bar.browse">媒體庫</string>
     <string name="button_bar.now_playing">正在播放</string>
     <string name="buttons.play">播放</string>
     <string name="buttons.pause">暫停</string>
@@ -60,7 +59,6 @@
     <string name="menu.about">關於</string>
     <string name="menu.common">一般</string>
     <string name="menu.downloads">下載</string>
-    <string name="menu.exit">離開</string>
     <string name="menu.settings">設定</string>
     <string name="music_library.label">媒體庫</string>
     <string name="playlist.label">播放清單</string>
@@ -121,7 +119,6 @@
     <string name="settings.network_timeout_15000">15 秒</string>
     <string name="settings.network_timeout_30000">30 秒</string>
     <string name="settings.playback.bluetooth_disabled">已停用</string>
-    <string name="settings.preload_unlimited">不限制</string>
     <string name="settings.server_name">名稱</string>
     <string name="settings.theme_title">主題</string>
     <string name="time_span_disabled">已停用</string>
@@ -134,7 +131,7 @@
     <string name="download.jukebox_server_too_old">不支援遠端控制，請升級您的 Subsonic 伺服器。</string>
     <string name="podcasts.label">播客</string>
     <string name="common.unpin_selection_confirmation">您真的要取消固定目前選取的項目嗎？</string>
-    <string name="common.appname">Ultrasonic</string>
+    <string name="common.appname">MyWave Player</string>
     <string name="background_task.ssl_error">SSL 連線異常。請檢查伺服器憑證。</string>
     <string name="common.pin">固定</string>
     <string name="chat.send_button">傳送</string>
@@ -179,7 +176,6 @@
     <string name="background_task.not_found">找不到資源，請檢查伺服器位址。</string>
     <string name="download.repeat_single">單曲循環播放</string>
     <string name="language.hu">匈牙利語</string>
-    <string name="main.welcome_cancel">前往設定</string>
     <string name="language.zh_TW">繁體中文（臺灣）</string>
     <string name="download.repeat_off">關閉循環播放</string>
     <string name="jukebox.is_default">預設使用點唱機</string>
@@ -190,13 +186,7 @@
     <string name="language.en">英語</string>
     <string name="language.pt">葡萄牙語</string>
     <string name="main.songs_title">歌曲</string>
-    <string name="main.welcome_title">歡迎！</string>
     <string name="menu.deleted_playlist">已刪除播放清單 %s</string>
-    <string name="main.welcome_text_demo">要使用 Ultrasonic 播放您的音樂，需要您 <b>自己的伺服器</b>。
-\n
-\n➤ 如果您想嘗試此應用程式， 可以添加一個演示伺服器。
-\n
-\n➤ 此外，可在 <b>設定</b> 中配置您的伺服器。</string>
     <string name="menu.deleted_playlist_error">播放清單刪除失敗 %s</string>
     <string name="search.no_match">沒有匹配的結果，請重試</string>
     <string name="select_album.empty">找不到媒體</string>
@@ -217,7 +207,6 @@
     <string name="settings.appearance_title">外觀</string>
     <string name="settings.clear_bookmark_summary">歌曲播放完畢後清除書籤</string>
     <string name="settings.disc_sort">依光碟排序歌曲</string>
-    <string name="select_album.no_sdcard">錯誤：無可用的 SD 卡。</string>
     <string name="select_album.no_network">警告：目前沒有可用的網路。
 \n 如果您要使用行動數據，您需要在設定中允許使用計量付費網路連線下載。</string>
     <string name="select_album.play_all">播放全部</string>
@@ -235,7 +224,6 @@
     <string name="settings.search_20">20</string>
     <string name="settings.search_75">75</string>
     <string name="settings.share_minutes">分鐘</string>
-    <string name="settings.preload_500">500 首歌</string>
     <string name="settings.max_bitrate_112">112 Kbps</string>
     <string name="settings.preload_1">1 首歌</string>
     <string name="settings.search_3">3</string>
@@ -252,12 +240,10 @@
     <string name="settings.server_address">伺服器地址</string>
     <string name="settings.network_timeout_60000">60 秒</string>
     <string name="settings.search_5">5</string>
-    <string name="settings.preload_100">100 首歌</string>
     <string name="settings.theme_light">明色</string>
     <string name="settings.max_bitrate_96">96 Kbps</string>
     <string name="util.bytes_format.kilobyte">0 KB</string>
     <string name="settings.override_language">覆寫當前語言</string>
-    <string name="settings.preload_5">5 首歌</string>
     <string name="settings.search_250">250</string>
     <string name="settings.max_bitrate_192">192 Kbps</string>
     <string name="settings.max_bitrate_80">80 Kbps</string>
@@ -266,9 +252,7 @@
     <string name="settings.search_100">100</string>
     <string name="main.video" tools:ignore="UnusedResources">影片</string>
     <string name="time_span_disable">禁用</string>
-    <string name="settings.preload_50">50 首歌</string>
     <string name="song_details.kbps">%d kbps</string>
-    <string name="settings.preload_10">10 首歌</string>
     <string name="settings.max_bitrate_256">256 Kbps</string>
     <string name="settings.max_bitrate_32">32 Kbps</string>
     <string name="settings.max_bitrate_320">320 Kbps</string>
@@ -289,7 +273,6 @@
     <string name="settings.theme_dark">暗色</string>
     <string name="util.no_time" tools:ignore="TypographyDashes">-:--</string>
     <string name="util.bytes_format.megabyte">0.00 MB</string>
-    <string name="settings.preload_1000">1000 首歌</string>
     <string name="settings.server_password">密碼</string>
     <string name="settings.share_days">天</string>
     <string name="settings.max_bitrate_128">128 Kbps</string>

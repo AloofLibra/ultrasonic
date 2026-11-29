@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="playlist_add_title">Добавить в плейлист</string>
+    <string name="playlist_add_loading">Выберите плейлист · Загрузка…</string>
+    <string name="playlist_add_saving">Добавление треков…</string>
+    <string name="playlist_add_empty">Нет доступных для записи плейлистов. Сначала создайте плейлист на сервере.</string>
+    <string name="playlist_add_failed">Не удалось добавить треки. Проверьте соединение и права на плейлист.</string>
+    <string name="playlist_add_success">Добавлено в плейлист</string>
+</resources>

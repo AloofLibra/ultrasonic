@@ -10,10 +10,16 @@ package org.moire.ultrasonic.service
 import androidx.media3.common.HeartRating
 import androidx.media3.common.StarRating
 import io.reactivex.rxjava3.disposables.CompositeDisposable
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import org.moire.ultrasonic.data.ActiveServerProvider
+import org.moire.ultrasonic.util.MediaItemConverter
 import org.moire.ultrasonic.data.RatingUpdate
 import org.moire.ultrasonic.service.MusicServiceFactory.getMusicService
 import timber.log.Timber
@@ -27,7 +33,7 @@ import timber.log.Timber
 class RatingManager : CoroutineScope by CoroutineScope(Dispatchers.Default) {
     private val rxBusSubscription: CompositeDisposable = CompositeDisposable()
 
-    var lastUpdate: RatingUpdate? = null
+    private val submissions = Mutex()
 
     init {
         rxBusSubscription += RxBus.ratingSubmitterObservable.subscribe {
@@ -36,47 +42,37 @@ class RatingManager : CoroutineScope by CoroutineScope(Dispatchers.Default) {
     }
 
     internal fun submitRating(update: RatingUpdate) {
-        // Don't submit the same rating twice
-        if (update.id == lastUpdate?.id && update.rating == lastUpdate?.rating) return
-
         val service = getMusicService()
-        val id = update.id
-
-        Timber.i("Submitting rating to server: ${update.rating} for $id")
-
-        if (update.rating is HeartRating) {
-            launch {
-                var success = false
-                withContext(Dispatchers.IO) {
-                    try {
-                        if (update.rating.isHeart) service.star(id)
-                        else service.unstar(id)
-                        success = true
-                    } catch (all: Exception) {
-                        Timber.e(all)
+        val serverId = ActiveServerProvider.getActiveServerId()
+        // Enter in request order; a slower response must not overwrite a later rating.
+        launch(start = CoroutineStart.UNDISPATCHED) {
+            submissions.withLock {
+                if (service !== getMusicService() ||
+                    serverId != ActiveServerProvider.getActiveServerId() ||
+                    (update.serverId != null && update.serverId != serverId)) return@withLock
+                val success = try {
+                    withContext(Dispatchers.IO) {
+                        when (val rating = update.rating) {
+                            is HeartRating -> if (rating.isHeart) service.star(update.id)
+                                else service.unstar(update.id)
+                            is StarRating -> service.setRating(update.id, rating.starRating.toInt())
+                            else -> error("Unsupported rating")
+                        }
                     }
+                    true
+                } catch (error: Exception) {
+                    if (error is CancellationException) throw error
+                    Timber.e(error)
+                    false
                 }
-                RxBus.ratingPublished.onNext(
-                    update.copy(success = success)
-                )
-            }
-        } else if (update.rating is StarRating) {
-            launch {
-                var success = false
-                withContext(Dispatchers.IO) {
-                    try {
-                        getMusicService().setRating(id, update.rating.starRating.toInt())
-                        success = true
-                    } catch (all: Exception) {
-                        Timber.e(all)
-                    }
+                if (service !== getMusicService() ||
+                    serverId != ActiveServerProvider.getActiveServerId()) return@withLock
+                if (success) {
+                    MediaItemConverter.updateRating(serverId, update.id, update.rating)
                 }
-                RxBus.ratingPublished.onNext(
-                    update.copy(success = success)
-                )
+                RxBus.ratingPublished.onNext(update.copy(success = success, serverId = serverId))
             }
         }
-        lastUpdate = update
     }
 
     companion object {

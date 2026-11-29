@@ -16,6 +16,8 @@ object Utils {
 
         val downloadMenuItem = popup.menu.findItem(R.id.menu_download)
         downloadMenuItem?.isVisible = !ActiveServerProvider.isOffline()
+        popup.menu.findItem(R.id.song_menu_download)?.isVisible = !ActiveServerProvider.isOffline()
+        popup.menu.findItem(R.id.song_menu_add_to_playlist)?.isVisible = !ActiveServerProvider.isOffline()
 
         var shareButton = popup.menu.findItem(R.id.menu_item_share)
         shareButton?.isVisible = !ActiveServerProvider.isOffline()

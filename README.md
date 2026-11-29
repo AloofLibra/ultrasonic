@@ -1,4 +1,9 @@
-# Ultrasonic
+# MyWave Player
+
+Форк Ultrasonic 4.8.0 для Octo и Android 5.1. Возможности, настройка сервера,
+сборка и ограничения описаны в [MYWAVE.md](MYWAVE.md).
+
+## Происхождение: Ultrasonic
 
 Ultrasonic is free and open-source music streaming Android client for
 [Subsonic][subsonic] [API][subapi] (version 1.7.0 or higher) compatible

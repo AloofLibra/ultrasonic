@@ -9,21 +9,25 @@ package org.moire.ultrasonic.fragment.legacy
 
 import android.annotation.SuppressLint
 import android.os.Bundle
+import android.content.res.ColorStateList
 import android.text.Spannable
 import android.text.SpannableString
 import android.text.method.LinkMovementMethod
 import android.text.util.Linkify
-import android.view.ContextMenu
-import android.view.ContextMenu.ContextMenuInfo
 import android.view.LayoutInflater
-import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
-import android.widget.AdapterView.AdapterContextMenuInfo
 import android.widget.ArrayAdapter
 import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.ListView
+import android.widget.LinearLayout
+import android.widget.PopupMenu
+import androidx.core.content.ContextCompat
+import com.google.android.material.bottomsheet.BottomSheetDialog
+import com.google.android.material.bottomsheet.BottomSheetBehavior
+import com.google.android.material.button.MaterialButton
+import com.google.android.material.color.MaterialColors
 import android.widget.TextView
 import androidx.lifecycle.lifecycleScope
 import androidx.navigation.fragment.findNavController
@@ -61,6 +65,7 @@ class PlaylistsFragment : ScopeFragment(), KoinScopeComponent, RefreshableFragme
     private var playlistsListView: ListView? = null
     private var emptyTextView: View? = null
     private var playlistAdapter: ArrayAdapter<Playlist>? = null
+    private var playlistActionsDialog: BottomSheetDialog? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -91,7 +96,10 @@ class PlaylistsFragment : ScopeFragment(), KoinScopeComponent, RefreshableFragme
             )
             findNavController().navigate(action)
         }
-        registerForContextMenu(playlistsListView!!)
+        playlistsListView?.setOnItemLongClickListener { parent, row, position, _ ->
+            showPlaylistActions(row, parent.getItemAtPosition(position) as Playlist)
+            true
+        }
         setTitle(this, R.string.playlist_label)
         load(false)
     }
@@ -117,23 +125,54 @@ class PlaylistsFragment : ScopeFragment(), KoinScopeComponent, RefreshableFragme
         }
     }
 
-    override fun onCreateContextMenu(menu: ContextMenu, view: View, menuInfo: ContextMenuInfo?) {
-        super.onCreateContextMenu(menu, view, menuInfo)
-        val inflater = requireActivity().menuInflater
-        if (isOffline()) inflater.inflate(
-            R.menu.select_playlist_context_offline,
-            menu
-        ) else inflater.inflate(R.menu.select_playlist_context, menu)
-        val downloadMenuItem = menu.findItem(R.id.playlist_menu_download)
-        if (downloadMenuItem != null) {
-            downloadMenuItem.isVisible = !isOffline()
-        }
+    override fun onDestroyView() {
+        playlistActionsDialog?.dismiss()
+        playlistActionsDialog = null
+        super.onDestroyView()
     }
 
-    override fun onContextItemSelected(menuItem: MenuItem): Boolean {
-        val info = menuItem.menuInfo as AdapterContextMenuInfo
-        val playlist = playlistsListView?.getItemAtPosition(info.position) as Playlist
-        when (menuItem.itemId) {
+    @SuppressLint("InflateParams")
+    private fun showPlaylistActions(anchor: View, playlist: Playlist) {
+        playlistActionsDialog?.dismiss()
+        val dialog = BottomSheetDialog(requireContext())
+        val content = layoutInflater.inflate(R.layout.mywave_playlist_actions_sheet, null)
+        content.findViewById<TextView>(R.id.mywave_playlist_actions_title).text = playlist.name
+        val actions = content.findViewById<LinearLayout>(R.id.mywave_playlist_actions)
+        // Reuse the existing online/offline menu as the source of available actions.
+        val menu = PopupMenu(requireContext(), anchor).apply {
+            inflate(if (isOffline()) R.menu.select_playlist_context_offline
+                else R.menu.select_playlist_context)
+        }.menu
+        for (index in 0 until menu.size()) {
+            val item = menu.getItem(index)
+            val button = MaterialButton(requireContext()).apply {
+                text = item.title
+                minHeight = resources.getDimensionPixelSize(R.dimen.mywave_playlist_action_height)
+                cornerRadius = resources.getDimensionPixelSize(R.dimen.mywave_playlist_action_corner)
+                backgroundTintList = ColorStateList.valueOf(
+                    ContextCompat.getColor(context, R.color.mywave_playlist_action_surface))
+                setTextColor(if (item.itemId == R.id.playlist_menu_delete)
+                    MaterialColors.getColor(this, com.google.android.material.R.attr.colorError)
+                    else ContextCompat.getColor(context, R.color.mywave_text))
+                gravity = android.view.Gravity.START or android.view.Gravity.CENTER_VERTICAL
+                setOnClickListener {
+                    dialog.dismiss()
+                    onPlaylistAction(item.itemId, playlist)
+                }
+            }
+            actions.addView(button, LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        }
+        dialog.setContentView(content)
+        dialog.setOnDismissListener { playlistActionsDialog = null }
+        playlistActionsDialog = dialog
+        dialog.show()
+        dialog.behavior.skipCollapsed = true
+        dialog.behavior.state = BottomSheetBehavior.STATE_EXPANDED
+    }
+
+    private fun onPlaylistAction(actionId: Int, playlist: Playlist) {
+        when (actionId) {
             R.id.playlist_menu_pin -> {
                 DownloadUtil.justDownload(
                     action = DownloadAction.PIN,
@@ -191,11 +230,7 @@ class PlaylistsFragment : ScopeFragment(), KoinScopeComponent, RefreshableFragme
             R.id.playlist_update_info -> {
                 updatePlaylistInfo(playlist)
             }
-            else -> {
-                return super.onContextItemSelected(menuItem)
-            }
         }
-        return true
     }
 
     private fun deletePlaylist(playlist: Playlist) {

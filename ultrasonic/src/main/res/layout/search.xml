@@ -15,8 +15,12 @@
         <androidx.recyclerview.widget.RecyclerView
             a:id="@+id/recycler_view"
             a:layout_width="match_parent"
-            a:layout_height="0dip"
-            a:layout_weight="1.0" />
+            a:layout_height="match_parent"
+            a:paddingStart="12dp"
+            a:paddingEnd="12dp"
+            a:paddingBottom="12dp"
+            a:clipToPadding="false"
+            a:scrollbars="none" />
 
     </androidx.swiperefreshlayout.widget.SwipeRefreshLayout>
 

@@ -1,0 +1,6 @@
+<resources>
+    <string name="mywave_open_player">Открыть плеер</string>
+    <string name="mywave_stop_and_exit">Остановить музыку и закрыть</string>
+    <string name="mywave_search_prompt">Найдите песню, исполнителя или альбом</string>
+    <string name="mywave_rating_failed">Не удалось изменить оценку. Попробуйте ещё раз.</string>
+</resources>

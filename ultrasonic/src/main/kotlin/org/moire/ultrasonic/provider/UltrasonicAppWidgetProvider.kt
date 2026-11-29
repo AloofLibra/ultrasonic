@@ -25,6 +25,7 @@ import org.moire.ultrasonic.activity.NavigationActivity
 import org.moire.ultrasonic.domain.Track
 import org.moire.ultrasonic.receiver.UltrasonicIntentReceiver
 import org.moire.ultrasonic.util.Constants
+import org.moire.ultrasonic.util.Storage
 import timber.log.Timber
 
 /**
@@ -173,7 +174,11 @@ open class UltrasonicAppWidgetProvider : AppWidgetProvider() {
             var errorState: CharSequence? = null
 
             // Show error message?
-            val status = Environment.getExternalStorageState()
+            val status = if (Storage.isMediaRootWritable()) {
+                Environment.MEDIA_MOUNTED
+            } else {
+                Environment.getExternalStorageState()
+            }
             if (status == Environment.MEDIA_SHARED || status == Environment.MEDIA_UNMOUNTED) {
                 errorState = res.getText(R.string.widget_sdcard_busy)
             } else if (status == Environment.MEDIA_REMOVED) {

@@ -12,5 +12,6 @@ import androidx.media3.common.Rating
 data class RatingUpdate(
     val id: String,
     val rating: Rating,
-    val success: Boolean? = null
+    val success: Boolean? = null,
+    val serverId: Int? = null
 )

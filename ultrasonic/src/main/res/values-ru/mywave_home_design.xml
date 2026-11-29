@@ -1,0 +1,11 @@
+<resources>
+<string name="mywave_home_frequency">Ваша личная частота</string>
+<string name="mywave_home_greeting">Музыка для вас</string>
+<string name="mywave_home_space">Ваше пространство</string>
+<string name="mywave_home_tagline">Музыка, которая чувствует вас</string>
+<string name="mywave_home_balance">Доля новых песен</string>
+<string name="mywave_home_familiar">Знакомое</string>
+<string name="mywave_home_discovery">Открытия</string>
+<string name="mywave_home_your_music">Ваша музыка</string>
+<string name="mywave_home_offline_music">Без интернета</string>
+</resources>

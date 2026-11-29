@@ -1,105 +1,17 @@
-<?xml version="1.0" encoding="utf-8"?>
-<androidx.constraintlayout.widget.ConstraintLayout xmlns:a="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
-    xmlns:tools="http://schemas.android.com/tools"
-    a:id="@+id/download_button_bar_flipper"
-    a:layout_width="fill_parent"
-    a:layout_height="wrap_content"
-    a:layout_marginStart="12dp"
-    a:layout_marginTop="10dp"
-    a:layout_marginEnd="12dp">
-
-
-    <TextView
-        a:id="@+id/current_playing_song"
-        a:layout_width="wrap_content"
-        a:layout_height="wrap_content"
-        a:ellipsize="marquee"
-        a:gravity="left"
-        a:paddingRight="30dip"
-        a:singleLine="true"
-        a:textAppearance="@style/TextAppearance.Material3.TitleLarge"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="parent"
-        tools:text="Title" />
-
-    <TextView
-        a:id="@+id/current_playing_artist"
-        a:layout_width="0dp"
-        a:layout_height="wrap_content"
-        a:layout_marginEnd="10dp"
-        a:ellipsize="end"
-        a:gravity="left"
-        a:singleLine="true"
-        a:textAppearance="@style/TextAppearance.Material3.BodyMedium"
-        app:layout_constraintEnd_toStartOf="@+id/current_playing_track"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@+id/current_playing_song"
-        tools:text="Artist" />
-
-    <TextView
-        a:id="@+id/current_playing_album"
-        a:layout_width="0dp"
-        a:layout_height="wrap_content"
-        a:layout_marginEnd="10dp"
-        a:ellipsize="end"
-        a:gravity="start|left"
-        a:singleLine="true"
-        a:textAppearance="@style/TextAppearance.Material3.BodyMedium"
-        app:layout_constraintEnd_toStartOf="@+id/current_total_duration"
-        app:layout_constraintStart_toStartOf="@+id/current_playing_artist"
-        app:layout_constraintTop_toBottomOf="@+id/current_playing_artist"
-        tools:text="Album" />
-
-    <TextView
-        a:id="@+id/current_playing_genre"
-        a:layout_width="0dp"
-        a:layout_height="wrap_content"
-        a:layout_marginEnd="10dp"
-        a:ellipsize="end"
-        a:gravity="left"
-        a:singleLine="true"
-        a:textAppearance="@style/TextAppearance.Material3.BodyMedium"
-        app:layout_constraintEnd_toStartOf="@+id/current_playing_bitrate_format"
-        app:layout_constraintStart_toStartOf="@+id/current_playing_album"
-        app:layout_constraintTop_toBottomOf="@+id/current_playing_album"
-        tools:text="Genre" />
-
-
-    <TextView
-        a:id="@+id/current_playing_track"
-        a:layout_width="0dp"
-        a:layout_height="wrap_content"
-        a:ellipsize="start"
-        a:gravity="right"
-        a:text="0 / 0"
-        a:textAppearance="@style/TextAppearance.Material3.BodyMedium"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintTop_toTopOf="@id/current_playing_artist"
-        tools:ignore="HardcodedText" />
-
-    <TextView
-        a:id="@+id/current_total_duration"
-        a:layout_width="wrap_content"
-        a:layout_height="wrap_content"
-        a:ellipsize="start"
-        a:gravity="right"
-        a:text="@string/util.no_time"
-        a:textAppearance="@style/TextAppearance.Material3.BodyMedium"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintTop_toBottomOf="@+id/current_playing_track" />
-
-    <TextView
-        a:id="@+id/current_playing_bitrate_format"
-        a:layout_width="wrap_content"
-        a:layout_height="wrap_content"
-        a:ellipsize="start"
-        a:gravity="right"
-        a:singleLine="true"
-        a:textAppearance="@style/TextAppearance.Material3.BodyMedium"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintTop_toBottomOf="@+id/current_total_duration"
-        tools:text="Details" />
-
-
-</androidx.constraintlayout.widget.ConstraintLayout>
+<LinearLayout xmlns:a="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto"
+    a:id="@+id/download_button_bar_flipper" a:layout_width="match_parent" a:layout_height="wrap_content" a:minHeight="72dp" a:paddingTop="8dp" a:paddingBottom="8dp"
+    a:paddingStart="32dp" a:paddingEnd="24dp" a:orientation="horizontal" a:gravity="center_vertical">
+    <LinearLayout a:layout_width="0dp" a:layout_height="wrap_content" a:layout_weight="1" a:orientation="vertical">
+        <TextView a:id="@+id/current_playing_song" a:layout_width="match_parent" a:layout_height="wrap_content"
+            a:textSize="24sp" a:textStyle="bold" a:singleLine="true" a:ellipsize="end"
+            a:textColor="@color/mywave_player_text" />
+        <TextView a:id="@+id/current_playing_artist" a:layout_width="match_parent" a:layout_height="wrap_content"
+            a:layout_marginTop="6dp" a:textSize="13sp" a:singleLine="true" a:ellipsize="end"
+            a:textColor="@color/mywave_player_muted" />
+    </LinearLayout>
+    <com.google.android.material.button.MaterialButton a:id="@+id/mywave_like"
+        style="@style/Widget.Material3.Button.IconButton" a:layout_width="48dp" a:layout_height="48dp"
+        a:layout_marginStart="12dp" a:contentDescription="@string/mywave_like"
+        app:icon="@drawable/mywave_player_heart" app:iconSize="24dp" app:iconGravity="textEnd"
+        app:iconTint="@color/mywave_player_mint" />
+</LinearLayout>

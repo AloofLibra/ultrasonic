@@ -26,7 +26,7 @@ object Settings {
     @JvmStatic
     var theme by StringSetting(
         getKey(R.string.setting_key_theme),
-        getKey(R.string.setting_key_theme_day_night)
+        "mywave"
     )
 
     @JvmStatic
@@ -54,9 +54,9 @@ object Settings {
     val preloadCount: Int
         get() {
             val preloadCount =
-                preferences.getString(getKey(R.string.setting_key_preload_count), "-1")!!
+                preferences.getString(getKey(R.string.setting_key_preload_count), "3")!!
                     .toInt()
-            return if (preloadCount == -1) Int.MAX_VALUE else preloadCount
+            return if (preloadCount == -1) 3 else preloadCount.coerceIn(1, 3)
         }
 
     val parallelDownloads by IntSetting(getKey(R.string.setting_key_parallel_downloads), 3)

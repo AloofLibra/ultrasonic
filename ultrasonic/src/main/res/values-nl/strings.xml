@@ -9,7 +9,6 @@
     <string name="background_task.ssl_cert_error">HTTPS-certificaatfout: %1$s.</string>
     <string name="background_task.ssl_error">SSL-verbindingsuitzondering. Controleer het servercertificaat.</string>
     <string name="button_bar.bookmarks">Bladwijzers</string>
-    <string name="button_bar.browse">Mediabibliotheek</string>
     <string name="button_bar.chat">Chat</string>
     <string name="button_bar.now_playing">Nu aan het afspelen</string>
     <string name="buttons.play">Afspelen</string>
@@ -27,7 +26,7 @@
     <string name="chat.send_button">Versturen</string>
     <string name="chat.user_avatar">Profielfoto</string>
     <string name="common.album">Album</string>
-    <string name="common.appname">Ultrasonic</string>
+    <string name="common.appname">MyWave Player</string>
     <string name="common.artist">Artiest</string>
     <string name="common.cancel">Annuleren</string>
     <string name="common.comment">Reageren</string>
@@ -121,15 +120,11 @@
     <string name="main.songs_starred">Favorieten</string>
     <string name="main.songs_title">Nummers</string>
     <string name="main.videos">Video\'s</string>
-    <string name="main.welcome_text_demo">Om in Ultrasonic naar je eigen muziek te luisteren, heb je je <b>eigen server</b> nodig. \n\n➤ Maar als je de app eerst wilt uitproberen, dan kun je voorlopig de demoserver gebruiken. \n\n➤ In de <b>instellingen</b> kun je je eigen server instellen.</string>
-    <string name="main.welcome_title">Welkom!</string>
-    <string name="main.welcome_cancel">Open de instellingen</string>
     <string name="menu.about">Over</string>
     <string name="menu.common">Algemeen</string>
     <string name="menu.deleted_playlist">Afspeellijst %s verwijderd</string>
     <string name="menu.deleted_playlist_error">Afspeellijst %s kan niet worden verwijderd</string>
     <string name="menu.downloads">Downloads</string>
-    <string name="menu.exit">Afsluiten</string>
     <string name="menu.settings">Instellingen</string>
     <string name="menu.refresh">Verversen</string>
     <string name="music_library.label">Mediabibliotheek</string>
@@ -147,7 +142,6 @@
     <string name="select_album.empty">Geen media gevonden</string>
     <string name="select_album.n_selected">%d nummers geselecteerd</string>
     <string name="select_album.no_network">Waarschuwing: er is geen internetverbinding!\nAls je mobiel internet gebruikt, dan is het noodzakelijk dat je downloads via beperkte verbindingen toestaat in de instellingen.</string>
-    <string name="select_album.no_sdcard">Fout: geen SD-kaart beschikbaar.</string>
     <string name="select_album.play_all">Alles afspelen</string>
     <string name="select_artist.all_folders">Alle mappen</string>
     <string name="select_artist.folder">Map kiezen</string>
@@ -256,11 +250,8 @@
     <string name="settings.preload">Aantal voor te laden nummers</string>
     <string name="settings.parallel_downloads">Hoeveel nummers er tegelijk mogen worden gedownload</string>
     <string name="settings.preload_1">1 nummer</string>
-    <string name="settings.preload_10">10 nummers</string>
     <string name="settings.preload_2">2 nummers</string>
     <string name="settings.preload_3">3 nummers</string>
-    <string name="settings.preload_5">5 nummers</string>
-    <string name="settings.preload_unlimited">Ongelimiteerd</string>
     <string name="settings.scrobble_summary">Let op: stel je gebruikersnaam en wachtwoord van je scrobble-dienst(en) in op je Subsonic-server</string>
     <string name="settings.scrobble_title">Scrobbelen</string>
     <string name="settings.search_1">1</string>

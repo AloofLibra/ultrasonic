@@ -14,6 +14,7 @@ import org.koin.core.component.inject
 import org.moire.ultrasonic.R
 import org.moire.ultrasonic.domain.Identifiable
 import org.moire.ultrasonic.domain.Track
+import org.moire.ultrasonic.fragment.AddToPlaylistDialog
 import org.moire.ultrasonic.service.MediaPlayerManager
 import org.moire.ultrasonic.subsonic.ShareHandler
 
@@ -84,6 +85,7 @@ object ContextMenuUtil : KoinComponent {
         fragment: Fragment
     ): Boolean {
         when (menuItem.itemId) {
+            R.id.song_menu_add_to_playlist -> AddToPlaylistDialog.show(fragment, tracks)
             R.id.song_menu_play_now -> {
                 mediaPlayerManager.playTracksAndToast(
                     fragment = fragment,

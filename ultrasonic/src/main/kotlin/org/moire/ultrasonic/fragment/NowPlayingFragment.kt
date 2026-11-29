@@ -13,22 +13,34 @@ import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.widget.ProgressBar
 import android.widget.ImageView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import android.widget.TextView
-import androidx.navigation.Navigation
-import androidx.navigation.fragment.findNavController
+import android.widget.Toast
+import androidx.media3.common.HeartRating
+import org.moire.ultrasonic.activity.NavigationActivity
 import com.google.android.material.button.MaterialButton
-import io.reactivex.rxjava3.disposables.Disposable
+import io.reactivex.rxjava3.disposables.CompositeDisposable
+import io.reactivex.rxjava3.android.schedulers.AndroidSchedulers
 import java.lang.Exception
 import kotlin.math.abs
 import org.koin.android.ext.android.inject
 import org.koin.androidx.scope.ScopeFragment
-import org.moire.ultrasonic.NavigationGraphDirections
 import org.moire.ultrasonic.R
+import org.moire.ultrasonic.data.ActiveServerProvider
+import org.moire.ultrasonic.data.ActiveServerProvider.Companion.isOffline
+import org.moire.ultrasonic.data.RatingUpdate
+import org.moire.ultrasonic.domain.Track
 import org.moire.ultrasonic.service.MediaPlayerManager
 import org.moire.ultrasonic.service.RxBus
+import org.moire.ultrasonic.service.plusAssign
 import org.moire.ultrasonic.subsonic.ImageLoaderProvider
-import org.moire.ultrasonic.util.Settings
 import org.moire.ultrasonic.util.Util.applyTheme
 import org.moire.ultrasonic.util.Util.getNotificationImageSize
 import org.moire.ultrasonic.util.toTrack
@@ -47,7 +59,10 @@ class NowPlayingFragment : ScopeFragment() {
     private var nowPlayingTrack: TextView? = null
     private var nowPlayingArtist: TextView? = null
 
-    private var rxBusSubscription: Disposable? = null
+    private val rxBusSubscription = CompositeDisposable()
+    private var likeButton: MaterialButton? = null
+    private var progressBar: ProgressBar? = null
+    private var pendingLike: Pair<Int, String>? = null
     private val mediaPlayerManager: MediaPlayerManager by inject()
     private val imageLoaderProvider: ImageLoaderProvider by inject()
 
@@ -64,12 +79,65 @@ class NowPlayingFragment : ScopeFragment() {
         return inflater.inflate(R.layout.now_playing, container, false)
     }
 
+    @SuppressLint("ClickableViewAccessibility")
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        progressBar = view.findViewById(R.id.mywave_mini_progress)
         playButton = view.findViewById(R.id.now_playing_control_play)
+        likeButton = view.findViewById(R.id.mywave_mini_like)
+        likeButton!!.setOnClickListener {
+            val track = mediaPlayerManager.currentMediaItem?.toTrack() ?: return@setOnClickListener
+            if (isOffline() || track.serverId != ActiveServerProvider.getActiveServerId() ||
+                pendingLike == (track.serverId to track.id)) return@setOnClickListener
+            pendingLike = track.serverId to track.id
+            likeButton!!.isEnabled = false
+            RxBus.ratingSubmitter.onNext(RatingUpdate(
+                track.id, HeartRating(!track.starred), serverId = track.serverId
+            ))
+        }
+        rxBusSubscription += RxBus.ratingPublishedObservable
+            .observeOn(AndroidSchedulers.mainThread()).subscribe { rating ->
+                val current = mediaPlayerManager.currentMediaItem?.toTrack()
+                if (current != null && rating.id == current.id &&
+                    (rating.serverId == null || rating.serverId == current.serverId) &&
+                    rating.rating is HeartRating) {
+                    if (pendingLike?.second == rating.id) pendingLike = null
+                    if (rating.success == true) {
+                        likeButton?.isSelected = rating.rating.isHeart
+                        likeButton?.contentDescription = getString(if (rating.rating.isHeart)
+                            R.string.mywave_unlike else R.string.mywave_like)
+                        likeButton?.setIconResource(if (rating.rating.isHeart)
+                            R.drawable.mywave_player_heart_full else R.drawable.mywave_player_heart)
+                    } else {
+                        Toast.makeText(context, R.string.mywave_rating_failed, Toast.LENGTH_SHORT).show()
+                    }
+                    likeButton?.isEnabled = !isOffline() &&
+                        current.serverId == ActiveServerProvider.getActiveServerId()
+                }
+            }
+        rxBusSubscription += RxBus.activeServerChangedObservable
+            .observeOn(AndroidSchedulers.mainThread()).subscribe {
+                pendingLike = null
+                update()
+            }
         nowPlayingAlbumArtImage = view.findViewById(R.id.now_playing_image)
         nowPlayingTrack = view.findViewById(R.id.now_playing_title)
         nowPlayingArtist = view.findViewById(R.id.now_playing_artist)
-        rxBusSubscription = RxBus.playerStateObservable.subscribe { update() }
+        view.setOnClickListener {
+            (requireActivity() as NavigationActivity).openPlayer()
+        }
+        nowPlayingAlbumArtImage!!.setOnClickListener { view.performClick() }
+        view.setOnTouchListener { target, event -> handleOnTouch(target, event) }
+        playButton!!.setOnClickListener { mediaPlayerManager.togglePlayPause() }
+        rxBusSubscription += RxBus.playerStateObservable
+            .observeOn(AndroidSchedulers.mainThread()).subscribe { update(it.track) }
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                while (isActive) {
+                    if (view.isShown) updateProgress()
+                    delay(if (view.isShown && mediaPlayerManager.isPlaying) 250L else 1_000L)
+                }
+            }
+        }
     }
 
     override fun onResume() {
@@ -77,25 +145,45 @@ class NowPlayingFragment : ScopeFragment() {
         update()
     }
 
-    override fun onDestroy() {
-        super.onDestroy()
-        rxBusSubscription!!.dispose()
+    override fun onDestroyView() {
+        rxBusSubscription.clear()
+        playButton = null
+        likeButton = null
+        progressBar = null
+        pendingLike = null
+        nowPlayingAlbumArtImage = null
+        nowPlayingTrack = null
+        nowPlayingArtist = null
+        super.onDestroyView()
     }
 
     @SuppressLint("ClickableViewAccessibility")
-    private fun update() {
+    private fun update(track: Track? = null) {
         try {
             if (mediaPlayerManager.isPlaying) {
                 playButton!!.setIconResource(R.drawable.media_pause)
+                playButton!!.contentDescription = getString(R.string.buttons_pause)
             } else {
                 playButton!!.setIconResource(R.drawable.media_start)
+                playButton!!.contentDescription = getString(R.string.buttons_play)
             }
 
-            val file = mediaPlayerManager.currentMediaItem?.toTrack()
+            val file = mediaPlayerManager.currentMediaItem?.toTrack() ?: track
 
+            if (file == null || pendingLike != (file.serverId to file.id)) pendingLike = null
+            likeButton?.isEnabled = !isOffline() && file != null &&
+                file.serverId == ActiveServerProvider.getActiveServerId() && pendingLike == null
+            updateProgress()
+            likeButton?.isSelected = file?.starred == true
+            likeButton?.contentDescription = getString(if (file?.starred == true)
+                R.string.mywave_unlike else R.string.mywave_like)
+            likeButton?.setIconResource(if (file?.starred == true)
+                R.drawable.mywave_player_heart_full else R.drawable.mywave_player_heart)
             if (file != null) {
                 val title = file.title
                 val artist = file.artist
+                nowPlayingTrack!!.text = title
+                nowPlayingArtist!!.text = artist
                 val size = getNotificationImageSize(requireContext())
 
                 imageLoaderProvider.executeOn {
@@ -107,33 +195,21 @@ class NowPlayingFragment : ScopeFragment() {
                     )
                 }
 
-                nowPlayingTrack!!.text = title
-                nowPlayingArtist!!.text = artist
 
-                nowPlayingAlbumArtImage!!.setOnClickListener {
-                    val id3 = Settings.id3TagsEnabledOnline
-                    val action = NavigationGraphDirections.toTrackCollection(
-                        isAlbum = id3,
-                        id = if (id3) file.albumId else file.parent,
-                        name = file.album
-                    )
-                    findNavController().navigate(action)
-                }
             }
 
-            requireView().setOnTouchListener { _: View?, event: MotionEvent ->
-                handleOnTouch(event)
-            }
-
-            // This empty onClickListener is necessary for the onTouchListener to work
-            requireView().setOnClickListener { }
-            playButton!!.setOnClickListener { mediaPlayerManager.togglePlayPause() }
         } catch (all: Exception) {
             Timber.w(all, "Failed to get notification cover art")
         }
     }
 
-    private fun handleOnTouch(event: MotionEvent): Boolean {
+    private fun updateProgress() {
+        progressBar?.progress = miniPlayerProgress(
+            mediaPlayerManager.playerPosition, mediaPlayerManager.playerDuration
+        )
+    }
+
+    private fun handleOnTouch(view: View, event: MotionEvent): Boolean {
         when (event.action) {
             MotionEvent.ACTION_DOWN -> {
                 downX = event.x
@@ -159,15 +235,19 @@ class NowPlayingFragment : ScopeFragment() {
                         RxBus.dismissNowPlayingCommandPublisher.onNext(Unit)
                     }
                 } else {
-                    Navigation.findNavController(requireActivity(), R.id.nav_host_fragment)
-                        .navigate(R.id.playerFragment)
+                    view.performClick()
                 }
             }
         }
-        return false
+        return true
     }
 
     companion object {
         private const val MIN_DISTANCE = 30
     }
+}
+
+internal fun miniPlayerProgress(positionMs: Int, durationMs: Int): Int {
+    if (durationMs <= 0) return 0
+    return (positionMs.coerceAtLeast(0).toLong() * 1000 / durationMs).coerceIn(0, 1000).toInt()
 }

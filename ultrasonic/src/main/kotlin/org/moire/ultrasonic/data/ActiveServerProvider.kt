@@ -50,8 +50,8 @@ class ActiveServerProvider(
                     cachedServer = repository.findById(serverId)
                 }
                 Timber.d(
-                    "getActiveServer retrieved from DataBase, id: %s cachedServer: %s",
-                    serverId, cachedServer
+                    "getActiveServer retrieved from DataBase, id: %s",
+                    serverId
                 )
             }
 

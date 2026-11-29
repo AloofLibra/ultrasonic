@@ -17,6 +17,7 @@ import androidx.media3.common.MediaMetadata
 import androidx.media3.common.MediaMetadata.MEDIA_TYPE_FOLDER_MIXED
 import androidx.media3.common.MediaMetadata.MEDIA_TYPE_MUSIC
 import androidx.media3.common.StarRating
+import androidx.media3.common.Rating
 import java.text.DateFormat
 import java.text.ParseException
 import java.util.Date
@@ -34,6 +35,18 @@ object MediaItemConverter {
 
     val mediaItemCache: LRUCache<String, TimeLimitedCache<MediaItem>> = LRUCache(CACHE_SIZE)
     val trackCache: LRUCache<String, TimeLimitedCache<Track>> = LRUCache(CACHE_SIZE)
+
+    fun updateRating(serverId: Int, mediaId: String, rating: Rating) {
+        val key = "$serverId:$mediaId"
+        trackCache[key]?.get()?.let { track ->
+            when (rating) {
+                is HeartRating -> track.starred = rating.isHeart
+                is StarRating -> track.userRating = rating.starRating.toInt()
+                else -> Unit
+            }
+        }
+        updateRatingExtras(mediaItemCache[key]?.get()?.mediaMetadata?.extras, rating)
+    }
 
     /**
      * Adds a MediaItem to the cache with default expiry time
@@ -63,13 +76,13 @@ fun Track.toMediaItem(
 ): MediaItem {
 
     // Check Cache
-    val cachedItem = MediaItemConverter.mediaItemCache[mediaId]?.get()
+    val cacheKey = "$serverId:$mediaId"
+    val cachedItem = MediaItemConverter.mediaItemCache[cacheKey]?.get()
     if (cachedItem != null) return cachedItem
 
     // No cache hit, generate it
-    val filePath = FileUtil.getSongFile(this)
     val bitrate = Settings.maxBitRate
-    val uri = "$id|$bitrate|$filePath"
+    val uri = org.moire.ultrasonic.service.MemoryAudioCache.key(this, bitrate)
 
     val artworkUri = AlbumArtContentProvider.mapArtworkToContentProviderUri(this)
 
@@ -130,8 +143,8 @@ fun Track.toMediaItem(
     val item = mediaItem.buildUpon().setMediaMetadata(metadataBuilder.build()).build()
 
     // Add MediaItem and Track to the cache
-    MediaItemConverter.addToCache(mediaId, item)
-    MediaItemConverter.addToCache(mediaId, this)
+    MediaItemConverter.addToCache(cacheKey, item)
+    MediaItemConverter.addToCache(cacheKey, this)
 
     return item
 }
@@ -143,7 +156,10 @@ fun Track.toMediaItem(
 fun MediaItem.toTrack(): Track {
 
     // Check Cache
-    val cachedTrack = MediaItemConverter.trackCache[mediaId]?.get()
+    val serverId = mediaMetadata.extras?.takeIf { it.containsKey("serverId") }
+        ?.getInt("serverId") ?: -1
+    val cacheKey = "$serverId:$mediaId"
+    val cachedTrack = MediaItemConverter.trackCache[cacheKey]?.get()
     if (cachedTrack != null) return cachedTrack
 
     // No cache hit, generate it
@@ -152,7 +168,7 @@ fun MediaItem.toTrack(): Track {
 
     val track = Track(
         mediaId,
-        mediaMetadata.extras?.getInt("serverId") ?: -1,
+        serverId,
         mediaMetadata.extras?.getString("parent"),
         !(mediaMetadata.isPlayable ?: true),
         mediaMetadata.title as String?,
@@ -187,15 +203,30 @@ fun MediaItem.toTrack(): Track {
         mediaMetadata.extras?.getFloat("averageRating", 0F) ?: 0F,
         mediaMetadata.extras?.getString("name"),
     )
-    if (mediaMetadata.userRating is HeartRating) {
+    if (mediaMetadata.extras?.containsKey("starred") != true &&
+        mediaMetadata.userRating is HeartRating) {
         track.starred = (mediaMetadata.userRating as HeartRating).isHeart
     }
 
     // Add MediaItem and Track to the cache
-    MediaItemConverter.addToCache(mediaId, track)
-    MediaItemConverter.addToCache(mediaId, this)
+    MediaItemConverter.addToCache(cacheKey, track)
+    MediaItemConverter.addToCache(cacheKey, this)
 
     return track
+}
+
+/** Updates confirmed rating extras without replacing the playing item or resetting its position. */
+fun MediaItem.applyConfirmedRating(rating: Rating) {
+    val track = toTrack()
+    updateRatingExtras(mediaMetadata.extras, rating)
+    MediaItemConverter.updateRating(track.serverId, mediaId, rating)
+}
+
+private fun updateRatingExtras(extras: Bundle?, rating: Rating) {
+    when (rating) {
+        is HeartRating -> extras?.putBoolean("starred", rating.isHeart)
+        is StarRating -> extras?.putInt("userRating", rating.starRating.toInt())
+    }
 }
 
 private fun safeParseDate(created: String?): Date? {

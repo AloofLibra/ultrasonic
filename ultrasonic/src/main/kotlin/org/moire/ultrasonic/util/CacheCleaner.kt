@@ -18,7 +18,7 @@ import org.koin.java.KoinJavaComponent.inject
 import org.moire.ultrasonic.data.ActiveServerProvider
 import org.moire.ultrasonic.domain.Playlist
 import org.moire.ultrasonic.domain.Track
-import org.moire.ultrasonic.service.RxBus
+import org.moire.ultrasonic.service.DownloadService
 import org.moire.ultrasonic.util.FileUtil.getAlbumArtFile
 import org.moire.ultrasonic.util.FileUtil.getCompleteFile
 import org.moire.ultrasonic.util.FileUtil.getPartialFile
@@ -194,6 +194,9 @@ class CacheCleaner : CoroutineScope by CoroutineScope(Dispatchers.IO), KoinCompo
 
             findCandidatesForDeletion(musicDirectory, files, dirs)
 
+            val protected = findFilesToNotDelete()
+            files.removeAll { it.path !in protected && delete(it.path) }
+            backgroundCleanWholeDatabase()
             val bytesToDelete = getMinimumDelete(files)
             if (bytesToDelete > 0L) {
                 sortByAscendingModificationTime(files)
@@ -234,12 +237,15 @@ class CacheCleaner : CoroutineScope by CoroutineScope(Dispatchers.IO), KoinCompo
     private fun findFilesToNotDelete(): Set<String> {
         val filesToNotDelete: MutableSet<String> = HashSet(5)
 
-        // We just take the last published playlist from RX
-        val playlist = RxBus.playlistObservable.blockingLast()
+        // Protect only the small playback window, not the entire queue.
+        val playlist = DownloadService.temporaryTracks + DownloadService.tracksInProgress
         for (track in playlist) {
-            filesToNotDelete.add(track.getPartialFile())
-            filesToNotDelete.add(track.getCompleteFile())
-            filesToNotDelete.add(track.getPinnedFile())
+            filesToNotDelete.add(Storage.getFromPath(track.getPartialFile())?.path
+                ?: track.getPartialFile())
+            filesToNotDelete.add(Storage.getFromPath(track.getCompleteFile())?.path
+                ?: track.getCompleteFile())
+            filesToNotDelete.add(Storage.getFromPath(track.getPinnedFile())?.path
+                ?: track.getPinnedFile())
         }
         filesToNotDelete.add(musicDirectory.path)
         return filesToNotDelete

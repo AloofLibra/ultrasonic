@@ -12,6 +12,7 @@ import android.view.Menu
 import android.view.MenuInflater
 import android.view.MenuItem
 import android.view.View
+import androidx.appcompat.widget.SearchView
 import androidx.core.view.MenuHost
 import androidx.core.view.MenuProvider
 import androidx.core.view.isVisible
@@ -28,7 +29,10 @@ import com.google.android.material.button.MaterialButton
 import io.reactivex.rxjava3.disposables.CompositeDisposable
 import java.util.Collections
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.koin.android.ext.android.inject
 import org.moire.ultrasonic.NavigationGraphDirections
 import org.moire.ultrasonic.R
@@ -41,6 +45,7 @@ import org.moire.ultrasonic.data.ActiveServerProvider.Companion.isOffline
 import org.moire.ultrasonic.domain.Identifiable
 import org.moire.ultrasonic.domain.MusicDirectory
 import org.moire.ultrasonic.domain.Track
+import org.moire.ultrasonic.domain.filterForPlaylist
 import org.moire.ultrasonic.fragment.FragmentTitle.setTitle
 import org.moire.ultrasonic.model.TrackCollectionModel
 import org.moire.ultrasonic.service.MediaPlayerManager
@@ -60,6 +65,8 @@ import org.moire.ultrasonic.util.toastingExceptionHandler
 import org.moire.ultrasonic.view.SortOrder
 import org.moire.ultrasonic.view.ViewCapabilities
 import timber.log.Timber
+
+private const val PLAYLIST_SEARCH_QUERY_KEY = "playlist_search_query"
 
 /**
  * Displays a group of tracks, eg. the songs of an album, of a playlist etc.
@@ -94,6 +101,9 @@ open class TrackCollectionFragment(
     private val rxBusSubscription: CompositeDisposable = CompositeDisposable()
 
     private var sortOrder = initialOrder
+    private var playlistEntries: List<MusicDirectory.Child> = emptyList()
+    private var playlistSearchQuery = ""
+    private var playlistFilterJob: Job? = null
 
     /**
      * The id of the main layout
@@ -101,6 +111,16 @@ open class TrackCollectionFragment(
     override val mainLayout: Int = R.layout.list_layout_track
 
     private val navArgs: TrackCollectionFragmentArgs by navArgs()
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        playlistSearchQuery = savedInstanceState?.getString(PLAYLIST_SEARCH_QUERY_KEY).orEmpty()
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putString(PLAYLIST_SEARCH_QUERY_KEY, playlistSearchQuery)
+        super.onSaveInstanceState(outState)
+    }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
@@ -142,7 +162,15 @@ open class TrackCollectionFragment(
 
         viewAdapter.register(
             TrackViewBinder(
-                onItemClick = { file, _ -> onItemClick(file) },
+                onItemClick = { file, position ->
+                    if (!file.isDirectory && !file.isVideo) {
+                        mediaPlayerManager.playTrackList(
+                            viewAdapter.getCurrentList(), position, navArgs.playlistName
+                        )
+                    } else {
+                        onItemClick(file)
+                    }
+                },
                 onContextMenuClick = { menu, id -> onContextMenuItemSelected(menu, id) },
                 checkable = true,
                 draggable = false,
@@ -260,6 +288,7 @@ open class TrackCollectionFragment(
         override fun onPrepareMenu(menu: Menu) {
             // Hide search button (from xml)
             menu.findItem(R.id.action_search).isVisible = false
+            menu.findItem(R.id.action_filter_playlist).isVisible = navArgs.playlistId != null
 
             playAllButton = menu.findItem(R.id.select_album_play_all)
 
@@ -276,6 +305,22 @@ open class TrackCollectionFragment(
 
         override fun onCreateMenu(menu: Menu, inflater: MenuInflater) {
             inflater.inflate(R.menu.track_collection_menu, menu)
+            val searchView = menu.findItem(R.id.action_filter_playlist).actionView as SearchView
+            searchView.queryHint = getString(R.string.search_title)
+            if (playlistSearchQuery.isNotEmpty()) {
+                searchView.isIconified = false
+                searchView.setQuery(playlistSearchQuery, false)
+            }
+            searchView.setOnQueryTextListener(object : SearchView.OnQueryTextListener {
+                override fun onQueryTextSubmit(query: String?): Boolean = true
+
+                override fun onQueryTextChange(newText: String?): Boolean {
+                    if (view == null) return true
+                    playlistSearchQuery = newText.orEmpty()
+                    updatePlaylistFilter()
+                    return true
+                }
+            })
         }
 
         override fun onMenuItemSelected(item: MenuItem): Boolean {
@@ -423,62 +468,79 @@ open class TrackCollectionFragment(
         }
     }
 
-    override val defaultObserver: (List<MusicDirectory.Child>) -> Unit = {
-
+    override val defaultObserver: (List<MusicDirectory.Child>) -> Unit = { sourceList ->
         Timber.i("Received list")
-        val entryList: MutableList<MusicDirectory.Child> = it.toMutableList()
+        val entryList: MutableList<MusicDirectory.Child> = sourceList.toMutableList()
 
         if (listModel.currentListIsSortable && Settings.shouldSortByDisc) {
             Collections.sort(entryList, EntryByDiscAndTrackComparator())
         }
+        playlistEntries = entryList
+        val displayedEntries = filteredPlaylistEntries()
 
         var allVideos = true
         var songCount = 0
 
-        for (entry in entryList) {
-            if (!entry.isVideo) {
-                allVideos = false
-            }
-            if (!entry.isDirectory) {
-                songCount++
-            }
+        for (entry in displayedEntries) {
+            if (!entry.isVideo) allVideos = false
+            if (!entry.isDirectory) songCount++
         }
 
-        // Hide select button for video lists and singular selection lists
         selectButton!!.isVisible = !allVideos && viewAdapter.hasMultipleSelection() && songCount > 0
-
-        // Show a text if we have no entries
-        emptyView.isVisible = entryList.isEmpty()
-
+        emptyView.isVisible = displayedEntries.isEmpty()
         triggerButtonUpdate()
 
         val isAlbumList = (navArgs.albumListType != null)
-
-        playAllButtonVisible = !(isAlbumList || entryList.isEmpty()) && !allVideos
+        playAllButtonVisible = !(isAlbumList || displayedEntries.isEmpty()) && !allVideos
         shareButtonVisible = !isOffline() && songCount > 0
-
         playAllButton?.isVisible = playAllButtonVisible
         shareButton?.isVisible = shareButtonVisible
 
-        if (songCount > 0 && listModel.showHeader) {
-            val intentAlbumName = navArgs.name
-            val albumHeader = AlbumHeader(it, intentAlbumName)
-            val mixedList: MutableList<Identifiable> = mutableListOf(albumHeader)
-            mixedList.addAll(entryList)
-            viewAdapter.submitList(mixedList)
-        } else {
-            viewAdapter.submitList(entryList)
-        }
+        submitDisplayedEntries(displayedEntries)
 
         val playAll = navArgs.autoPlay
-
         if (playAll && songCount > 0) {
             playAll(navArgs.shuffle, MediaPlayerManager.InsertionMode.CLEAR)
         }
 
         listModel.currentListIsSortable = true
-
         Timber.i("Processed list")
+    }
+
+    private fun filteredPlaylistEntries(): List<MusicDirectory.Child> =
+        filterPlaylistEntries(playlistEntries, playlistSearchQuery)
+
+    private fun filterPlaylistEntries(
+        entries: List<MusicDirectory.Child>,
+        query: String
+    ): List<MusicDirectory.Child> =
+        if (navArgs.playlistId == null) entries
+        else entries.filterIsInstance<Track>().filterForPlaylist(query)
+
+    private fun updatePlaylistFilter() {
+        playlistFilterJob?.cancel()
+        val entries = playlistEntries
+        val query = playlistSearchQuery
+        playlistFilterJob = viewLifecycleOwner.lifecycleScope.launch {
+            delay(200)
+            val displayedEntries = withContext(Dispatchers.Default) {
+                filterPlaylistEntries(entries, query)
+            }
+            if (query != playlistSearchQuery) return@launch
+            emptyView.isVisible = displayedEntries.isEmpty()
+            submitDisplayedEntries(displayedEntries)
+            triggerButtonUpdate()
+        }
+    }
+
+    private fun submitDisplayedEntries(entries: List<MusicDirectory.Child>) {
+        if (entries.any { !it.isDirectory } && listModel.showHeader) {
+            val mixedList: MutableList<Identifiable> = mutableListOf(AlbumHeader(entries, navArgs.name))
+            mixedList.addAll(entries)
+            viewAdapter.submitList(mixedList)
+        } else {
+            viewAdapter.submitList(entries)
+        }
     }
 
     internal fun getSelectedTracks(): List<Track> {
@@ -598,13 +660,7 @@ open class TrackCollectionFragment(
     }
 
     private fun getClickedSong(item: MusicDirectory.Child): List<Track> {
-        // This can probably be done better
-        return viewAdapter.getCurrentList().mapNotNull {
-            if (it is Track && (it.id == item.id))
-                it
-            else
-                null
-        }
+        return listOfNotNull(item as? Track)
     }
 
     override fun onItemClick(item: MusicDirectory.Child) {
@@ -628,16 +684,19 @@ open class TrackCollectionFragment(
     }
 
     override fun setOrderType(newOrder: SortOrder) {
+        if (navArgs.getStarred) return
         sortOrder = newOrder
         getLiveData(refresh = true)
     }
 
-    override var viewCapabilities: ViewCapabilities = ViewCapabilities(
-        supportsGrid = false,
-        supportedSortOrders = getListOfSortOrders()
-    )
+    override val viewCapabilities: ViewCapabilities
+        get() = ViewCapabilities(
+            supportsGrid = false,
+            supportedSortOrders = getListOfSortOrders()
+        )
 
     private fun getListOfSortOrders(): List<SortOrder> {
+        if (navArgs.getStarred) return emptyList()
         val isOnline = !isOffline()
         val supported = mutableListOf(SortOrder.RANDOM)
 

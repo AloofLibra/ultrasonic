@@ -28,8 +28,7 @@ import org.koin.core.component.KoinScopeComponent
 import org.moire.ultrasonic.NavigationGraphDirections
 import org.moire.ultrasonic.R
 import org.moire.ultrasonic.api.subsonic.models.AlbumListType
-import org.moire.ultrasonic.data.ActiveServerProvider
-import org.moire.ultrasonic.fragment.legacy.SelectGenreFragment
+import org.moire.ultrasonic.fragment.legacy.PlaylistsFragment
 import org.moire.ultrasonic.util.LayoutType
 import org.moire.ultrasonic.util.Settings
 import org.moire.ultrasonic.view.EMPTY_CAPABILITIES
@@ -59,7 +58,7 @@ class MainFragment : ScopeFragment(), KoinScopeComponent {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
 
-        FragmentTitle.setTitle(this, R.string.music_library_label)
+        FragmentTitle.setTitle(this, R.string.mywave_library)
 
         // Load last layout from settings
         layoutType = LayoutType.from(Settings.lastViewType)
@@ -112,6 +111,8 @@ class MainFragment : ScopeFragment(), KoinScopeComponent {
     }
 
     private fun updateLayoutTypeOnCurrentFragment(it: LayoutType) {
+        layoutType = it
+        musicCollectionAdapter.layoutType = it
         val curFrag = findCurrentFragment()
 
         if (curFrag is FilterableFragment) {
@@ -159,7 +160,7 @@ class MusicCollectionAdapter(fragment: Fragment, initialType: LayoutType = Layou
     FragmentStateAdapter(fragment) {
 
     var filterButtonBar: FilterButtonBar? = null
-    private var layoutType: LayoutType = initialType
+    var layoutType: LayoutType = initialType
 
     var propagateCapabilitiesMatcher: Int? = null
 
@@ -167,8 +168,7 @@ class MusicCollectionAdapter(fragment: Fragment, initialType: LayoutType = Layou
     var fragmentMap: HashMap<Int, SoftReference<Fragment>> = hashMapOf()
 
     override fun getItemCount(): Int {
-        // Hide Genre tab when offline
-        return if (ActiveServerProvider.isOffline()) 3 else 4
+        return 5
     }
 
     override fun createFragment(position: Int): Fragment {
@@ -176,24 +176,26 @@ class MusicCollectionAdapter(fragment: Fragment, initialType: LayoutType = Layou
         Timber.i("Creating new fragment at position: $position")
 
         val action = when (position) {
-            0 -> NavigationGraphDirections.toArtistList()
-            1 -> NavigationGraphDirections.toAlbumList(
+            0 -> NavigationGraphDirections.toPlaylistFragment()
+            1 -> NavigationGraphDirections.toTrackCollection(getStarred = true)
+            2 -> NavigationGraphDirections.toArtistList()
+            3 -> NavigationGraphDirections.toAlbumList(
                 AlbumListType.NEWEST,
                 size = Settings.maxAlbums
             )
-            2 -> NavigationGraphDirections.toTrackCollection()
-            else -> NavigationGraphDirections.toGenreList()
+            else -> null
         }
 
         val fragment = when (position) {
-            0 -> ArtistListFragment()
-            1 -> AlbumListFragment(layoutType)
-            2 -> TrackCollectionFragment(SortOrder.RANDOM)
-            else -> SelectGenreFragment()
+            0 -> PlaylistsFragment()
+            1 -> TrackCollectionFragment()
+            2 -> ArtistListFragment()
+            3 -> AlbumListFragment(layoutType)
+            else -> DownloadsFragment()
         }
 
         fragmentMap[position] = SoftReference(fragment)
-        fragment.arguments = action.arguments
+        fragment.arguments = action?.arguments ?: Bundle()
 
         // See comment in onPageSelected
         if (propagateCapabilitiesMatcher == position) {
@@ -207,10 +209,11 @@ class MusicCollectionAdapter(fragment: Fragment, initialType: LayoutType = Layou
 
     fun getTitleForFragment(pos: Int, context: Context): String {
         return when (pos) {
-            0 -> context.getString(R.string.main_artists_title)
-            1 -> context.getString(R.string.main_albums_title)
-            2 -> context.getString(R.string.main_songs_title)
-            3 -> context.getString(R.string.main_genres_title)
+            0 -> context.getString(R.string.playlist_label)
+            1 -> context.getString(R.string.mywave_favorites)
+            2 -> context.getString(R.string.main_artists_title)
+            3 -> context.getString(R.string.main_albums_title)
+            4 -> context.getString(R.string.menu_downloads)
             else -> "Unknown"
         }
     }
@@ -219,5 +222,5 @@ class MusicCollectionAdapter(fragment: Fragment, initialType: LayoutType = Layou
 interface FilterableFragment {
     fun setLayoutType(newType: LayoutType) {}
     fun setOrderType(newOrder: SortOrder)
-    var viewCapabilities: ViewCapabilities
+    val viewCapabilities: ViewCapabilities
 }

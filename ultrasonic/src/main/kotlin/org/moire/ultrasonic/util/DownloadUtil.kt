@@ -44,7 +44,7 @@ object DownloadUtil {
             when (action) {
                 DownloadAction.DOWNLOAD -> DownloadService.downloadAsync(
                     tracksToDownload,
-                    save = false,
+                    save = true,
                     updateSaveFlag = true
                 )
                 DownloadAction.PIN -> DownloadService.downloadAsync(

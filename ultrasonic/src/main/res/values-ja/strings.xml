@@ -5,7 +5,6 @@
     <string name="background_task.ssl_cert_error">HTTPS証明書エラー: %1$s.</string>
     <string name="background_task.ssl_error">SSL接続が異常です。サーバーの証明書を確認してください。</string>
     <string name="button_bar.bookmarks">ブックマーク</string>
-    <string name="button_bar.browse">メディアライブラリ</string>
     <string name="button_bar.chat">チャット</string>
     <string name="button_bar.now_playing">再生中</string>
     <string name="buttons.pause">一時停止</string>
@@ -13,7 +12,7 @@
     <string name="buttons.shuffle">シャッフル</string>
     <string name="buttons.stop">停止</string>
     <string name="chat.send_a_message">メッセージ送信</string>
-    <string name="common.appname">Ultrasonic</string>
+    <string name="common.appname">MyWave Player</string>
     <string name="common.artist">アーティスト</string>
     <string name="common.cancel">キャンセル</string>
     <string name="common.comment">コメント</string>
@@ -87,18 +86,11 @@
     <string name="main.songs_random">ランダム</string>
     <string name="main.songs_starred">スター付き</string>
     <string name="main.videos">動画</string>
-    <string name="main.welcome_text_demo">自分の曲をUltrasonicで再生するには <b>自身のサーバー</b> が必要です。
-\n
-\n➤ アプリを試したい場合、デモサーバーを追加できます。
-\n
-\n➤ それ以外の場合、 <b>設定</b> でサーバーを設定できます。</string>
-    <string name="main.welcome_title">ようこそ、Ultrasonicへ!</string>
     <string name="menu.about">アプリについて</string>
     <string name="menu.common">一般</string>
     <string name="menu.deleted_playlist">プレイリスト %s を削除しました</string>
     <string name="menu.deleted_playlist_error">プレイリスト %s を削除できません</string>
     <string name="menu.downloads">ダウンロード</string>
-    <string name="menu.exit">終了</string>
     <string name="menu.settings">設定</string>
     <string name="playlist.updated_info">%s のプレイリスト情報をアップデートしました</string>
     <string name="playlist.updated_info_error">%s のプレイリスト情報をアップデートできません</string>
@@ -112,7 +104,6 @@
     <string name="select_album.n_selected">%dトラックが選択されています</string>
     <string name="select_album.no_network">警告: 使用可能なネットワークがありません。
 \n モバイルデータを使用している場合、設定で従量制接続でのダウンロードを許可する必要がある場合があります。</string>
-    <string name="select_album.no_sdcard">エラー: SDカードが利用できません。</string>
     <string name="select_album.play_all">すべて再生</string>
     <string name="select_artist.all_folders">すべてのフォルダ</string>
     <string name="select_artist.folder">フォルダを選択</string>
@@ -198,12 +189,8 @@
     <string name="settings.preload">プリロードする曲数</string>
     <string name="settings.parallel_downloads">並行ダウンロードする曲数</string>
     <string name="settings.preload_1">1曲</string>
-    <string name="settings.preload_10">10曲</string>
     <string name="settings.preload_2">2曲</string>
     <string name="settings.preload_3">3曲</string>
-    <string name="settings.preload_500">500曲</string>
-    <string name="settings.preload_1000">1000曲</string>
-    <string name="settings.preload_unlimited">無制限</string>
     <string name="settings.scrobble_summary">サーバー上のScrobbleサービスで、ユーザー名とパスワードを忘れずに設定してください</string>
     <string name="settings.scrobble_title">再生した曲をScrobble</string>
     <string name="settings.search_1">1</string>
@@ -368,7 +355,6 @@
     <string name="error.label">エラー</string>
     <string name="main.albums_alphaByName">名前別</string>
     <string name="main.songs_title">曲</string>
-    <string name="main.welcome_cancel">設定に移動</string>
     <string name="menu.refresh">再読み込み</string>
     <string name="music_library.label">メディアライブラリ</string>
     <string name="music_library.label_offline">オフラインメディア</string>
@@ -399,9 +385,6 @@
     <string name="settings.network_timeout">ネットワークタイムアウト</string>
     <string name="settings.network_timeout_105000">105秒</string>
     <string name="settings.network_timeout_60000">60秒</string>
-    <string name="settings.preload_50">50曲</string>
-    <string name="settings.preload_5">5曲</string>
-    <string name="settings.preload_100">100曲</string>
     <string name="settings.search_30">30</string>
     <string name="settings.search_40">40</string>
     <string name="settings.search_5">5</string>

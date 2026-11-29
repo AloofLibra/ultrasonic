@@ -6,7 +6,11 @@
     a:layout_width="match_parent"
     a:layout_height="wrap_content"
     a:layout_margin="8dp"
-    style="?attr/materialCardViewFilledStyle">
+    style="?attr/materialCardViewFilledStyle"
+    app:cardBackgroundColor="@color/mywave_surface"
+    app:cardCornerRadius="16dp"
+    app:cardElevation="0dp"
+    app:strokeWidth="0dp">
 
     <androidx.constraintlayout.widget.ConstraintLayout
         a:id="@+id/containing_layout"
@@ -16,13 +20,16 @@
         a:clickable="true"
         a:focusable="true">
 
-        <ImageView
+        <com.google.android.material.imageview.ShapeableImageView
             a:id="@+id/cover_art"
-            a:layout_width="match_parent"
+            a:layout_width="0dp"
             a:layout_height="0dp"
             a:layout_gravity="center_horizontal|center_vertical"
             a:adjustViewBounds="true"
-            a:scaleType="fitCenter"
+            a:scaleType="centerCrop"
+            app:shapeAppearanceOverlay="@style/MyWaveCollectionArt"
+            app:layout_constraintDimensionRatio="1:1"
+            app:layout_constraintEnd_toEndOf="parent"
             a:src="@drawable/unknown_album"
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintTop_toTopOf="parent"
@@ -44,9 +51,11 @@
                 a:id="@+id/album_title"
                 a:layout_width="match_parent"
                 a:layout_height="wrap_content"
-                a:ellipsize="marquee"
+                a:ellipsize="end"
                 a:singleLine="true"
                 a:textAppearance="@style/TextAppearance.Material3.LabelLarge"
+                a:textColor="@color/mywave_text"
+                a:textSize="14sp"
                 tools:text="Title" />
 
             <TextView
@@ -55,18 +64,22 @@
                 a:layout_height="wrap_content"
                 a:singleLine="true"
                 a:textAppearance="@style/TextAppearance.Material3.LabelSmall"
+                a:textColor="@color/mywave_muted"
+                a:textSize="12sp"
+                a:ellipsize="end"
                 tools:text="Artist" />
 
         </LinearLayout>
 
         <ImageView
             a:id="@+id/album_star"
-            a:layout_width="38dp"
-            a:layout_height="38dp"
+            a:layout_width="48dp"
+            a:layout_height="48dp"
             a:background="@android:color/transparent"
             a:contentDescription="@string/download.menu_star"
             a:gravity="center_horizontal"
-            a:padding="4dp"
+            a:padding="12dp"
+            app:tint="@color/mywave_accent"
             a:src="@drawable/ic_star_hollow"
             app:layout_constraintBottom_toBottomOf="@+id/cover_art"
             app:layout_constraintEnd_toEndOf="@+id/cover_art" />

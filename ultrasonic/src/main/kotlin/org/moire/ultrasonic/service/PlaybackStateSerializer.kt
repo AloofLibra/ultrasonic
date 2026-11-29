@@ -8,6 +8,11 @@
 package org.moire.ultrasonic.service
 
 import android.content.Context
+import android.util.AtomicFile
+import java.io.File
+import java.io.FileNotFoundException
+import java.io.ObjectInputStream
+import java.io.ObjectOutputStream
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -80,18 +85,27 @@ class PlaybackStateSerializer : KoinComponent {
             state.shufflePlay
         )
 
-        FileUtil.serialize(context, state, Constants.FILENAME_PLAYLIST_SER)
+        val file = AtomicFile(File(context.filesDir, Constants.FILENAME_PLAYLIST_SER))
+        val stream = file.startWrite()
+        try {
+            val output = ObjectOutputStream(stream)
+            output.writeObject(state)
+            output.flush()
+            file.finishWrite(stream)
+        } catch (error: Exception) {
+            file.failWrite(stream)
+            throw error
+        }
     }
 
     fun deserialize(afterDeserialized: (PlaybackState?) -> Unit?) {
-        if (isDeserializing.get()) return
+        if (!isDeserializing.compareAndSet(false, true)) return
         ioScope.launch {
             try {
                 val state = deserializeNow()
                 mainScope.launch {
                     afterDeserialized(state)
                 }
-                isSetup.set(true)
             } catch (all: Exception) {
                 Timber.e(all, "Had a problem deserializing:")
             } finally {
@@ -102,9 +116,18 @@ class PlaybackStateSerializer : KoinComponent {
 
     fun deserializeNow(): PlaybackState? {
 
-        val state = FileUtil.deserialize<PlaybackState>(
-            context, Constants.FILENAME_PLAYLIST_SER
-        ) ?: return null
+        val file = AtomicFile(File(context.filesDir, Constants.FILENAME_PLAYLIST_SER))
+        val state = try {
+            ObjectInputStream(file.openRead()).use { it.readObject() as PlaybackState }
+        } catch (missing: FileNotFoundException) {
+            FileUtil.deserialize<PlaybackState>(context, Constants.FILENAME_PLAYLIST_SER)
+        } catch (error: Exception) {
+            Timber.w(error, "Could not restore saved playback state")
+            null
+        } finally {
+            // MediaSession can restore without creating the Activity or MediaPlayerManager.
+            isSetup.set(true)
+        } ?: return null
 
         Timber.i(
             "Deserialized currentPlayingIndex: %d, currentPlayingPosition: %d, shuffle: %b",

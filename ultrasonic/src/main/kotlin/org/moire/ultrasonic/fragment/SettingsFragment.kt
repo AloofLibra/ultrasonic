@@ -117,6 +117,7 @@ class SettingsFragment :
         updatePreferenceSummaries(key)
 
         when (key) {
+            "mywaveCarMode" -> (activity as? org.moire.ultrasonic.activity.NavigationActivity)?.applyCarMode()
             getString(R.string.setting_key_hide_media) -> {
                 setHideMedia(sharedPreferences.getBoolean(key, false))
             }

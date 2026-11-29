@@ -10,9 +10,8 @@ import org.moire.ultrasonic.util.Util
  */
 class NetworkAndStorageChecker {
     fun warnIfNetworkOrStorageUnavailable() {
-        if (!Util.isExternalStoragePresent()) {
-            Util.toast(R.string.select_album_no_sdcard, true, UApp.applicationContext())
-        } else if (!isOffline() && !Util.hasUsableNetwork()) {
+        // Streaming and the app-owned cache do not require a removable SD card.
+        if (!isOffline() && !Util.hasUsableNetwork()) {
             Util.toast(R.string.select_album_no_network, true, UApp.applicationContext())
         }
     }

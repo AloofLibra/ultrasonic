@@ -8,11 +8,13 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.PopupMenu
 import androidx.lifecycle.LifecycleOwner
+import androidx.recyclerview.widget.RecyclerView
 import com.drakeet.multitype.ItemViewBinder
 import org.koin.core.component.KoinComponent
 import org.moire.ultrasonic.R
 import org.moire.ultrasonic.domain.Identifiable
 import org.moire.ultrasonic.domain.Track
+import org.moire.ultrasonic.service.DownloadState
 
 @Suppress("LongParameterList")
 class TrackViewBinder(
@@ -58,6 +60,12 @@ class TrackViewBinder(
         holder.itemView.setOnLongClickListener {
             if (onContextMenuClick != null) {
                 val popup = createContextMenu(holder.itemView, track)
+                val pinned = holder.downloadState == DownloadState.PINNED
+                popup.menu.findItem(R.id.song_menu_pin)?.isVisible = false
+                popup.menu.findItem(R.id.song_menu_unpin)?.isVisible = pinned
+                if (pinned) {
+                    popup.menu.findItem(R.id.song_menu_download)?.isVisible = false
+                }
 
                 popup.setOnMenuItemClickListener { menuItem ->
                     onContextMenuClick.invoke(menuItem, track)
@@ -73,12 +81,12 @@ class TrackViewBinder(
         }
 
         holder.itemView.setOnClickListener {
-            if (checkable && !track.isVideo) {
-                val nowChecked = !holder.check.isChecked
-                holder.isChecked = nowChecked
-            } else {
-                onItemClick(track, holder.bindingAdapterPosition)
-            }
+            val position = holder.bindingAdapterPosition
+            if (position != RecyclerView.NO_POSITION) onItemClick(track, position)
+        }
+
+        holder.check.setOnClickListener {
+            holder.isChecked = !holder.check.isChecked
         }
 
         holder.drag.setOnTouchListener { _, event ->

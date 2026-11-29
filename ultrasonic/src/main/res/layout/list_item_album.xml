@@ -5,6 +5,9 @@
     a:id="@+id/containing_layout"
     a:layout_width="match_parent"
     a:layout_height="wrap_content"
+    a:minHeight="80dp"
+    a:paddingStart="10dp"
+    a:paddingEnd="4dp"
     a:background="?android:attr/selectableItemBackground"
     a:clickable="true"
     a:focusable="true">
@@ -16,11 +19,11 @@
         a:layout_gravity="center_horizontal|center_vertical"
         a:layout_marginStart="6dp"
         a:layout_marginTop="6dp"
-        a:scaleType="fitCenter"
+        a:scaleType="centerCrop"
         a:src="@drawable/unknown_album"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent"
-        app:shapeAppearanceOverlay="@style/ShapeAppearance.Material3.SmallComponent" />
+        app:shapeAppearanceOverlay="@style/MyWaveCollectionArt" />
 
     <LinearLayout
         a:id="@+id/row_album_details"
@@ -43,9 +46,11 @@
             a:id="@+id/album_title"
             a:layout_width="match_parent"
             a:layout_height="wrap_content"
-            a:ellipsize="marquee"
+            a:ellipsize="end"
             a:singleLine="true"
             a:textAppearance="?android:attr/textAppearanceMedium"
+            a:textColor="@color/mywave_text"
+            a:textSize="15sp"
             tools:text="TITLE" />
 
         <TextView
@@ -54,18 +59,22 @@
             a:layout_height="wrap_content"
             a:singleLine="true"
             a:textAppearance="?android:attr/textAppearanceSmall"
+            a:textColor="@color/mywave_muted"
+            a:textSize="12sp"
+            a:ellipsize="end"
             tools:text="ARTIST" />
 
     </LinearLayout>
 
     <ImageView
         a:id="@+id/album_star"
-        a:layout_width="38dp"
-        a:padding="4dp"
-        a:layout_height="38dp"
+        a:layout_width="48dp"
+        a:padding="12dp"
+        app:tint="@color/mywave_accent"
+        a:layout_height="48dp"
         a:layout_marginStart="16dp"
         a:layout_marginTop="16dp"
-        a:layout_marginEnd="20dp"
+        a:layout_marginEnd="4dp"
         a:background="@android:color/transparent"
         a:gravity="center_horizontal"
         a:src="@drawable/ic_star_hollow"

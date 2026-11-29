@@ -9,7 +9,6 @@
     <string name="background_task.ssl_cert_error">Ошибка сертификата HTTPS: %1$s.</string>
     <string name="background_task.ssl_error">Исключение SSL-соединения. Пожалуйста, проверьте сертификат сервера.</string>
     <string name="button_bar.bookmarks">Закладки</string>
-    <string name="button_bar.browse">Медиа библиотека</string>
     <string name="button_bar.chat">Чат</string>
     <string name="button_bar.now_playing">Сейчас играет</string>
     <string name="buttons.play">Воспроизведение</string>
@@ -25,18 +24,18 @@
     <string name="button_bar.search">Поиск</string>
     <string name="chat.send_a_message">Отправить сообщение</string>
     <string name="common.album">Альбом</string>
-    <string name="common.appname">Ultrasonic</string>
+    <string name="common.appname">MyWave Player</string>
     <string name="common.artist">Артист</string>
     <string name="common.cancel">Отмена</string>
     <string name="common.comment">Комментарий</string>
     <string name="common.confirm">Подтвердить</string>
     <string name="common.delete">Удалить</string>
-    <string name="common.download">Загрузить</string>
+    <string name="common.download">Скачать на телефон</string>
     <string name="common.info">Подробности</string>
     <string name="common.multiple_genres">Несколько жанров</string>
     <string name="common.name">Имя</string>
     <string name="common.ok">Ок</string>
-    <string name="common.pin">Пин</string>
+    <string name="common.pin">Сохранить офлайн</string>
     <string name="common.play_last">Воспроизвести последний</string>
     <string name="common.play_next">Воспроизвести следующий</string>
     <string name="common.play_now">Воспроизвести сейчас</string>
@@ -45,12 +44,12 @@
     <string name="common.save">Сохранить</string>
     <string name="common.select_all">Выбрать все</string>
     <string name="common.title">Заголовок</string>
-    <string name="common.unpin">Открепить</string>
+    <string name="common.unpin">Не хранить офлайн</string>
     <string name="common.various_artists">Различные исполнители</string>
     <string name="delete_playlist">Вы хотите удалить %1$s</string>
     <string name="download.bookmark_removed" formatted="false">Закладка удалена</string>
     <string name="download.bookmark_set_at_position" formatted="false">Закладка установлена ​​на %s</string>
-    <string name="download.empty">Нечего загружать</string>
+    <string name="download.empty">Пока нет скачанных треков. Удерживайте трек и выберите «Скачать на телефон».</string>
     <string name="playlist.empty">Плейлист пустой</string>
     <string name="download.jukebox_not_authorized">Пульт дистанционного управления не допускается. Пожалуйста, включите режим музыкального автомата в <b> Пользователи &gt; Настройки </b>на вашем Subsonic сервере.</string>
     <string name="download.jukebox_off">Пульт управления выключен. Музыка играет на телефоне</string>
@@ -107,15 +106,11 @@
     <string name="main.songs_starred">Отмеченные</string>
     <string name="main.songs_title">Песни</string>
     <string name="main.videos">Видео</string>
-    <string name="main.welcome_text_demo">Чтобы использовать Ultrasonic с вашей собственной музыкой, вам понадобится <b>собственный сервер</b>. \n\n➤ Если вы хотите сначала опробовать приложение, вы можете добавить демо-сервер прямо сейчас. \n\n➤ В противном случае вы можете настроить свой сервер в <b>настройках</b>.</string>
-    <string name="main.welcome_title">Добро пожаловать в Ultrasonic!</string>
-    <string name="main.welcome_cancel">Отведи меня в настройки</string>
     <string name="menu.about">О приложении</string>
     <string name="menu.common">Общий</string>
     <string name="menu.deleted_playlist">Удалить плейлист %s</string>
     <string name="menu.deleted_playlist_error">Не удалось удалить плейлист %s</string>
     <string name="menu.downloads">Загрузки</string>
-    <string name="menu.exit">Выход</string>
     <string name="menu.settings">Настройки</string>
     <string name="menu.refresh">Обновить</string>
     <string name="music_library.label">Медиа библиотека</string>
@@ -131,7 +126,6 @@
     <string name="search.songs">Песни</string>
     <string name="search.title">Поиск</string>
     <string name="select_album.empty">Медиа не найдена</string>
-    <string name="select_album.no_sdcard">Ошибка: нет SD-карты</string>
     <string name="select_album.play_all">Воспроизвести все</string>
     <string name="select_artist.all_folders">Все папки</string>
     <string name="select_artist.folder">Выбрать папку</string>
@@ -232,11 +226,8 @@
     <string name="settings.playback.resume_play_on_headphones_plug.summary">Приложение возобновит приостановленное воспроизведение после того, как в устройство будут вставлены проводные наушники.</string>
     <string name="settings.preload">Песни для предварительной загрузки</string>
     <string name="settings.preload_1">1 песня</string>
-    <string name="settings.preload_10">10 песен</string>
     <string name="settings.preload_2">2 песне</string>
     <string name="settings.preload_3">3 песни</string>
-    <string name="settings.preload_5">5 песен</string>
-    <string name="settings.preload_unlimited">Неограниченный</string>
     <string name="settings.scrobble_summary">Не забудьте установить своего пользователя и пароль в Скроббл сервисах на сервере.</string>
     <string name="settings.scrobble_title">Скробблить мои воспроизведения</string>
     <string name="settings.search_1">1</string>

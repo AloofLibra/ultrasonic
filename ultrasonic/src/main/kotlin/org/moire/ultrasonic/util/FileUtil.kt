@@ -8,8 +8,6 @@
 package org.moire.ultrasonic.util
 
 import android.content.Context
-import android.os.Build
-import android.os.Environment
 import android.text.TextUtils
 import android.util.Pair
 import java.io.BufferedWriter
@@ -251,20 +249,15 @@ object FileUtil {
 
     var cachedUltrasonicDirectory: File? = null
 
-    // After Android M, the location of the files must be queried differently.
-    // GetExternalFilesDir will always return a directory which Ultrasonic
-    // can access without any extra privileges.
+    // App-owned storage also works on API22 and when a removable card is unavailable.
     @JvmStatic
     val ultrasonicDirectory: File
         get() {
             // Return cached if possible
             if (cachedUltrasonicDirectory != null) return cachedUltrasonicDirectory!!
 
-            @Suppress("DEPRECATION")
-            cachedUltrasonicDirectory = if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) File(
-                Environment.getExternalStorageDirectory(),
-                "Android/data/org.moire.ultrasonic"
-            ) else UApp.applicationContext().getExternalFilesDir(null)!!
+            val context = UApp.applicationContext()
+            cachedUltrasonicDirectory = context.getExternalFilesDir(null) ?: context.filesDir
 
             return cachedUltrasonicDirectory!!
         }

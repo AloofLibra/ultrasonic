@@ -8,7 +8,6 @@
     <string name="background_task.ssl_cert_error">HTTPS Zertifikatsfehler: %1$s.</string>
     <string name="background_task.ssl_error">SSL Verbindungsfehler. Bitte das Serverzertifikat überprüfen.</string>
     <string name="button_bar.bookmarks">Lesezeichen</string>
-    <string name="button_bar.browse">Medienbibliothek</string>
     <string name="button_bar.chat">Chat</string>
     <string name="button_bar.now_playing">Aktuelle Wiedergabe</string>
     <string name="buttons.play">Abspielen</string>
@@ -25,7 +24,7 @@
     <string name="chat.send_a_message">Nachricht senden</string>
     <string name="chat.send_button">Senden</string>
     <string name="common.album">Album</string>
-    <string name="common.appname">Ultrasonic</string>
+    <string name="common.appname">MyWave Player</string>
     <string name="common.artist">Künstler*in</string>
     <string name="common.cancel">Abbrechen</string>
     <string name="common.comment">Kommentar</string>
@@ -118,15 +117,11 @@
     <string name="main.songs_starred">Mit Stern</string>
     <string name="main.songs_title">Titel</string>
     <string name="main.videos">Filme</string>
-    <string name="main.welcome_text_demo">Um Ultrasonic mit Deiner eigenen Musik zu verwenden, benötigst Du einen <b>eigenen Server</b>. \n\n➤ Wenn Du die App erst einmal testen möchtest, kann jetzt ein Demo Server hinzugefügt werden. \n\n➤ Sonst kannst Du Deinen Server in den <b>Einstellungen</b> konfigurieren.</string>
-    <string name="main.welcome_title">Willkommen zu Ultrasonic!</string>
-    <string name="main.welcome_cancel">Zu den Einstellungen</string>
     <string name="menu.about">Über</string>
     <string name="menu.common">Allgemein</string>
     <string name="menu.deleted_playlist">Wiedergabeliste %s gelöscht</string>
     <string name="menu.deleted_playlist_error">Löschen der Wiedergabeliste %s ist fehlgeschlagen</string>
     <string name="menu.downloads">Downloads</string>
-    <string name="menu.exit">Beenden</string>
     <string name="menu.settings">Einstellungen</string>
     <string name="menu.refresh">Aktualisierung</string>
     <string name="music_library.label">Medienbibliothek</string>
@@ -144,7 +139,6 @@
     <string name="select_album.empty">Keine Medien gefunden</string>
     <string name="select_album.n_selected">%d Titel ausgewählt</string>
     <string name="select_album.no_network">Warnung: Kein verwendbares Netz verfügbar.\nWenn Mobile Daten verwendet werden sollen, müssen Downloads in den Einstellungen der jeweiligen Verbindung erlaubt sein.</string>
-    <string name="select_album.no_sdcard">Fehler: Keine SD Karte verfügbar.</string>
     <string name="select_album.play_all">Alles wiedergeben</string>
     <string name="select_artist.all_folders">Alle Ordner</string>
     <string name="select_artist.folder">Ordner wählen</string>
@@ -253,11 +247,8 @@
     <string name="settings.preload">Im Voraus zu ladende Titel</string>
     <string name="settings.parallel_downloads">Wie viele Lieder pa­r­al­lel heruntergeladen werden sollen</string>
     <string name="settings.preload_1">1 Titel</string>
-    <string name="settings.preload_10">10 Titel</string>
     <string name="settings.preload_2">2 Titel</string>
     <string name="settings.preload_3">3 Titel</string>
-    <string name="settings.preload_5">5 Titel</string>
-    <string name="settings.preload_unlimited">Unbegrenzt</string>
     <string name="settings.scrobble_summary">Benutzername und Passwort des Scrobble Service(s) müssen im Server gesetzt sein</string>
     <string name="settings.scrobble_title">Gespielte Musik scrobbeln</string>
     <string name="settings.search_1">1</string>
@@ -427,13 +418,9 @@
 \n
 \nUltrasonic ist standardmäßig nicht konfiguriert. Wenn Sie Ihren eigenen Server eingerichtet haben, ändern Sie bitte die Serverkonfiguration so, dass er sich mit Ihrem eigenen Computer verbindet.</string>
     <string name="foreground_exception_title">Wiedergabe kann nicht fortgesetzt werden</string>
-    <string name="settings.preload_500">500 Titel</string>
     <string name="foreground_exception_text">Drücke auf die Wiedergabetaste der Medienbenachrichtigung, wenn diese noch vorhanden ist, andernfalls öffne die App, um die Wiedergabe zu starten, und verbinde die Sitzung erneut mit dem Controller</string>
     <string name="chat.user_avatar">Avatarbild</string>
     <string name="main.albums_by_year">Chronologisch</string>
-    <string name="settings.preload_50">50 Titel</string>
-    <string name="settings.preload_100">100 Titel</string>
-    <string name="settings.preload_1000">1000 Titel</string>
     <string name="settings.theme_day_night">Tag &amp; Nacht</string>
     <string name="settings.use_id3_offline_summary">Wenn Du diese Einstellung aktivierst, wird nur die Musik angezeigt, die Du mit Ultrasonic 4.0 oder höher heruntergeladen hast. Bei früheren Downloads werden die erforderlichen Metadaten nicht heruntergeladen. Du kannst zwischen Pin- und Speichermodus umschalten, um den Download der fehlenden Metadaten auszulösen.</string>
     <string name="albumArt">Album-Artwork</string>

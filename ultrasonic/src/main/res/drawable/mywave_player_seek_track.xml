@@ -1,0 +1,11 @@
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:id="@android:id/background">
+        <shape android:shape="line"><stroke android:width="2dp" android:color="#655D70" /></shape>
+    </item>
+    <item android:id="@android:id/secondaryProgress">
+        <clip><shape android:shape="line"><stroke android:width="2dp" android:color="#857B95" /></shape></clip>
+    </item>
+    <item android:id="@android:id/progress">
+        <clip><shape android:shape="line"><stroke android:width="2dp" android:color="@color/mywave_player_mint" /></shape></clip>
+    </item>
+</layer-list>

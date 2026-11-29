@@ -8,6 +8,7 @@
 package org.moire.ultrasonic.fragment
 
 import android.annotation.SuppressLint
+import android.content.res.ColorStateList
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color.argb
@@ -42,10 +43,10 @@ import androidx.annotation.AttrRes
 import androidx.annotation.ColorInt
 import androidx.constraintlayout.widget.ConstraintLayout
 import androidx.core.content.res.ResourcesCompat
-import androidx.core.view.MenuHost
-import androidx.core.view.MenuProvider
 import androidx.core.view.isVisible
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.media3.common.HeartRating
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
@@ -59,6 +60,8 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.R as RM
 import com.google.android.material.button.MaterialButton
+import com.google.android.material.bottomsheet.BottomSheetDialog
+import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.progressindicator.CircularProgressIndicator
 import io.reactivex.rxjava3.disposables.CompositeDisposable
 import java.text.DateFormat
@@ -76,11 +79,13 @@ import kotlin.math.min
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.launch
 import org.koin.android.ext.android.inject
 import org.koin.androidx.scope.ScopeFragment
 import org.koin.core.component.KoinScopeComponent
 import org.moire.ultrasonic.R
+import org.moire.ultrasonic.activity.NavigationActivity
 import org.moire.ultrasonic.adapters.BaseAdapter
 import org.moire.ultrasonic.adapters.TrackViewBinder
 import org.moire.ultrasonic.api.subsonic.models.AlbumListType
@@ -96,6 +101,7 @@ import org.moire.ultrasonic.fragment.FragmentTitle.setTitle
 import org.moire.ultrasonic.service.MediaPlayerManager
 import org.moire.ultrasonic.service.MusicServiceFactory.getMusicService
 import org.moire.ultrasonic.service.RxBus
+import org.moire.ultrasonic.service.WaveController
 import org.moire.ultrasonic.service.plusAssign
 import org.moire.ultrasonic.subsonic.ImageLoaderProvider
 import org.moire.ultrasonic.subsonic.NetworkAndStorageChecker
@@ -136,9 +142,12 @@ class PlayerFragment :
     // Data & Services
     private val networkAndStorageChecker: NetworkAndStorageChecker by inject()
     private val mediaPlayerManager: MediaPlayerManager by inject()
+    private val wave: WaveController by inject()
     private val shareHandler: ShareHandler by inject()
     private val imageLoaderProvider: ImageLoaderProvider by inject()
     private var currentSong: Track? = null
+    private var pendingLike: Pair<Int, String>? = null
+    private var detailsDialog: BottomSheetDialog? = null
     private lateinit var viewManager: LinearLayoutManager
     private var rxBusSubscription: CompositeDisposable = CompositeDisposable()
     private lateinit var executorService: ScheduledExecutorService
@@ -257,19 +266,90 @@ class PlayerFragment :
             height = size.y
         }
 
-        // Register our options menu
-        (requireActivity() as MenuHost).addMenuProvider(
-            menuProvider,
-            viewLifecycleOwner,
-            Lifecycle.State.RESUMED
-        )
-
         useFiveStarRating = Settings.useFiveStarRating
         swipeDistance = (width + height) * PERCENTAGE_OF_SCREEN_FOR_SWIPE / 100
         swipeVelocity = swipeDistance
         gestureScanner = GestureDetector(context, this)
 
         findViews(view)
+        (albumArtImageView.parent as View).addOnLayoutChangeListener { artworkPane,
+            _, _, _, _, _, _, _, _ ->
+            val size = max(0, min(
+                artworkPane.width - artworkPane.paddingLeft - artworkPane.paddingRight,
+                artworkPane.height - artworkPane.paddingTop - artworkPane.paddingBottom))
+            if (albumArtImageView.layoutParams.width != size ||
+                albumArtImageView.layoutParams.height != size) {
+                albumArtImageView.layoutParams = albumArtImageView.layoutParams.apply {
+                    this.width = size
+                    this.height = size
+                }
+            }
+        }
+        view.findViewById<View>(R.id.mywave_player_close).setOnClickListener {
+            (requireActivity() as NavigationActivity).closePlayer()
+        }
+        view.findViewById<View>(R.id.mywave_player_more).setOnClickListener { showPlayerMenu(it) }
+        var headerDownY = 0f
+        view.findViewById<View>(R.id.mywave_player_header).setOnTouchListener { header, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> headerDownY = event.rawY
+                MotionEvent.ACTION_UP -> {
+                    if (event.rawY - headerDownY >= Util.dpToPx(64, requireActivity()))
+                        (requireActivity() as NavigationActivity).closePlayer()
+                    else header.performClick()
+                }
+            }
+            true
+        }
+        songTitleTextView.setTextColor(resources.getColor(R.color.mywave_player_text))
+        songTitleTextView.textSize = 24f
+        songTitleTextView.setTypeface(songTitleTextView.typeface, android.graphics.Typeface.BOLD)
+        listOf(artistTextView, albumTextView, genreTextView, bitrateFormatTextView,
+            downloadTrackTextView, downloadTotalDurationTextView,
+            positionTextView, durationTextView).forEach {
+            it.setTextColor(resources.getColor(R.color.mywave_player_muted))
+        }
+        val progressColor = ColorStateList.valueOf(resources.getColor(R.color.mywave_player_mint))
+        progressBar.progressTintList = progressColor
+        progressBar.thumbTintList = progressColor
+        rxBusSubscription += RxBus.activeServerChangedObservable.subscribe {
+            launch {
+                pendingLike = null
+                updateWaveControls()
+            }
+        }
+        rxBusSubscription += RxBus.ratingPublishedObservable.subscribe { rating ->
+            launch {
+                if (rating.serverId != null && rating.serverId !=
+                    org.moire.ultrasonic.data.ActiveServerProvider.getActiveServerId()) return@launch
+                if (pendingLike?.second == rating.id && pendingLike?.first == rating.serverId)
+                    pendingLike = null
+                if (rating.id == currentSong?.id && rating.rating is HeartRating) {
+                    if (rating.success == true) {
+                        currentSong = mediaPlayerManager.currentMediaItem?.toTrack()
+                        if (rating.rating.isHeart && wave.state.value.active) wave.feedback("like")
+                    }
+                    updateWaveControls()
+                }
+            }
+        }
+        view.findViewById<View>(R.id.mywave_queue).setOnClickListener {
+            toggleFullScreenAlbumArt()
+        }
+        view.findViewById<View>(R.id.mywave_like).setOnClickListener {
+            toggleCurrentLike()
+        }
+        view.findViewById<View>(R.id.mywave_dislike).setOnClickListener {
+            wave.feedback("dislike")
+        }
+        view.findViewById<View>(R.id.mywave_add_to_playlist).setOnClickListener {
+            currentSong?.let { AddToPlaylistDialog.show(this, listOf(it)) }
+        }
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                wave.state.collect { updateWaveControls() }
+            }
+        }
         val previousButton: AutoRepeatButton = view.findViewById(R.id.button_previous)
         val nextButton: AutoRepeatButton = view.findViewById(R.id.button_next)
         shuffleButton = view.findViewById(R.id.button_shuffle)
@@ -504,25 +584,70 @@ class PlayerFragment :
     }
 
     override fun onDestroyView() {
-        rxBusSubscription.dispose()
-        cancel("CoroutineScope cancelled because the view was destroyed")
+        detailsDialog?.dismiss()
+        detailsDialog = null
+        rxBusSubscription.clear()
+        coroutineContext.cancelChildren()
         cancellationToken.cancel()
         _binding = null
+        pendingLike = null
         super.onDestroyView()
     }
 
-    private val menuProvider: MenuProvider = object : MenuProvider {
-        override fun onPrepareMenu(menu: Menu) {
-            setupOptionsMenu(menu)
-        }
+    override fun onDestroy() {
+        cancel()
+        super.onDestroy()
+    }
 
-        override fun onCreateMenu(menu: Menu, menuInflater: MenuInflater) {
-            menuInflater.inflate(R.menu.nowplaying, menu)
+    @SuppressLint("InflateParams")
+    private fun showPlayerDetails() {
+        if (detailsDialog != null) return
+        val details = requireView().findViewById<View>(R.id.mywave_player_details)
+        val originalParent = details.parent as ViewGroup
+        val position = originalParent.indexOfChild(details)
+        originalParent.removeView(details)
+        val panel = layoutInflater.inflate(R.layout.mywave_player_details_sheet, null)
+        val container = panel.findViewById<ViewGroup>(R.id.mywave_player_details_container)
+        container.addView(details)
+        details.isVisible = true
+        val dialog = BottomSheetDialog(requireContext())
+        dialog.setContentView(panel)
+        dialog.setOnDismissListener {
+            container.removeView(details)
+            details.isVisible = false
+            originalParent.addView(details, position)
+            detailsDialog = null
         }
+        detailsDialog = dialog
+        dialog.show()
+        dialog.behavior.state = BottomSheetBehavior.STATE_EXPANDED
+    }
 
-        override fun onMenuItemSelected(menuItem: MenuItem): Boolean {
-            return menuItemSelected(menuItem.itemId, currentSong)
+    private fun showPlayerMenu(anchor: View) {
+        val popup = PopupMenu(requireContext(), anchor)
+        popup.menuInflater.inflate(R.menu.nowplaying, popup.menu)
+        setupOptionsMenu(popup.menu)
+        popup.menu.add(Menu.NONE, R.id.mywave_player_shuffle, Menu.NONE, R.string.buttons_shuffle)
+            .apply { isCheckable = true; isChecked = mediaPlayerManager.isShufflePlayEnabled }
+        val repeatLabels = listOf(R.string.download_repeat_off,
+            R.string.download_repeat_single, R.string.download_repeat_all)
+        popup.menu.add(Menu.NONE, R.id.mywave_player_repeat, Menu.NONE,
+            getString(R.string.buttons_repeat) + " · " +
+                getString(repeatLabels[mediaPlayerManager.repeatMode]))
+        popup.menu.add(Menu.NONE, R.id.mywave_player_details_action, Menu.NONE,
+            R.string.mywave_player_details)
+        popup.setOnMenuItemClickListener { item ->
+            when (item.itemId) {
+                R.id.mywave_player_shuffle -> shuffleButton.performClick()
+                R.id.mywave_player_repeat -> repeatButton.performClick()
+                R.id.mywave_player_details_action -> {
+                    showPlayerDetails()
+                    true
+                }
+                else -> menuItemSelected(item.itemId, currentSong)
+            }
         }
+        popup.show()
     }
 
     @Suppress("ComplexMethod", "LongMethod", "NestedBlockDepth")
@@ -539,28 +664,7 @@ class PlayerFragment :
         val bookmarkMenuItem = menu.findItem(R.id.menu_item_bookmark_set)
         val bookmarkRemoveMenuItem = menu.findItem(R.id.menu_item_bookmark_delete)
 
-        // Listen to rating changes and update the UI
-        rxBusSubscription += RxBus.ratingPublishedObservable.subscribe { update ->
-
-            // Ignore updates which are not for the current song
-            if (update.id != currentSong?.id) return@subscribe
-
-            // Ensure UI thread
-            launch {
-                if (update.success == true && update.rating is HeartRating) {
-                    if (update.rating.isHeart) {
-                        starMenuItem.setIcon(fullStar)
-                        starMenuItem.setTitle(R.string.download_menu_unstar)
-                    } else {
-                        starMenuItem.setIcon(hollowStar)
-                        starMenuItem.setTitle(R.string.download_menu_star)
-                    }
-                } else if (update.success == false) {
-                    Toast.makeText(context, "Setting rating failed", Toast.LENGTH_SHORT)
-                        .show()
-                }
-            }
-        }
+        starMenuItem.isVisible = false
 
         if (isOffline()) {
             if (shareMenuItem != null) {
@@ -633,6 +737,7 @@ class PlayerFragment :
 
         // Only show the lyrics when the user is online
         popup.menu.findItem(R.id.menu_lyrics)?.isVisible = !isOffline()
+        popup.menu.findItem(R.id.song_menu_add_to_playlist)?.isEnabled = !isOffline()
         popup.show()
         return popup
     }
@@ -648,6 +753,11 @@ class PlayerFragment :
     @Suppress("ComplexMethod", "LongMethod", "ReturnCount")
     private fun menuItemSelected(menuItemId: Int, track: Track?): Boolean {
         when (menuItemId) {
+            R.id.song_menu_add_to_playlist -> {
+                if (track == null) return false
+                AddToPlaylistDialog.show(this, listOf(track))
+                return true
+            }
             R.id.menu_show_artist -> {
                 if (track == null) return false
 
@@ -730,13 +840,7 @@ class PlayerFragment :
                 return true
             }
             R.id.menu_item_star -> {
-                if (track == null) return true
-                track.starred = !track.starred
-
-                RxBus.ratingSubmitter.onNext(
-                    RatingUpdate(track.id, HeartRating(track.starred))
-                )
-
+                toggleCurrentLike()
                 return true
             }
             R.id.menu_item_bookmark_set -> {
@@ -1057,6 +1161,7 @@ class PlayerFragment :
     }
 
     private fun onTrackChanged() {
+        onPlaylistChanged()
         currentSong = mediaPlayerManager.currentMediaItem?.toTrack()
 
         scrollToCurrent()
@@ -1118,6 +1223,43 @@ class PlayerFragment :
         updateSongRatingDisplay()
 
         updateMediaButtonActivationState()
+        updateWaveControls()
+    }
+
+    private fun toggleCurrentLike() {
+        if (isOffline()) return
+        val track = mediaPlayerManager.currentMediaItem?.toTrack() ?: return
+        val key = track.serverId to track.id
+        if (key == pendingLike || track.serverId !=
+            org.moire.ultrasonic.data.ActiveServerProvider.getActiveServerId()) return
+        pendingLike = key
+        updateWaveControls()
+        RxBus.ratingSubmitter.onNext(RatingUpdate(track.id, HeartRating(!track.starred),
+            serverId = track.serverId))
+    }
+
+    private fun updateWaveControls() {
+        val root = _binding?.root ?: return
+        val status = wave.state.value
+        root.findViewById<TextView>(R.id.mywave_source).text =
+            status.error ?: if (status.active) getString(R.string.mywave_wave)
+                else wave.currentSource() ?: getString(R.string.mywave_source)
+        root.findViewById<MaterialButton>(R.id.mywave_like).apply {
+            isEnabled = !isOffline() && currentSong != null &&
+                pendingLike != currentSong?.let { it.serverId to it.id }
+            isSelected = currentSong?.starred == true
+            contentDescription = getString(if (isSelected)
+                R.string.mywave_unlike else R.string.mywave_like)
+            setIconResource(if (currentSong?.starred == true)
+                R.drawable.mywave_player_heart_full else R.drawable.mywave_player_heart)
+        }
+        root.findViewById<View>(R.id.mywave_dislike).apply {
+            isEnabled = status.active && currentSong != null
+            contentDescription = getString(if (status.active) R.string.mywave_dislike
+                else R.string.mywave_dislike_wave_only)
+        }
+        root.findViewById<View>(R.id.mywave_add_to_playlist).isEnabled =
+            !isOffline() && currentSong != null
     }
 
     private fun updateMediaButtonActivationState() {

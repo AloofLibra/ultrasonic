@@ -35,6 +35,7 @@ import org.koin.core.component.inject
 import org.koin.java.KoinJavaComponent.inject
 import org.moire.ultrasonic.R
 import org.moire.ultrasonic.app.UApp
+import org.moire.ultrasonic.data.ActiveServerProvider
 import org.moire.ultrasonic.domain.Track
 import org.moire.ultrasonic.service.DownloadState.Companion.isFinalState
 import org.moire.ultrasonic.util.CacheCleaner
@@ -57,12 +58,11 @@ private const val CHECK_INTERVAL = 5000L
  * Android Foreground service which is used to download tracks even when the app is not visible
  *
  * "A foreground service is a service that the user is
- * actively aware of and isn’t a candidate for the system to kill when low on memory."
+ * actively aware of and isnР В Р вЂ Р В РІР‚С™Р Р†РІР‚С›РЎС›t a candidate for the system to kill when low on memory."
  *
  */
 class DownloadService : Service(), KoinComponent {
     private var scope: CoroutineScope? = null
-    private val storageMonitor: ExternalStorageMonitor by inject()
     private val cacheCleaner: CacheCleaner by inject()
     private val binder: IBinder = SimpleServiceBinder(this)
 
@@ -119,7 +119,7 @@ class DownloadService : Service(), KoinComponent {
         wifiLock = null
 
         clearDownloads()
-        observableDownloads.value = listOf()
+        observableDownloads.value = failedList.values.map { it.track }.distinct().sorted()
 
         scope?.cancel()
         scope = null
@@ -130,10 +130,14 @@ class DownloadService : Service(), KoinComponent {
     @Synchronized
     fun processNextTracks() {
         retrying = false
+        if (activeDownloads.isEmpty() && downloadQueue.isEmpty()) {
+            cacheCleaner.cleanSpace()
+            stopSelf()
+            return
+        }
         if (
             !Util.hasUsableNetwork() ||
-            !Util.isExternalStoragePresent() ||
-            !storageMonitor.isExternalStorageAvailable
+            !Storage.isMediaRootWritable()
         ) {
             retryProcessNextTracks()
             return
@@ -182,11 +186,6 @@ class DownloadService : Service(), KoinComponent {
     ) {
         postState(item.track, downloadState, progress)
 
-        if (downloadState.isFinalState()) {
-            activeDownloads.remove(item.id)
-            processNextTracks()
-        }
-
         when (downloadState) {
             DownloadState.FAILED -> {
                 downloadQueue.remove(item)
@@ -198,12 +197,19 @@ class DownloadService : Service(), KoinComponent {
             }
             else -> {}
         }
+
+        if (downloadState.isFinalState()) {
+            activeDownloads.remove(item.id)
+            processNextTracks()
+            updateLiveData()
+        }
     }
 
     private fun updateLiveData() {
         val temp: MutableList<Track> = ArrayList()
         temp.addAll(activeDownloads.values.map { it.downloadTrack.track })
         temp.addAll(downloadQueue.map { x -> x.track })
+        temp.addAll(failedList.values.map { it.track })
         observableDownloads.postValue(temp.distinct().sorted())
     }
 
@@ -272,6 +278,30 @@ class DownloadService : Service(), KoinComponent {
         // surrounding playback the list of Downloads is published as LiveData.
         val observableDownloads = MutableLiveData<List<Track>>()
 
+        val tracksInProgress: List<Track>
+            get() = activeDownloads.values.map { it.downloadTrack.track } +
+                downloadQueue.filter { it.pinned }.map { it.track } +
+                failedList.values.filter { it.pinned }.map { it.track }
+
+        @Volatile
+        var temporaryTracks: List<Track> = emptyList()
+            private set
+
+        @Synchronized
+        fun setTemporaryTracks(tracks: List<Track>) {
+            temporaryTracks = tracks.toList()
+            val paths = tracks.map { it.getCompleteFile() }.toSet()
+            downloadQueue.filter { !it.pinned && it.track.getCompleteFile() !in paths }
+                .forEach { downloadQueue.remove(it) }
+            activeDownloads.values.filter {
+                !it.downloadTrack.pinned && it.downloadTrack.track.getCompleteFile() !in paths
+            }.forEach { it.cancel() }
+            failedList.values.filter { !it.pinned && it.track.getCompleteFile() !in paths }
+                .forEach { failedList.remove(it.id) }
+            val cleaner: CacheCleaner by inject(CacheCleaner::class.java)
+            cleaner.cleanSpace()
+        }
+
         private var backgroundPriorityCounter = 100
 
         @Synchronized
@@ -298,7 +328,10 @@ class DownloadService : Service(), KoinComponent {
                 var filteredTracks = if (updateSaveFlag) {
                     setSaveFlagForTracks(save, tracks)
                 } else {
-                    removeDownloadedTracksFromList(tracks)
+                    val wanted = if (save) tracks else tracks.filter { track ->
+                        temporaryTracks.any { it.getCompleteFile() == track.getCompleteFile() }
+                    }
+                    removeDownloadedTracksFromList(wanted)
                 }
 
                 // Remove tracks which are currently downloading
@@ -320,6 +353,7 @@ class DownloadService : Service(), KoinComponent {
                     }
 
                 if (tracksToDownload.isNotEmpty()) {
+                    tracksToDownload.forEach { failedList.remove(it.id) }
                     downloadQueue.addAll(tracksToDownload)
                     tracksToDownload.forEach { postState(it.track, DownloadState.QUEUED) }
                     processNextTracksOnService()
@@ -329,16 +363,13 @@ class DownloadService : Service(), KoinComponent {
 
         private fun removeDownloadedTracksFromList(tracks: List<Track>): List<Track> {
             return tracks.filter { track ->
-                val pinnedFile = Storage.getFromPath(track.getPinnedFile())
-                val completeFile = Storage.getFromPath(track.getCompleteFile())
-
-                completeFile?.let {
-                    postState(track, DownloadState.DONE)
-                    false
-                }
-                pinnedFile?.let {
+                if (Storage.isPathExists(track.getPinnedFile())) {
                     postState(track, DownloadState.PINNED)
-                    false
+                    return@filter false
+                }
+                if (Storage.isPathExists(track.getCompleteFile())) {
+                    postState(track, DownloadState.DONE)
+                    return@filter false
                 }
                 true
             }
@@ -352,27 +383,33 @@ class DownloadService : Service(), KoinComponent {
             // to the other state, rename it, but don't return it, thereby excluding it from
             // further processing.
             // If it is neither pinned nor saved, return it, so that it can be processed.
-            val filteredTracks: List<Track> = tracks.map { track ->
-                val pinnedFile = Storage.getFromPath(track.getPinnedFile())
-                val completeFile = Storage.getFromPath(track.getCompleteFile())
+            val filteredTracks: List<Track> = tracks.mapNotNull { track ->
+                val pinnedFile = track.getPinnedFile().takeIf(Storage::isPathExists)
+                val completeFile = track.getCompleteFile().takeIf(Storage::isPathExists)
 
                 if (shouldPin) {
+                    if (pinnedFile != null || completeFile != null) {
+                        val provider: ActiveServerProvider by inject(ActiveServerProvider::class.java)
+                        provider.offlineMetaDatabase.trackDao().insert(track)
+                    }
                     pinnedFile?.let {
-                        null
+                        postState(track, DownloadState.PINNED)
+                        return@mapNotNull null
                     }
                     completeFile?.let {
-                        Storage.renameOrDeleteIfAlreadyExists(it, track.getPinnedFile())
+                        Storage.rename(it, track.getPinnedFile())
                         postState(track, DownloadState.PINNED)
-                        null
+                        return@mapNotNull null
                     }
                 } else {
                     completeFile?.let {
-                        null
+                        postState(track, DownloadState.DONE)
+                        return@mapNotNull null
                     }
                     pinnedFile?.let {
-                        Storage.renameOrDeleteIfAlreadyExists(it, track.getCompleteFile())
+                        Storage.rename(it, track.getCompleteFile())
                         postState(track, DownloadState.DONE)
-                        null
+                        return@mapNotNull null
                     }
                 }
                 track

@@ -9,7 +9,6 @@
     <string name="background_task.ssl_cert_error">Chyba HTTPS certifikátu: %1$s.</string>
     <string name="background_task.ssl_error">Vyjímka SSL připojení. Ověřte certifikát serveru.</string>
     <string name="button_bar.bookmarks">Záložky</string>
-    <string name="button_bar.browse">Knihovna médií</string>
     <string name="button_bar.chat">Chat</string>
     <string name="button_bar.now_playing">Právě hraje</string>
     <string name="buttons.shuffle">Náhodně</string>
@@ -18,7 +17,7 @@
     <string name="button_bar.podcasts">Podcasty</string>
     <string name="button_bar.search">Hledat</string>
     <string name="chat.send_a_message">Poslat zprávu</string>
-    <string name="common.appname">Ultrasonic</string>
+    <string name="common.appname">MyWave Player</string>
     <string name="common.cancel">Zrušit</string>
     <string name="common.comment">Komentář</string>
     <string name="common.confirm">Potvrdit</string>
@@ -86,12 +85,10 @@
     <string name="main.songs_starred">Označené hvězdičkou</string>
     <string name="main.songs_title">Skladby</string>
     <string name="main.videos">Videa</string>
-    <string name="main.welcome_title">Vítejte!</string>
     <string name="menu.about">O aplikaci</string>
     <string name="menu.common">Další</string>
     <string name="menu.deleted_playlist">Smazaný playlist %s</string>
     <string name="menu.deleted_playlist_error">Chyba smazání playlistu %s</string>
-    <string name="menu.exit">Ukončit</string>
     <string name="menu.settings">Nastavení</string>
     <string name="menu.refresh">Obnovit</string>
     <string name="music_library.label">Knihovna médií</string>
@@ -107,7 +104,6 @@
     <string name="search.songs">Skladby</string>
     <string name="search.title">Hledat</string>
     <string name="select_album.empty">Média nenalezena</string>
-    <string name="select_album.no_sdcard">Chyba: SD karta nedostupná.</string>
     <string name="select_album.play_all">Přehrát vše</string>
     <string name="select_artist.all_folders">Všechny adresáře</string>
     <string name="select_artist.folder">Vybrat adresář</string>
@@ -208,11 +204,8 @@
     <string name="settings.playback.resume_play_on_headphones_plug.summary">Aplikace spustí pozastavené přehrávání po připojení kabelu sluchátek do přístroje.</string>
     <string name="settings.preload">Skladeb k přednačtení</string>
     <string name="settings.preload_1">1 skladba</string>
-    <string name="settings.preload_10">10 skladeb</string>
     <string name="settings.preload_2">2 skladby</string>
     <string name="settings.preload_3">3 skladby</string>
-    <string name="settings.preload_5">5 skladeb</string>
-    <string name="settings.preload_unlimited">Neomezeně</string>
     <string name="settings.search_1">1</string>
     <string name="settings.search_10">10</string>
     <string name="settings.search_100">100</string>

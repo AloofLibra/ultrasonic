@@ -1,0 +1,26 @@
+<resources>
+    <string name="mywave_home">Главная</string>
+    <string name="mywave_library">Коллекция</string>
+    <string name="mywave_wave">Моя волна</string>
+    <string name="mywave_start">Запустить волну</string>
+    <string name="mywave_pause_wave">Приостановить мою волну</string>
+    <string name="mywave_resume_wave">Продолжить мою волну</string>
+    <string name="mywave_wave_playing">Играет ваш персональный микс</string>
+    <string name="mywave_wave_paused">На паузе · Продолжите свой микс</string>
+    <string name="mywave_wave_buffering">Ожидаем воспроизведение…</string>
+    <string name="mywave_continue">Продолжить слушать</string>
+    <string name="mywave_favorites">Мне нравится</string>
+    <string name="mywave_upload">Загрузить музыку</string>
+    <string name="mywave_connect">Подключить сервер</string>
+    <string name="mywave_car">Режим магнитолы</string>
+    <string name="mywave_car_summary">Горизонтальный экран и крупные кнопки. Смена режима не прерывает музыку.</string>
+    <string name="mywave_queue">Очередь</string>
+    <string name="mywave_like">Нравится</string>
+    <string name="mywave_dislike">Не нравится</string>
+    <string name="mywave_source">Библиотека</string>
+    <string name="mywave_loading">Подбираем следующие песни…</string>
+    <string name="mywave_ready">Бесконечный микс отдельных песен</string>
+    <string name="mywave_welcome">Добро пожаловать в MyWave Player</string>
+    <string name="mywave_welcome_message">Подключите сервер Octo или Subsonic, чтобы слушать свою коллекцию. Моя волна и загрузка музыки доступны на сервере с поддержкой этих функций.</string>
+    <string name="mywave_playback_error">Не удалось воспроизвести трек (%1$s). Попробуйте следующий.</string>
+</resources>

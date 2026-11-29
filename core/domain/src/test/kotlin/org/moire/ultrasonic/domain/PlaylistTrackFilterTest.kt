@@ -31,10 +31,33 @@ class PlaylistTrackFilterTest {
     }
 
     @Test
+    fun queryTermsCanMatchAcrossTitleArtistAndAlbum() {
+        val tracks = listOf(
+            track("match", title = "Blue", artist = "The Beatles", album = "Train"),
+            track("miss", title = "Blue Train", artist = "Other Artist")
+        )
+
+        assertEquals(listOf("match"), tracks.filterForPlaylist("beatles train").map { it.id })
+    }
+
+    @Test
     fun missingMetadataDoesNotMatchOrCrash() {
         val tracks = listOf(track("missing"), track("hit", title = "Signal"))
 
         assertEquals(listOf("hit"), tracks.filterForPlaylist("signal").map { it.id })
+    }
+
+    @Test
+    fun unicodeCompositionAndSpacesMatchWithoutChangingLargePlaylist() {
+        val tracks = (0 until 10_000).map { index ->
+            track(index.toString(), title = "Cafe\u0301 $index", artist = "БЬОРК", album = "Road")
+        }
+        val found = tracks.filterForPlaylist(" CAFÉ\u00a0бьорк road ")
+        assertEquals(tracks.map { it.id }, found.map { it.id })
+        assertEquals(10_000, tracks.size)
+        assertEquals("Cafe\u0301 0", tracks.first().title)
+        assertEquals(emptyList<Track>(), tracks.filterForPlaylist("unknown"))
+        assertEquals(tracks, tracks.filterForPlaylist("\u00a0\t"))
     }
 
     private fun track(

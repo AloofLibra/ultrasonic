@@ -73,7 +73,7 @@ class DownloadTask(
 
             // Hidden feature: If track is toggled between pinned/saved, refresh the metadata..
             try {
-                downloadTrack.track.cacheMetadataAndArtwork()
+                if (downloadTrack.pinned) downloadTrack.track.cacheMetadataAndArtwork()
             } catch (ignore: Exception) {
                 Timber.w(ignore)
             }
@@ -145,7 +145,7 @@ class DownloadTask(
 
     private fun afterDownload() {
         try {
-            downloadTrack.track.cacheMetadataAndArtwork()
+            if (downloadTrack.pinned) downloadTrack.track.cacheMetadataAndArtwork()
         } catch (ignore: Exception) {
             Timber.w(ignore)
         }
@@ -169,6 +169,8 @@ class DownloadTask(
     }
 
     private fun onCompletion(e: Throwable?) {
+        inputStream.safeClose()
+        outputStream.safeClose()
         if (e is CancellationException) {
             Timber.w(e, "CompletionHandler ${downloadTrack.pinnedFile}")
             stateChangedCallback(downloadTrack, DownloadState.CANCELLED, null)
@@ -180,8 +182,6 @@ class DownloadTask(
                 stateChangedCallback(downloadTrack, DownloadState.FAILED, null)
             }
         }
-        inputStream.safeClose()
-        outputStream.safeClose()
     }
 
     private fun exceptionHandler(): CoroutineExceptionHandler {
@@ -210,8 +210,11 @@ class DownloadTask(
     }
 
     private fun Track.cacheMetadataAndArtwork() {
-        val onlineDB = activeServerProvider.getActiveMetaDatabase()
         val offlineDB = activeServerProvider.offlineMetaDatabase
+
+        // Keep downloaded tracks available even if optional metadata requests fail.
+        offlineDB.trackDao().insert(this)
+        val onlineDB = activeServerProvider.getActiveMetaDatabase()
 
         var artistId: String? = if (artistId.isNullOrEmpty()) null else artistId
         val albumId: String? = if (albumId.isNullOrEmpty()) null else albumId
@@ -250,9 +253,6 @@ class DownloadTask(
                     compilationArtist = cacheArtist(onlineDB, offlineDB, album.artistId!!)
             }
         }
-
-        // Now cache the track data
-        offlineDB.trackDao().insert(this)
 
         // Download the largest size that we can display in the UI
         imageLoaderProvider.executeOn { imageLoader ->
